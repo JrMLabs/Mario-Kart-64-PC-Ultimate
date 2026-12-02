@@ -375,7 +375,7 @@ void PortMenu::AddMultiplayer() {
     AddMenuEntry("Multiplayer", "gSettings.Menu.MultiplayerSidebarSection");
     AddSidebarEntry("Multiplayer", "Local play", 1);
     WidgetPath path = { "Multiplayer", "Local play", SECTION_COLUMN_1 };
-    auto outsideRace = [](WidgetInfo& info) {
+    static const auto outsideRace = [](WidgetInfo& info) {
         info.options->disabled = !MultiplayerOptions_CanChange();
         info.options->disabledTooltip = "Return to the game menu to change multiplayer options.";
     };
@@ -424,7 +424,7 @@ void PortMenu::AddMultiplayer() {
             "Set the number of CPU opponents for the next local Grand Prix or VS race."));
     AddWidget(path, "CPU opponents: %d", WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_MULTIPLAYER_BOT_COUNT)
-        .PreFunc([outsideRace](WidgetInfo& info) {
+        .PreFunc([](WidgetInfo& info) {
             outsideRace(info);
             if (!CVarGetInteger(CVAR_MULTIPLAYER_CUSTOM_BOTS, 0)) {
                 info.options->disabled = true;
