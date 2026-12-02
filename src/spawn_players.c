@@ -88,10 +88,7 @@ void spawn_player(Player* player, s8 playerIndex, f32 startingRow, f32 startingC
 
     player->type = PLAYER_INACTIVE;
     player->kartPropulsionStrength = 0;
-    if ((playerType & PLAYER_HUMAN) && !(playerType & PLAYER_CPU)) {
-        characterId = ExtraRacers_BaseCharacter(playerIndex, characterId);
-    }
-    player->characterId = characterId;
+    player->characterId = ExtraRacers_SpawnCharacter(playerIndex, characterId, playerType);
     player->kartGraphics = 0;
     player->kartFriction = gKartFrictionTable[player->characterId];
     player->boundingBoxSize = gKartBoundingBoxSizeTable[player->characterId];

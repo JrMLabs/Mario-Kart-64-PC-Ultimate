@@ -10,6 +10,7 @@
 #include "audio/playback.h"
 #include "audio/external.h"
 #include "port/Engine.h"
+#include "port/ExtraRacers.h"
 
 #include <stdio.h>
 
@@ -737,8 +738,11 @@ void seq_channel_layer_process_script(struct SequenceChannelLayer* layer) {
 
 u8 get_instrument(struct SequenceChannel* seqChannel, u8 instId, struct Instrument** instOut,
                   struct AdsrSettings* adsr) {
-    struct CtlEntry* bank = GameEngine_LoadBank(seqChannel->bankId);
-    if (instId >= bank->numInstruments) {
+    struct CtlEntry* bank = ExtraRacers_VoiceBank(seqChannel);
+    if (!bank || !bank->instruments || instId >= bank->numInstruments || !bank->instruments[instId]) {
+        bank = GameEngine_LoadBank(seqChannel->bankId);
+    }
+    if (!bank || instId >= bank->numInstruments) {
         *instOut = NULL;
         return 0;
     }

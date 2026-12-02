@@ -24,6 +24,7 @@
 #include "spawn_players.h"
 #include "port/Game.h"
 #include "port/LocalMultiplayer.h"
+#include "port/ExtraRacers.h"
 
 /** BSS **/
 s32 gIntroModelZEye;
@@ -1590,6 +1591,18 @@ void player_select_menu_act(struct Controller* controller, u16 controllerIdx) {
     if (!is_screen_being_faded()) {
         switch (gPlayerSelectMenuSelection) {
             case PLAYER_SELECT_MENU_MAIN: {
+                if (!gCharacterGridIsSelected[controllerIdx] && gCharacterGridSelections[controllerIdx] != 0) {
+                    const int picked = ExtraRacers_TakeCharacterPick(controllerIdx);
+                    if (picked >= 0) {
+                        for (i = 0; i < ARRAY_COUNT(sCharacterGridOrder); ++i) {
+                            if (sCharacterGridOrder[i] == picked) {
+                                gCharacterGridSelections[controllerIdx] = i + 1;
+                                btnAndStick = A_BUTTON;
+                                break;
+                            }
+                        }
+                    }
+                }
                 savedSelection = gCharacterGridSelections[controllerIdx];
                 if (savedSelection == 0) {
                     if (btnAndStick & B_BUTTON) {
@@ -1602,6 +1615,7 @@ void player_select_menu_act(struct Controller* controller, u16 controllerIdx) {
                 if (btnAndStick & B_BUTTON) {
                     if (gCharacterGridIsSelected[controllerIdx]) {
                         gCharacterGridIsSelected[controllerIdx] = false;
+                        ExtraRacers_ClearCharacterPick(controllerIdx);
                         play_sound2(SOUND_MENU_GO_BACK);
                     } else {
                         func_8009E208();

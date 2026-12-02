@@ -35,6 +35,7 @@ void MultiplayerOptions_UpdateMenus(void);
 int LocalMP_IsActive(void);
 int LocalMP_IsLobbyOpen(void);
 int LocalMP_GameMenuIsOpen(void);
+int LocalMP_NextCharacterPlayer(void);
 int LocalMP_GameMenuTick(void);
 void LocalMP_DrawGameMenu(void);
 void LocalMP_DrawGameMenuHint(void);

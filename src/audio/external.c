@@ -21,6 +21,7 @@
 #include "objects.h"
 #include "main.h"
 #include "port/LocalMultiplayer.h"
+#include "port/ExtraRacers.h"
 
 static bool sExpandedItemSpinPlaying = false;
 static bool sWasDrivingAudioScene = false;
@@ -1695,6 +1696,17 @@ void func_800C4FE4(u8 bankId) {
             thing = gSequencePlayers[2].channels[D_80192C38];
             if (temp_s0->soundStatus == 2) {
                 temp_s0->unk2C = D_80192C38;
+                s32 voicePlayer = -1;
+                if ((temp_s0->soundBits & 0xF000FF00) == 0x20008000) {
+                    for (s32 player = 0; player < MAX_HUMAN_PLAYERS; ++player) {
+                        if (temp_s0->unk00 == &D_800E9F7C[player].pos ||
+                            temp_s0->unk18 == (s8*)&D_800EA06C[player].unk0C) {
+                            voicePlayer = player;
+                            break;
+                        }
+                    }
+                }
+                ExtraRacers_SetVoiceChannel(D_80192C38, voicePlayer);
                 if (temp_s0->soundBits & 0x80000) {
                     D_800EA1C4 |= 1 << D_80192C38;
                     D_801930D0->unk_012 = 1;

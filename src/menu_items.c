@@ -47,6 +47,7 @@ static void draw_native_shared_character_tags(void);
 #include "port/Engine.h"
 #include "port/Game.h"
 #include "port/LocalMultiplayer.h"
+#include "port/ExtraRacers.h"
 #include "engine/editor/Editor.h"
 
 #include "engine/Matrix.h"
@@ -4777,7 +4778,8 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
                      result->player < humans ? result->player + 1 : result->player - humans + 1);
             print_text_mode_1(x + (columns == 2 ? 18 : 26), y, text, 0,
                               columns == 2 ? 0.30f : 0.4f, scale);
-            print_text_mode_1(nameX, y, D_800E76A8[result->character], 0, scale, scale);
+            const char* name = ExtraRacers_Name(result->player, D_800E76A8[result->character]);
+            print_text_mode_1(nameX, y, (char*)name, 0, scale, scale);
             if (standings) {
                 snprintf(text, sizeof(text), "%02d  +%d", result->points, result->reward);
             } else if (mode == 1) {

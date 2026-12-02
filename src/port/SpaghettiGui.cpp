@@ -1,4 +1,5 @@
 #include "port/LocalMultiplayer.h"
+#include "port/ExtraRacers.h"
 #include <libultraship.h>
 #include "SpaghettiGui.h"
 #include <ship/window/gui/Gui.h>
@@ -153,6 +154,7 @@ void SpaghettiGui::DrawMenu() {
 
     ImGui::End();
     LocalMP_DrawUI();
+    ExtraRacers::DrawCharacterSelect(!GetMenuOrMenubarVisible());
     if (CVarGetInteger("gShowFpsCounter", 0)) {
         char label[32];
         std::snprintf(label, sizeof(label), "FPS: %.0f", ImGui::GetIO().Framerate);

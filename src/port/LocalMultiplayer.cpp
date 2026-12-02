@@ -1,4 +1,5 @@
 #include "LocalMultiplayer.h"
+#include "ExtraRacers.h"
 #include "MultiplayerDisplays.h"
 #include <libultraship.h>
 #include <imgui.h>
@@ -1375,6 +1376,14 @@ extern "C" void LocalMP_UpdateAfk(void) {
 extern "C" int LocalMP_IsLobbyOpen(void) {
     return MultiplayerOptions_EightEnabled() && MultiplayerOptions_CanChange() && lobby && !active;
 }
+extern "C" int LocalMP_NextCharacterPlayer(void) {
+    if (!LocalMP_GameMenuIsOpen() || gameMenuStep != GameMenuStep::Characters) return -2;
+    for (int player = 0; player < participants; ++player) {
+        if (!ready[player]) return player;
+    }
+    return -1;
+}
+
 extern "C" int LocalMP_GameMenuIsOpen(void) {
     return gameMenu && MultiplayerOptions_EightEnabled() && MultiplayerOptions_CanChange() &&
            gMenuSelection == MAIN_MENU && !lobby;
@@ -1501,6 +1510,16 @@ extern "C" int LocalMP_GameMenuTick(void) {
             break;
         case GameMenuStep::Characters: {
             const bool wasAllReady = AllCharactersReady();
+            for (int player = 0; player < participants; ++player) {
+                if (ready[player]) continue;
+                const int pickedBase = ExtraRacers_TakeCharacterPick(player);
+                if (pickedBase < 0) continue;
+                characters[player] = pickedBase;
+                ready[player] = true;
+                reset_cycle_flash_menu();
+                func_800C90F4(player, 0x2900800E + (pickedBase << 4));
+                play_sound2(SOUND_MENU_SELECT);
+            }
             // Every controller uses the normal four-column portrait grid.
             // P1's shoulder buttons also allow setup of unmapped player slots.
             if (buttons & L_TRIG) { characterEditor = (characterEditor + participants - 1) % participants; moveSound(); }
@@ -1509,7 +1528,10 @@ extern "C" int LocalMP_GameMenuTick(void) {
                 const int player = controller == 0 ? characterEditor : controller;
                 const u16 input = gControllers[controller].buttonPressed | gControllers[controller].stickPressed;
                 if (input & B_BUTTON) {
-                    if (ready[player]) ready[player] = false;
+                    if (ready[player]) {
+                        ready[player] = false;
+                        ExtraRacers_ClearCharacterPick(player);
+                    }
                     else if (controller == 0) gameMenuStep = GameMenuStep::Confirm;
                     play_sound2(SOUND_MENU_GO_BACK);
                     continue;

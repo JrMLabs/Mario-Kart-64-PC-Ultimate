@@ -11,7 +11,6 @@
 #include <tuple>
 #include "ResolutionEditor.h"
 #include "port/LocalMultiplayer.h"
-#include "port/ExtraRacers.h"
 #include "port/MultiplayerDisplays.h"
 
 #include "engine/tracks/Track.h"
@@ -515,8 +514,11 @@ void PortMenu::AddMultiplayer() {
 #ifdef _WIN32
     AddSidebarEntry("Multiplayer", "Extra racers", 1);
     WidgetPath extraRacers = { "Multiplayer", "Extra racers", SECTION_COLUMN_1 };
-    AddWidget(extraRacers, "Extra racers", WIDGET_CUSTOM)
-        .CustomFunction([](WidgetInfo&) { ExtraRacers::DrawPicker(); });
+    AddWidget(extraRacers, "Use imported racers for CPU", WIDGET_CVAR_CHECKBOX)
+        .CVar("gExtraRacers.IncludeCPU")
+        .PreFunc(outsideRace)
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip("Mix imported racers into local Grand Prix and VS grids."));
+    AddWidget(extraRacers, "Import racer and voice packs in Mods, then restart the game.", WIDGET_TEXT);
 
     AddSidebarEntry("Multiplayer", "Diagnostics", 1);
     path = { "Multiplayer", "Diagnostics", SECTION_COLUMN_1 };

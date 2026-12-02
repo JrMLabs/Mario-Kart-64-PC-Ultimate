@@ -2,14 +2,21 @@
 #include "Engine.h"
 #include "LocalMultiplayer.h"
 #include "ship/resource/archive/Archive.h"
+#include <fast/Fast3dGui.h>
 #include <libultraship.h>
 
 extern "C" {
 #include "main.h"
+#include "menus.h"
+#include "code_800029B0.h"
+#include "audio/external.h"
+#include "audio/internal.h"
+#include "audio/load.h"
 }
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <imgui.h>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -18,113 +25,247 @@ extern "C" {
 #include <vector>
 
 namespace {
-constexpr char selectionCvar[] = "gExtraRacers.PlayerOne";
+constexpr char cpuCvar[] = "gExtraRacers.IncludeCPU";
 constexpr char manifestPath[] = "extra_racers/manifest.json";
 constexpr std::string_view assetTag = "__OTR__";
 constexpr std::array<std::string_view, 8> baseNames = {
     "mario", "luigi", "yoshi", "toad", "donkeykong", "wario", "peach", "bowser",
 };
+constexpr std::array<const char*, 8> baseLabels = {
+    "Mario", "Luigi", "Yoshi", "Toad", "Donkey Kong", "Wario", "Peach", "Bowser",
+};
+constexpr std::array<int, 8> baseOrder = { 0, 1, 6, 3, 2, 4, 5, 7 };
+constexpr size_t nativePlayers = 4;
 
 struct Racer {
-    int id;
     int base;
     std::string name;
     std::string prefix;
+    std::string portrait;
+    CtlEntry* voiceBank;
     std::unordered_map<std::string, std::string> kartPaths;
 };
 
+struct Pick {
+    int base = -1;
+    Racer* racer = nullptr;
+};
+
 std::vector<Racer> racers;
-Racer* activeRacer = nullptr;
+std::array<Pick, MAX_HUMAN_PLAYERS> pending;
+std::array<Racer*, MAX_HUMAN_PLAYERS> selected{};
+std::array<Racer*, NUM_RACERS> raceRacers{};
+std::array<std::atomic<CtlEntry*>, CHANNELS_MAX> voiceChannels{};
+bool raceEnabled = false;
+bool includeCpu = false;
+bool wasSelecting = false;
+size_t cpuSlot = 0;
 
 auto ArchiveManager() {
     return GameEngine::Instance->context->GetResourceManager()->GetArchiveManager();
 }
 
-Racer* FindRacer(int id) {
-    auto entry = std::find_if(racers.begin(), racers.end(), [id](const Racer& racer) { return racer.id == id; });
-    return entry == racers.end() ? nullptr : &*entry;
+bool IsNativeSelection() {
+    return MultiplayerOptions_CanChange() &&
+           (gMenuSelection == CHARACTER_SELECT_MENU || gMenuSelection == PLAYER_SELECT_MENU_FROM_QUIT);
 }
 
-void SaveSelection(int id) {
-    CVarSetInteger(selectionCvar, id);
-    CVarSave();
-}
-}
-
-void ExtraRacers::Load() {
-    activeRacer = nullptr;
-    racers.clear();
-    auto manager = ArchiveManager();
-    if (!manager->HasFile(manifestPath)) return;
-
-    auto archive = manager->GetArchiveFromFile(manifestPath);
-    auto file = archive ? archive->LoadFile(manifestPath) : nullptr;
+void LoadManifest(const std::shared_ptr<Ship::Archive>& archive) {
+    if (!archive || !archive->HasFile(manifestPath)) return;
+    auto file = archive->LoadFile(manifestPath);
     if (!file || !file->Buffer) return;
 
     auto manifest = nlohmann::json::parse(file->Buffer->begin(), file->Buffer->end(), nullptr, false);
     if (!manifest.is_array()) return;
 
+    auto manager = ArchiveManager();
     for (const auto& entry : manifest) {
-        if (!entry.is_object() || !entry.contains("id") || !entry["id"].is_number_integer() ||
-            !entry.contains("base") || !entry["base"].is_number_integer() ||
+        if (!entry.is_object() || !entry.contains("base") || !entry["base"].is_number_integer() ||
             !entry.contains("name") || !entry["name"].is_string() ||
             !entry.contains("mod") || !entry["mod"].is_string()) continue;
 
-        const auto id = entry["id"].get<int64_t>();
         const auto base = entry["base"].get<int64_t>();
         const auto& name = entry["name"].get_ref<const std::string&>();
         const auto& mod = entry["mod"].get_ref<const std::string&>();
-        if (id < 8 || id > 1024 || base < 0 || base >= static_cast<int64_t>(baseNames.size()) ||
+        if (base < 0 || base >= static_cast<int64_t>(baseNames.size()) ||
             name.empty() || name.size() > 96 || mod.empty() ||
-            mod.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos ||
-            FindRacer(static_cast<int>(id))) continue;
+            mod.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != std::string::npos)
+            continue;
 
         const std::string baseName(baseNames[base]);
         const std::string prefix = std::string("extra_racers/") + mod + "/";
-        const std::string kart = prefix + "textures/karts/" + baseName + "_kart/" + baseName + "_kart_";
-        if (!manager->HasFile(kart + "palette") || !manager->HasFile(kart + "frame000_wheel0")) continue;
+        if (std::any_of(racers.begin(), racers.end(), [&](const Racer& racer) {
+            return racer.base == base && racer.prefix == prefix;
+        })) continue;
 
-        racers.push_back({ static_cast<int>(id), static_cast<int>(base), name, prefix, {} });
+        const std::string kart = prefix + "textures/karts/" + baseName + "_kart/" + baseName + "_kart_";
+        if (!archive->HasFile(kart + "palette") || !archive->HasFile(kart + "frame000_wheel0")) continue;
+
+        const std::string voice = std::string("extra_racers/audio/") + mod + "/bank";
+        auto* bank = manager->HasFile(voice)
+            ? static_cast<CtlEntry*>(ResourceGetDataByName((std::string(assetTag) + voice).c_str()))
+            : nullptr;
+        // A number of standalone packs reuse the Pokémon manifest's labels.
+        const std::string label = mod == "deluxe" || mod == "dragonball" || mod == "pokemon" ||
+                                  mod == "dio" || mod == "jotaro" ? name : mod + " " + std::to_string(base + 1);
+        racers.push_back({ static_cast<int>(base), label, prefix, prefix + baseName + "/portrait", bank, {} });
     }
 }
 
-void ExtraRacers::DrawPicker() {
-    if (racers.empty()) {
-        ImGui::TextWrapped("Import ExtraRacers.o2r in Mods, then restart the game.");
+ImTextureID Portrait(const std::string& path, Fast::Fast3dGui& gui) {
+    auto id = gui.GetTextureByName(path);
+    if (id || !ArchiveManager()->HasFile(path)) return id;
+
+    auto resource = GameEngine::Instance->context->GetResourceManager()->LoadResource(path);
+    auto texture = std::dynamic_pointer_cast<Fast::Texture>(resource);
+    if (texture && texture->ImageData && texture->Width > 0 && texture->Height > 0) {
+        gui.LoadGuiTexture(path, *texture);
+    }
+    return gui.GetTextureByName(path);
+}
+}
+
+void ExtraRacers::Load() {
+    racers.clear();
+    pending.fill({});
+    selected.fill(nullptr);
+    raceRacers.fill(nullptr);
+    for (auto& channel : voiceChannels) channel.store(nullptr, std::memory_order_relaxed);
+    auto archives = ArchiveManager()->GetArchives();
+    if (archives) {
+        for (const auto& archive : *archives) LoadManifest(archive);
+    }
+}
+
+void ExtraRacers::DrawCharacterSelect(bool visible) {
+    const int expandedPlayer = LocalMP_NextCharacterPlayer();
+    const bool selecting = expandedPlayer >= -1 ||
+                           (IsNativeSelection() && gPlayerSelectMenuSelection == PLAYER_SELECT_MENU_MAIN);
+    if (!selecting) {
+        wasSelecting = false;
         return;
     }
-
-    const Racer* selected = FindRacer(CVarGetInteger(selectionCvar, 0));
-    ImGui::TextWrapped("Choose before starting a local Grand Prix or VS race.");
-    ImGui::BeginDisabled(!MultiplayerOptions_CanChange());
-    if (ImGui::BeginCombo("Player 1", selected ? selected->name.c_str() : "Game selection")) {
-        if (ImGui::Selectable("Game selection", !selected)) SaveSelection(0);
-        for (const auto& racer : racers) {
-            ImGui::PushID(racer.id);
-            if (ImGui::Selectable(racer.name.c_str(), selected == &racer)) SaveSelection(racer.id);
-            ImGui::PopID();
-        }
-        ImGui::EndCombo();
+    if (!wasSelecting) {
+        selected.fill(nullptr);
+        pending.fill({});
     }
-    ImGui::EndDisabled();
+    wasSelecting = true;
+    if (!visible || racers.empty()) return;
+
+    if (expandedPlayer == -1) return;
+    size_t player = expandedPlayer >= 0 ? expandedPlayer : 0;
+    if (expandedPlayer < 0) {
+        while (player < nativePlayers &&
+               (gCharacterGridSelections[player] == 0 || gCharacterGridIsSelected[player])) ++player;
+        if (player == nativePlayers) return;
+    }
+
+    auto gui = std::dynamic_pointer_cast<Fast::Fast3dGui>(
+        Ship::Context::GetRawInstance()->GetWindow()->GetGui());
+    if (!gui) return;
+
+    const auto* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(viewport->WorkSize.x * .82f, viewport->WorkSize.y * .72f), ImGuiCond_Always);
+    if (ImGui::Begin("Choose a racer", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking)) {
+        ImGui::Text("Player %d", static_cast<int>(player) + 1);
+        const auto width = ImGui::GetContentRegionAvail().x;
+        const auto spacing = ImGui::GetStyle().ItemSpacing.x;
+        const auto pad = ImGui::GetStyle().FramePadding.x * 2;
+        const int columns = std::clamp(static_cast<int>(width / 78.f), 2, 12);
+        const float tile = std::max(16.f, (width - (columns - 1) * spacing) / columns - pad - 1.f);
+        int index = 0;
+        auto button = [&](int base, Racer* racer, const std::string& path, const char* label) {
+            if (index % columns != 0) ImGui::SameLine();
+            ImGui::PushID(index++);
+            ImTextureID image = Portrait(path, *gui);
+            const bool pressed = image ? ImGui::ImageButton("portrait", image, ImVec2(tile, tile))
+                                       : ImGui::Button(label, ImVec2(tile + pad, tile + pad));
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", label);
+            if (pressed) pending[player] = { base, racer };
+            ImGui::PopID();
+        };
+        for (int base : baseOrder) {
+            button(base, nullptr, std::string("textures/player_selection/") + std::string(baseNames[base]) +
+                                   "_face_00", baseLabels[base]);
+        }
+        for (auto& racer : racers) button(racer.base, &racer, racer.portrait, racer.name.c_str());
+    }
+    ImGui::End();
+}
+
+extern "C" int ExtraRacers_TakeCharacterPick(int player) {
+    if (player < 0 || player >= static_cast<int>(pending.size())) return -1;
+    auto& pick = pending[player];
+    if (pick.base < 0) return -1;
+    selected[player] = pick.racer;
+    const int base = pick.base;
+    pick = {};
+    return base;
+}
+
+extern "C" void ExtraRacers_ClearCharacterPick(int player) {
+    if (player >= 0 && player < static_cast<int>(selected.size())) selected[player] = nullptr;
 }
 
 extern "C" void ExtraRacers_BeginRace(int enabled) {
-    activeRacer = enabled ? FindRacer(CVarGetInteger(selectionCvar, 0)) : nullptr;
+    raceEnabled = enabled != 0;
+    includeCpu = raceEnabled && CVarGetInteger(cpuCvar, 1) && !racers.empty();
+    raceRacers.fill(nullptr);
+    cpuSlot = 0;
 }
 
-extern "C" int ExtraRacers_BaseCharacter(int player, int normalCharacter) {
-    return gGamestate == RACING && player == 0 && activeRacer ? activeRacer->base : normalCharacter;
+extern "C" int ExtraRacers_SpawnCharacter(int player, int normalCharacter, int playerType) {
+    if (!raceEnabled || gGamestate != RACING || player < 0 || player >= NUM_RACERS ||
+        !(playerType & PLAYER_EXISTS)) return normalCharacter;
+
+    Racer* racer = nullptr;
+    if ((playerType & PLAYER_HUMAN) && !(playerType & PLAYER_CPU) && player < MAX_HUMAN_PLAYERS) {
+        racer = selected[player];
+    } else if (includeCpu && (playerType & PLAYER_CPU)) {
+        const size_t slot = cpuSlot++;
+        if (slot % 2 == 0) racer = &racers[(slot / 2 + static_cast<unsigned>(gCurrentCourseId)) % racers.size()];
+    }
+    raceRacers[player] = racer;
+    return racer ? racer->base : normalCharacter;
 }
 
 extern "C" const char* ExtraRacers_KartAsset(int player, const char* original) {
-    if (gGamestate != RACING || player != 0 || !activeRacer || !original ||
+    if (gGamestate != RACING || player < 0 || player >= NUM_RACERS || !raceRacers[player] || !original ||
         !std::string_view(original).starts_with("__OTR__textures/karts/")) return original;
 
-    auto [asset, added] = activeRacer->kartPaths.try_emplace(original);
+    auto* racer = raceRacers[player];
+    auto [asset, added] = racer->kartPaths.try_emplace(original);
     if (added) {
-        const auto path = activeRacer->prefix + (original + assetTag.size());
+        const auto path = racer->prefix + (original + assetTag.size());
         if (ArchiveManager()->HasFile(path)) asset->second = std::string(assetTag) + path;
     }
     return asset->second.empty() ? original : asset->second.c_str();
+}
+
+extern "C" const char* ExtraRacers_Name(int player, const char* original) {
+    return player >= 0 && player < NUM_RACERS && raceRacers[player]
+        ? raceRacers[player]->name.c_str() : original;
+}
+
+extern "C" void ExtraRacers_SetVoiceChannel(int channel, int player) {
+    if (channel < 0 || channel >= CHANNELS_MAX) return;
+    const Racer* racer = nullptr;
+    if (player >= 0 && player < NUM_RACERS && gGamestate == RACING) {
+        racer = raceRacers[player];
+    } else if (player >= 0 && player < MAX_HUMAN_PLAYERS && (IsNativeSelection() || LocalMP_NextCharacterPlayer() >= -1)) {
+        racer = selected[player];
+    }
+    voiceChannels[channel].store(racer ? racer->voiceBank : nullptr, std::memory_order_release);
+}
+
+extern "C" CtlEntry* ExtraRacers_VoiceBank(const SequenceChannel* channel) {
+    if (channel->seqPlayer != &gSequencePlayers[SEQ_PLAYER_SFX]) return nullptr;
+    for (int i = 0; i < CHANNELS_MAX; ++i) {
+        if (channel->seqPlayer->channels[i] == channel) {
+            return voiceChannels[i].load(std::memory_order_acquire);
+        }
+    }
+    return nullptr;
 }
