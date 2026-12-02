@@ -970,7 +970,26 @@ void player_use_item(Player* player) {
             use_triple_shell_item(player, ACTOR_TRIPLE_RED_SHELL);
             break;
     }
-    consume_item(playerId);
+    ItemUse_Consume(playerId);
+}
+
+static bool item_use_waits_for_bundle(Player* player) {
+    const s32 playerId = player - gPlayerOne;
+    const s32 item = player->currentItemCopy;
+    if (!ItemUse_IsRepeating(playerId, item)) return false;
+
+    if ((item == ITEM_BANANA || item == ITEM_BANANA_BUNCH || item == ITEM_FAKE_ITEM_BOX) &&
+        (player->triggers & DRAG_ITEM_EFFECT)) return true;
+
+    if (item == ITEM_TRIPLE_GREEN_SHELL || item == ITEM_TRIPLE_RED_SHELL) {
+        const s16 type = item == ITEM_TRIPLE_GREEN_SHELL ? ACTOR_TRIPLE_GREEN_SHELL : ACTOR_TRIPLE_RED_SHELL;
+        for (s32 i = gNumPermanentActors; i < ACTOR_LIST_SIZE; ++i) {
+            const struct Actor* actor = GET_ACTOR(i);
+            if (actor && actor->type == type && (actor->flags & 0x8000) &&
+                ((const TripleShellParent*)actor)->playerId == playerId) return true;
+        }
+    }
+    return false;
 }
 
 // Check if a player is using an item?
@@ -999,7 +1018,7 @@ void check_player_use_item(void) {
 
             if (((player->type & PLAYER_HUMAN) != 0) && (player->currentItemCopy != ITEM_NONE) &&
                 ((player->type & PLAYER_START_SEQUENCE) == 0)) {
-                if ((controller->buttonPressed & Z_TRIG) != 0) {
+                if ((controller->buttonPressed & Z_TRIG) != 0 && !item_use_waits_for_bundle(player)) {
                     controller->buttonPressed &= ~Z_TRIG;
                     player_use_item(player);
                 }

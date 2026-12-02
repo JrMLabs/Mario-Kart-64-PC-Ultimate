@@ -190,7 +190,11 @@ void func_8007A910(s32);
 void update_object_lakitu(s32);
 void func_8007AA44(s32);
 void func_8007ABFC(s32, s32);
-void consume_item(s32);
+#define CVAR_ITEM_USE_MULTIPLIER "gItemUseMultiplier"
+#define ITEM_USE_MULTIPLIER_MAX 10
+void ItemUse_ResetMultipliers(void);
+bool ItemUse_IsRepeating(s32 playerId, s32 item);
+void ItemUse_Consume(s32 playerId);
 s16 func_8007AFB0(s32, s32);
 s32 func_8007B040(s32, s32);
 void func_8007B254(s32, s32);

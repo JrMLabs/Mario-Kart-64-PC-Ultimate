@@ -12,6 +12,7 @@
 #include "ResolutionEditor.h"
 #include "port/LocalMultiplayer.h"
 #include "port/MultiplayerDisplays.h"
+#include "update_objects.h"
 
 #include "engine/tracks/Track.h"
 #include "engine/tracks/KalimariDesert.h"
@@ -603,6 +604,11 @@ void PortMenu::AddEnhancements() {
 
     path = { "Enhancements", "Cheats", SECTION_COLUMN_1 };
     AddSidebarEntry("Enhancements", "Cheats", 3);
+    AddWidget(path, "Item uses: x%d", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_ITEM_USE_MULTIPLIER)
+        .Options(IntSliderOptions().Min(1).Max(ITEM_USE_MULTIPLIER_MAX).Step(1).DefaultValue(1).Tooltip(
+            "Use each human player's pickup multiple times. Bundles refill after use. "
+            "Golden mushrooms last longer. Applies in local Grand Prix, VS and Battle."));
     AddWidget(path, "Skip to Grand Prix finale", WIDGET_BUTTON)
         .PreFunc([](WidgetInfo& info) {
             info.options->disabled = !LocalMP_CanSkipGrandPrixFinale();

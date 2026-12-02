@@ -35,6 +35,7 @@
 #include "engine/sky/Sky.h"
 
 void init_hud(void) {
+    ItemUse_ResetMultipliers();
 
     reset_object_variable();
     func_8006FA94();

@@ -2357,7 +2357,32 @@ void func_8007ABFC(s32 playerId, s32 itemId) {
     }
 }
 
-void consume_item(s32 playerId) {
+struct ItemUseRepeats {
+    s16 item;
+    s32 remaining;
+    s32 queuedBoos;
+};
+
+static struct ItemUseRepeats sItemUseRepeats[MAX_HUMAN_PLAYERS];
+
+void ItemUse_ResetMultipliers(void) {
+    for (s32 player = 0; player < MAX_HUMAN_PLAYERS; ++player) {
+        sItemUseRepeats[player] = (struct ItemUseRepeats){ 0 };
+    }
+}
+
+static s32 item_use_multiplier(void) {
+    if (gGamestate != RACING || gDemoMode || gModeSelection == TIME_TRIALS) return 1;
+    const s32 multiplier = CVarGetInteger(CVAR_ITEM_USE_MULTIPLIER, 1);
+    return MAX(1, MIN(ITEM_USE_MULTIPLIER_MAX, multiplier));
+}
+
+bool ItemUse_IsRepeating(s32 playerId, s32 item) {
+    return playerId >= 0 && playerId < MAX_HUMAN_PLAYERS &&
+           item != ITEM_NONE && sItemUseRepeats[playerId].item == item;
+}
+
+static void consume_item(s32 playerId) {
     UNUSED s32 pad;
     Player* player;
     s32 objectIndex;
@@ -2369,7 +2394,7 @@ void consume_item(s32 playerId) {
     if (itemWindow->currentItem == ITEM_SUPER_MUSHROOM) {
         if (func_80072354(objectIndex, 2) != 0) {
             func_800722A4(objectIndex, 2);
-            itemWindow->goldenMushroomTimer = 0x0258;
+            itemWindow->goldenMushroomTimer = 0x0258 * item_use_multiplier();
             func_800726CC(objectIndex, 0x00000032);
         }
         if (itemWindow->goldenMushroomTimer == 0) {
@@ -2384,6 +2409,34 @@ void consume_item(s32 playerId) {
         itemWindow->currentItem = ITEM_NONE;
         set_object_timer_state(objectIndex, 0);
     }
+}
+
+void ItemUse_Consume(s32 playerId) {
+    if (playerId < 0 || playerId >= MAX_HUMAN_PLAYERS) return;
+    const s32 item = gPlayerOne[playerId].currentItemCopy;
+    const ItemWindowObjects* window = (const ItemWindowObjects*)&gObjectList[gItemWindowObjectByPlayerId[playerId]];
+    struct ItemUseRepeats* repeats = &sItemUseRepeats[playerId];
+    if (item != ITEM_NONE && item != ITEM_SUPER_MUSHROOM && window->currentItem == item) {
+        if (repeats->item != item) {
+            const s32 multiplier = item_use_multiplier();
+            if (multiplier > 1) {
+                repeats->item = item;
+                repeats->remaining = multiplier - 1;
+            }
+        }
+        if (repeats->item == item && repeats->remaining > 0) {
+            if (item != ITEM_BOO) {
+                --repeats->remaining;
+                return;
+            }
+            // Let each ghost steal normally. Once its reward is used, restore
+            // the next ghost from the original pickup.
+            repeats->queuedBoos += repeats->remaining;
+        }
+    }
+    repeats->item = ITEM_NONE;
+    repeats->remaining = 0;
+    consume_item(playerId);
 }
 
 s16 func_8007AFB0(s32 objectIndex, s32 playerId) {
@@ -2463,6 +2516,8 @@ s32 func_8007B040(s32 objectIndex, s32 playerId) {
             func_800722A4(temp_a0, 1);
             gObjectList[temp_a0].type = 0;
             sp38->currentItemCopy = 0;
+            sItemUseRepeats[temp_v1].item = ITEM_NONE;
+            sItemUseRepeats[temp_v1].remaining = 0;
             if (func_80072320(temp_a0, 2) != 0) {
                 func_800722CC(temp_a0, 2);
                 gObjectList[temp_a0].animationTimer = 0;
@@ -2476,6 +2531,8 @@ s32 func_8007B040(s32 objectIndex, s32 playerId) {
 void func_8007B254(s32 objectIndex, s32 arg1) {
     s8 test; // why?
 
+    sItemUseRepeats[arg1].item = ITEM_NONE;
+    sItemUseRepeats[arg1].remaining = 0;
     func_80072428(objectIndex);
     gObjectList[objectIndex].state = 2;
     gObjectList[objectIndex].type = 0;
@@ -2569,6 +2626,19 @@ void func_8007B34C(s32 playerId) {
             func_80072D3C(temp_s0, (s32) object->unk_0A2, 0, 8, 0x0000000A);
             break;
         case 9:
+            if (sItemUseRepeats[playerId].queuedBoos > 0 && !playerHUD[playerId].raceCompleteBool) {
+                struct ItemUseRepeats* repeats = &sItemUseRepeats[playerId];
+                repeats->item = ITEM_BOO;
+                repeats->remaining = repeats->queuedBoos - 1;
+                repeats->queuedBoos = 0;
+                func_800722CC(temp_s0, 3);
+                func_800726CC(temp_s0, 8);
+                set_type_object(temp_s0, ITEM_BOO);
+                object->textureListIndex = object->unk_0A2 = ITEM_BOO;
+                object->unk_0D6 = 3;
+                object->unk_04C = 0;
+                break;
+            }
             func_800722CC(temp_s0, 4);
             func_80073600(temp_s0);
             object->textureListIndex = 0;
