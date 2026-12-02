@@ -1,7 +1,6 @@
 name: clang-format PR
 on:
-  push:
-    branches: ["main"]
+  workflow_dispatch:
 jobs:
   formatting-check:
     if: 0
