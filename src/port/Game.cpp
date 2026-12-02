@@ -1198,6 +1198,8 @@ void CM_ThrowRuntimeError(const char* fmt, ...) {
 
 #ifdef _WIN32
 int SDL_main(int argc, char** argv) {
+#elif defined(__ANDROID__)
+extern "C" int SDL_main(int argc, char* argv[]) {
 #else
 #if defined(__cplusplus) && defined(PLATFORM_IOS)
 extern "C"

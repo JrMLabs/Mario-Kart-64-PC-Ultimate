@@ -127,7 +127,11 @@ if(SPAGHETTIKART_IOS)
 
 endif()
 
-add_executable(${PROJECT_NAME} ${ALL_FILES})
+if(ANDROID)
+  add_library(${PROJECT_NAME} SHARED ${ALL_FILES})
+else()
+  add_executable(${PROJECT_NAME} ${ALL_FILES})
+endif()
 target_include_directories(
   ${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
                           ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -208,7 +212,7 @@ endif()
 # On macOS these live in the .app's Contents/Resources instead (see
 # cmake/macos/apple_bundle.cmake); copying them next to the executable would
 # just duplicate them inside Contents/MacOS.
-if(NOT CMAKE_SYSTEM_NAME MATCHES "Darwin")
+if(NOT CMAKE_SYSTEM_NAME MATCHES "Darwin" AND NOT ANDROID)
 add_custom_command(
   TARGET ${PROJECT_NAME}
   POST_BUILD
@@ -220,7 +224,7 @@ add_custom_command(
   VERBATIM)
 endif()
 
-if(NOT CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch" AND NOT ANDROID)
   include(ExternalProject)
   # Torch's pinned spdlog bundles an fmt that trips a consteval error under
   # newer AppleClang (Xcode 16+): "call to consteval function
@@ -304,14 +308,16 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
                                                "${CMAKE_SOURCE_DIR}/icon.png")
 endif()
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  set(CPACK_GENERATOR "External")
-elseif(CMAKE_SYSTEM_NAME MATCHES "Windows|NintendoSwitch|CafeOS")
-  set(CPACK_GENERATOR "ZIP")
-elseif(APPLE)
-  set(CPACK_GENERATOR "Bundle")
-endif()
+if(NOT ANDROID)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(CPACK_GENERATOR "External")
+  elseif(CMAKE_SYSTEM_NAME MATCHES "Windows|NintendoSwitch|CafeOS")
+    set(CPACK_GENERATOR "ZIP")
+  elseif(APPLE)
+    set(CPACK_GENERATOR "Bundle")
+  endif()
 
-set(CPACK_PROJECT_CONFIG_FILE
-    ${CMAKE_SOURCE_DIR}/cmake/configure-packaging.cmake)
-include(cmake/packaging.cmake)
+  set(CPACK_PROJECT_CONFIG_FILE
+      ${CMAKE_SOURCE_DIR}/cmake/configure-packaging.cmake)
+  include(cmake/packaging.cmake)
+endif()
