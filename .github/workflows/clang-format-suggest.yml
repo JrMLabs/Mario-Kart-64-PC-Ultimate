@@ -1,5 +1,6 @@
 name: clang-format Suggest
-on: [pull_request]
+on:
+  workflow_dispatch:
 jobs:
   formatting-check:
     if: 0
