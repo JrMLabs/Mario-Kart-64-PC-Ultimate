@@ -417,6 +417,23 @@ void PortMenu::AddMultiplayer() {
         .Options(CheckboxOptions().DefaultValue(true).Tooltip(
             "Adds Grand Prix with bots to the normal 3/4-player menu. With Enable 8 players on, GP for 5-7 humans also fills the grid to eight. "
             "Changing this option returns to the main game menu. Both multiplayer options can be enabled together."));
+    AddWidget(path, "Custom bot count", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_MULTIPLAYER_CUSTOM_BOTS)
+        .PreFunc(outsideRace)
+        .Options(CheckboxOptions().DefaultValue(false).Tooltip(
+            "Set the number of CPU opponents for the next local Grand Prix or VS race."));
+    AddWidget(path, "CPU opponents: %d", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_MULTIPLAYER_BOT_COUNT)
+        .PreFunc([outsideRace](WidgetInfo& info) {
+            outsideRace(info);
+            if (!CVarGetInteger(CVAR_MULTIPLAYER_CUSTOM_BOTS, 0)) {
+                info.options->disabled = true;
+                info.options->disabledTooltip = "Enable Custom bot count first.";
+            }
+        })
+        .Options(IntSliderOptions().Min(0).Max(15).Step(1).DefaultValue(7).Tooltip(
+            "The grid is capped at 8 or 16 total racers depending on Enable 16 players. "
+            "Grand Prix keeps at least three racers for the podium."));
     AddWidget(path, "Turn AFK players into bots after X seconds", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_AFK_BOTS)
         .Options(CheckboxOptions().DefaultValue(true).Tooltip(

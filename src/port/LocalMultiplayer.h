@@ -7,6 +7,8 @@ extern "C" {
 #define CVAR_MULTIPLAYER_SIXTEEN "gMultiplayer.Enable16Players"
 #define CVAR_MULTIPLAYER_EIGHT "gMultiplayer.Enable8Players"
 #define CVAR_MULTIPLAYER_BOTS "gMultiplayer.Enable3P4PBots"
+#define CVAR_MULTIPLAYER_CUSTOM_BOTS "gMultiplayer.CustomBotCount"
+#define CVAR_MULTIPLAYER_BOT_COUNT "gMultiplayer.BotCount"
 #define CVAR_MULTIPLAYER_SCREENS "gMultiplayer.Screens"
 #define CVAR_MULTIPLAYER_RACE_BOMBS "gMultiplayer.EnableRaceBombKarts"
 #define CVAR_MINIMAP_SIZE "gMultiplayer.MinimapSizePercent"

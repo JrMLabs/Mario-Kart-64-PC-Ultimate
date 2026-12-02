@@ -1118,6 +1118,27 @@ void MoveCharacterCursor(int player, u16 input) {
     }
 }
 
+bool HasCustomBotCount(int localMode) {
+    return (localMode == 0 || localMode == 1) && CVarGetInteger(CVAR_MULTIPLAYER_CUSTOM_BOTS, 0);
+}
+
+int RaceGridSize(int localMode, int humans, int automaticRacers) {
+    if (!HasCustomBotCount(localMode)) return automaticRacers;
+
+    const int capacity = MultiplayerOptions_SixteenEnabled() ? NUM_RACERS : NUM_PLAYERS;
+    const int maxBots = std::max(0, capacity - humans);
+    const int minBots = localMode == 0 ? std::max(0, 3 - humans) : 0;
+    return humans + std::clamp(CVarGetInteger(CVAR_MULTIPLAYER_BOT_COUNT, 7), minBots, maxBots);
+}
+
+int ExpandedRaceGridSize() {
+    const int automaticRacers =
+        mode != 2 && MultiplayerOptions_SixteenEnabled() ? NUM_RACERS :
+        mode == 0 && participants >= 3 && participants <= 7 && MultiplayerOptions_BotsEnabled() ? NUM_PLAYERS :
+        participants;
+    return RaceGridSize(mode, participants, automaticRacers);
+}
+
 void StartTrack() {
     // Expanded races skip the native course-selection fade, which normally
     // stops sequence players 0/1. Clear both audio systems before race setup
@@ -1615,8 +1636,7 @@ extern "C" void LocalMP_DrawGameMenu(void) {
         if (confirming) {
             draw_expanded_menu_button(240, 200, 7, true, false);
         } else if (!choosingClass) {
-            const int bots = mode != 2 && MultiplayerOptions_SixteenEnabled() ? NUM_RACERS - participants :
-                             mode == 0 && participants < 8 && MultiplayerOptions_BotsEnabled() ? 8 - participants : 0;
+            const int bots = ExpandedRaceGridSize() - participants;
             std::snprintf(title, sizeof(title), "%d PLAYERS + %d BOTS", participants, bots);
             NativeText(160, 201, mode == 2 ? "BATTLE - THREE BALLOONS EACH" : title, TEXT_YELLOW, .42f);
             NativeText(160, 212, gameMenuStep == GameMenuStep::Players ? "LEFT / RIGHT: PLAYERS" : "UP / DOWN: GAME MODE", TEXT_BLUE, .35f);
@@ -1760,9 +1780,7 @@ extern "C" void LocalMP_ProcessRequest(void) {
         sharedHUDPlayer = 0;
         // Freeze the race grid for this session. The 16-racer option takes
         // priority over the smaller Grand Prix bot grid, except in Battle.
-        racers = mode != 2 && MultiplayerOptions_SixteenEnabled() ? NUM_RACERS :
-                 mode == 0 && participants >= 3 && participants <= 7 &&
-                 MultiplayerOptions_BotsEnabled() ? NUM_PLAYERS : participants;
+        racers = ExpandedRaceGridSize();
         for (int bot = participants; bot < racers; ++bot) characters[bot] = bot % NUM_PLAYERS;
         points.fill(0);
         raceInCup = 0;
@@ -1777,19 +1795,22 @@ extern "C" void LocalMP_ResetRace(void) {
     LocalMP_ResetAfk();
     const bool sixteenRace = gModeSelection != BATTLE && MultiplayerOptions_SixteenEnabled();
     const bool sharedSmallLayout = MultiplayerOptions_EightEnabled() && gPlayerCount >= 2 && gPlayerCount <= 4;
-    if (!active && gGamestate == RACING && !gDemoMode && (sixteenRace || sharedSmallLayout || gPlayerCount == 3 ||
+    const int nativeMode = gModeSelection == GRAND_PRIX ? 0 : gModeSelection == VERSUS ? 1 : gModeSelection == BATTLE ? 2 : 3;
+    if (!active && gGamestate == RACING && !gDemoMode &&
+        (HasCustomBotCount(nativeMode) || sixteenRace || sharedSmallLayout || gPlayerCount == 3 ||
         (gModeSelection == GRAND_PRIX && (gPlayerCount == 3 || gPlayerCount == 4) &&
          MultiplayerOptions_EightEnabled() && !MultiplayerOptions_BotsEnabled()))) {
         // Use the same viewport/HUD path for native-menu 2-4P with either
         // expanded mode enabled. Racer count still follows the chosen options.
         participants = gPlayerCount;
-        racers = sixteenRace ? NUM_RACERS :
+        const int automaticRacers = sixteenRace ? NUM_RACERS :
             gModeSelection == GRAND_PRIX && (participants == 2 || MultiplayerOptions_BotsEnabled()) ? NUM_PLAYERS : participants;
+        racers = RaceGridSize(nativeMode, participants, automaticRacers);
         for (int player = 0; player < racers; ++player) {
             characters[player] = player < participants ? gCharacterSelections[player] : player % NUM_PLAYERS;
             gCharacterSelections[player] = characters[player];
         }
-        mode = gModeSelection == GRAND_PRIX ? 0 : gModeSelection == VERSUS ? 1 : gModeSelection == BATTLE ? 2 : 3;
+        mode = nativeMode;
         engineClass = gCCSelection;
         selectedCup = static_cast<int>(GetWorld()->GetCupIndex());
         selectedTrack = raceInCup = static_cast<int>(GetWorld()->GetCurrentCup()->CursorPosition);
@@ -2370,9 +2391,7 @@ extern "C" void LocalMP_DrawUI(void) {
             participants = std::clamp(participants, 2, maxHumans);
             ImGui::SliderInt("Players", &participants, 2, maxHumans);
             ImGui::Combo("Mode", &mode, "Grand Prix\0VS Race\0Battle\0");
-            const int bots = mode != 2 && MultiplayerOptions_SixteenEnabled() ? NUM_RACERS - participants :
-                             mode == 0 && participants >= 3 && participants <= 7 &&
-                             MultiplayerOptions_BotsEnabled() ? NUM_PLAYERS - participants : 0;
+            const int bots = ExpandedRaceGridSize() - participants;
             ImGui::Text("%d human players + %d bots = %d racers", participants, bots, participants + bots);
             if (mode != 2) ImGui::Combo("Engine class", &engineClass, "50cc\0 100cc\0 150cc\0Extra / Mirror\0");
             auto& cups = GetWorld()->Cups;
