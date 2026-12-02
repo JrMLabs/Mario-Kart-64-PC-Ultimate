@@ -1,5 +1,7 @@
+import org.gradle.api.file.FileSystemOperations
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
+import javax.inject.Inject
 
 plugins {
     id("com.android.application")
@@ -19,19 +21,48 @@ val keystoreProperties = Properties().apply {
     if (file.isFile) file.inputStream().use { load(it) }
 }
 
-val stageTorchAssets = tasks.register<Sync>("stageTorchAssets") {
-    description = "Stages Torch's extraction inputs into the APK assets."
-    into(layout.buildDirectory.dir("generated/torchAssets"))
-    from(File(repositoryRoot, "config.yml"))
-    from(File(repositoryRoot, "yamls")) { into("yamls") }
-    from(File(repositoryRoot, "meta")) { into("meta") }
+abstract class StageTorchAssets : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val configFile: RegularFileProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val recipes: DirectoryProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val metadata: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @get:Inject
+    abstract val fileSystemOperations: FileSystemOperations
+
+    @TaskAction
+    fun stage() {
+        fileSystemOperations.sync {
+            into(outputDirectory)
+            from(configFile)
+            from(recipes) { into("yamls") }
+            from(metadata) { into("meta") }
+        }
+    }
 }
 
-// Derived from the task rather than named as a plain path, so every consumer
-// picks up the dependency. Naming the directory directly only looks fine until
-// something other than the asset merge reads it — release builds run lint-vital
-// over the source sets, and that failed on the missing dependency.
-val stagedTorchAssets: Provider<File> = stageTorchAssets.map { it.destinationDir }
+androidComponents {
+    onVariants { variant ->
+        val task = tasks.register<StageTorchAssets>(
+            "stage${variant.name.replaceFirstChar { it.uppercaseChar() }}TorchAssets"
+        ) {
+            configFile.fileValue(File(repositoryRoot, "config.yml"))
+            recipes.fileValue(File(repositoryRoot, "yamls"))
+            metadata.fileValue(File(repositoryRoot, "meta"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(task, StageTorchAssets::outputDirectory)
+    }
+}
 
 android {
     namespace = "com.izzy.kart"
@@ -42,8 +73,8 @@ android {
         applicationId = "com.jrmlabs.kartultimate"
         minSdk = 24
         targetSdk = 36
-        versionCode = 7
-        versionName = "2.0.0"
+        versionCode = 8
+        versionName = "2.0.1"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -104,10 +135,6 @@ android {
             path = File(repositoryRoot, "CMakeLists.txt")
             version = "3.30.3"
         }
-    }
-
-    sourceSets.named("main") {
-        assets.srcDir(stagedTorchAssets)
     }
 
     compileOptions {
