@@ -2466,9 +2466,14 @@ void func_8004E800(s32 playerId) {
     if (rank < 0 || rank >= NUM_RACERS) return;
     FrameInterpolation_RecordOpenChild("Player place HUD", playerId);
     if (playerHUD[playerId].unk_81 != 0) {
-        if (playerHUD[playerId].lapCount != 3) {
-            s32 displayRank = D_8018CF98[playerId];
-            if (displayRank < 0 || displayRank >= NUM_RACERS) displayRank = rank;
+        const bool finished = playerHUD[playerId].lapCount == 3;
+        s32 displayRank = finished ? rank : D_8018CF98[playerId];
+        if (displayRank < 0 || displayRank >= NUM_RACERS) displayRank = rank;
+        if (displayRank >= 16) {
+            draw_race_rank_digits(displayRank, playerHUD[playerId].rankX + playerHUD[playerId].slideRankX,
+                                  playerHUD[playerId].rankY + playerHUD[playerId].slideRankY,
+                                  playerHUD[playerId].rankScaling * 4.0f);
+        } else if (!finished) {
             func_8004A384(playerHUD[playerId].rankX + playerHUD[playerId].slideRankX,
                           playerHUD[playerId].rankY + playerHUD[playerId].slideRankY, 0U,
                           playerHUD[playerId].rankScaling, 0x000000FF, race_place_green(displayRank), 0, 0x000000FF,
@@ -2560,8 +2565,16 @@ void func_8004E998(s32 playerId) {
     if (rank < 0 || rank >= NUM_RACERS) return;
     if (playerHUD[playerId].unk_81 != 0) {
         // The compact multiplayer font/color tables contain only places 1-4.
-        // GP can now put human racers in 5-16: use the full place assets
+        // Places 5-16 use the full place assets
         // at the same height instead of indexing past either compact table.
+        if (rank >= 16) {
+            FrameInterpolation_RecordOpenChild("Player place HUD2", playerId);
+            draw_race_rank_digits(rank, playerHUD[playerId].rankX + playerHUD[playerId].slideRankX,
+                                  playerHUD[playerId].rankY + playerHUD[playerId].slideRankY,
+                                  playerHUD[playerId].rankScaling * 4.0f);
+            FrameInterpolation_RecordCloseChild();
+            return;
+        }
         const bool fullPlaceTexture = rank >= 4;
         s32 colorIndex = playerHUD[playerId].lapCount != 3 ? rank : D_80165598;
         if (colorIndex < 0 || colorIndex >= (fullPlaceTexture ? NUM_RACERS : 4)) {

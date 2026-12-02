@@ -1133,7 +1133,7 @@ int RaceGridSize(int localMode, int humans, int automaticRacers) {
 
 int ExpandedRaceGridSize() {
     const int automaticRacers =
-        mode != 2 && MultiplayerOptions_SixteenEnabled() ? NUM_RACERS :
+        mode != 2 && MultiplayerOptions_SixteenEnabled() ? MAX_HUMAN_PLAYERS :
         mode == 0 && participants >= 3 && participants <= 7 && MultiplayerOptions_BotsEnabled() ? NUM_PLAYERS :
         participants;
     return RaceGridSize(mode, participants, automaticRacers);
@@ -1406,7 +1406,7 @@ extern "C" int LocalMP_GameMenuTick(void) {
         // The original menu uses four-entry tables. Keep its count in range and
         // let this native page own the extra choices and setup sequence.
         participants = menuPlayerCount = previousPage ?
-            (MultiplayerOptions_SixteenEnabled() ? NUM_RACERS : NUM_PLAYERS) : 5;
+            (MultiplayerOptions_SixteenEnabled() ? MAX_HUMAN_PLAYERS : NUM_PLAYERS) : 5;
         resumeBattleSession = false;
         mode = 0;
         gameMenu = true;
@@ -1435,7 +1435,7 @@ extern "C" int LocalMP_GameMenuTick(void) {
                 gScreenModeSelection = SCREEN_MODE_3P_4P_SPLITSCREEN;
                 play_sound2(SOUND_MENU_GO_BACK);
             } else if (buttons & R_JPAD) {
-                const int maxPlayers = MultiplayerOptions_SixteenEnabled() ? NUM_RACERS : NUM_PLAYERS;
+                const int maxPlayers = MultiplayerOptions_SixteenEnabled() ? MAX_HUMAN_PLAYERS : NUM_PLAYERS;
                 if (menuPlayerCount == maxPlayers) {
                     gameMenu = false;
                     gPlayerCount = gPlayerCountSelection1 = 1;
@@ -1694,7 +1694,7 @@ extern "C" int LocalMP_CeremonyResult(int* character, int* rank) {
     // leave extra spectators in a later normal ceremony.
     ceremonyRacers = 4;
     if (!ceremonyPending || gGamestate != ENDING) return false;
-    ceremonyRacers = std::clamp(racers, 4, NUM_RACERS);
+    ceremonyRacers = std::clamp(racers, 4, MAX_HUMAN_PLAYERS);
     *character = ceremonyCharacter;
     *rank = ceremonyRank;
     ceremonyPending = false;
@@ -1803,7 +1803,7 @@ extern "C" void LocalMP_ResetRace(void) {
         // Use the same viewport/HUD path for native-menu 2-4P with either
         // expanded mode enabled. Racer count still follows the chosen options.
         participants = gPlayerCount;
-        const int automaticRacers = sixteenRace ? NUM_RACERS :
+        const int automaticRacers = sixteenRace ? MAX_HUMAN_PLAYERS :
             gModeSelection == GRAND_PRIX && (participants == 2 || MultiplayerOptions_BotsEnabled()) ? NUM_PLAYERS : participants;
         racers = RaceGridSize(nativeMode, participants, automaticRacers);
         for (int player = 0; player < racers; ++player) {

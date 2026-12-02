@@ -4741,7 +4741,9 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
                                 s32 cupComplete, s32 choice, s32 engineClass, MenuItem* cursor) {
     const s32 columns = count > 8 ? 2 : 1;
     const s32 rowsPerColumn = (count + columns - 1) / columns;
-    const f32 scale = columns == 2 ? 0.43f : 0.65f;
+    const bool denseGrid = count > 16;
+    const s32 rowSpacing = denseGrid ? 7 : 15;
+    const f32 scale = denseGrid ? 0.34f : columns == 2 ? 0.43f : 0.65f;
     bool estimated = false;
     char text[64];
     // Use the native ranking typography and full-screen shading over the
@@ -4769,7 +4771,7 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
             const s32 index = column * rowsPerColumn + row;
             if (index >= count) break;
             const ExpandedRaceResultRow* result = &rows[index];
-            const s32 y = 71 + row * 15;
+            const s32 y = 71 + row * rowSpacing;
             set_text_color(result->player < humans ? gGlobalTimer % 3 : TEXT_YELLOW);
             snprintf(text, sizeof(text), "%d.", result->place);
             func_800939C8(x, y, text, -2, scale, scale);

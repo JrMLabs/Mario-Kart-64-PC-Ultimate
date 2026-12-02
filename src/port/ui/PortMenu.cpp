@@ -431,8 +431,8 @@ void PortMenu::AddMultiplayer() {
                 info.options->disabledTooltip = "Enable Custom bot count first.";
             }
         })
-        .Options(IntSliderOptions().Min(0).Max(15).Step(1).DefaultValue(7).Tooltip(
-            "The grid is capped at 8 or 16 total racers depending on Enable 16 players. "
+        .Options(IntSliderOptions().Min(0).Max(NUM_RACERS - 1).Step(1).DefaultValue(7).Tooltip(
+            "Enable 16 players to allow up to 32 total racers with a custom bot count. "
             "Grand Prix keeps at least three racers for the podium."));
     AddWidget(path, "Turn AFK players into bots after X seconds", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_AFK_BOTS)
