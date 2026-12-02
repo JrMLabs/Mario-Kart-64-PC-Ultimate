@@ -46,6 +46,7 @@ static void draw_native_shared_character_tags(void);
 #include "stdio.h"
 #include "port/Engine.h"
 #include "port/Game.h"
+#include "port/LocalMultiplayer.h"
 #include "engine/editor/Editor.h"
 
 #include "engine/Matrix.h"
