@@ -416,14 +416,18 @@ void render_players(Camera* camera, s32 screenIdx) {
 s32 junk[] = { 0, 0, 0 };
 
 static Vtx extraRacerVtx[NUM_RACERS - NUM_PLAYERS][16];
-Vtx* gPlayerVtx[] = { gPlayerOneVtx,  gPlayerTwoVtx, gPlayerThreeVtx, gPlayerFourVtx,
-                      gPlayerFiveVtx, gPlayerSixVtx, gPlayerSevenVtx, gPlayerEightVtx,
-                      extraRacerVtx[0], extraRacerVtx[1], extraRacerVtx[2], extraRacerVtx[3],
-                      extraRacerVtx[4], extraRacerVtx[5], extraRacerVtx[6], extraRacerVtx[7] };
+// One vertex buffer per racer. This table must cover every racer slot (NUM_RACERS), not only
+// the first 16: it is indexed by playerId, so a shorter table reads past its end.
+Vtx* gPlayerVtx[NUM_RACERS];
 
 void init_extra_racer_vertices(void) {
-    for (s32 racer = 0; racer < NUM_RACERS - NUM_PLAYERS; ++racer)
+    Vtx* originals[NUM_PLAYERS] = { gPlayerOneVtx,  gPlayerTwoVtx, gPlayerThreeVtx, gPlayerFourVtx,
+                                    gPlayerFiveVtx, gPlayerSixVtx, gPlayerSevenVtx, gPlayerEightVtx };
+    for (s32 racer = 0; racer < NUM_PLAYERS; ++racer) gPlayerVtx[racer] = originals[racer];
+    for (s32 racer = 0; racer < NUM_RACERS - NUM_PLAYERS; ++racer) {
         memcpy(extraRacerVtx[racer], gPlayerOneVtx, sizeof(extraRacerVtx[racer]));
+        gPlayerVtx[NUM_PLAYERS + racer] = extraRacerVtx[racer];
+    }
 }
 
 f32 gCharacterSize[] = { MARIO_SIZE, LUIGI_SIZE, YOSHI_SIZE, TOAD_SIZE, DK_SIZE, WARIO_SIZE, PEACH_SIZE, BOWSER_SIZE };

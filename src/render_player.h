@@ -82,7 +82,7 @@ extern s32 gPlayerStarEffectStartTime[];
 
 extern s32 gPlayersToRenderCount;
 extern void* D_800DDB5C[];
-extern Vtx* gPlayerVtx[];
+extern Vtx* gPlayerVtx[NUM_RACERS];
 extern f32 gCharacterSize[];
 extern s32 D_800DDE74[];
 extern Vtx D_800E51D0[];
