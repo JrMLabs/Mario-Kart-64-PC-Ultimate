@@ -20,6 +20,8 @@
 #include "port/Game.h"
 #include "port/LocalMultiplayer.h"
 
+static f32 hit_launch_velocity(f32 base);
+
 s32 D_8018D900[NUM_RACERS];
 s16 D_8018D920[NUM_RACERS];
 s32 gPlayerStarEffectStartTime[NUM_RACERS];
@@ -203,7 +205,7 @@ void func_8008C528(Player* player, s8 arg1) {
     player->kartHopJerk = D_800E37B0[temp_v1];
     player->kartHopAcceleration = 0.0f;
 
-    player->kartHopVelocity = D_800E3790[temp_v1];
+    player->kartHopVelocity = hit_launch_velocity(D_800E3790[temp_v1]);
     player->unk_0A8 = 0;
     player->effects = player->effects | 0x400;
     player->effects = player->effects & ~0x10;
@@ -507,6 +509,38 @@ void func_8008D3B0(Player* player, UNUSED s8 arg1) {
     player->kartProps &= ~DRIVING_SPINOUT;
 }
 
+/**
+ * Reads an item power option. Only applies during a real race (not demos or time trials, so records
+ * stay comparable) and is clamped so a hand-edited config cannot push physics out of range.
+ */
+static f32 item_power(const char* cvar, f32 max) {
+    if (gGamestate != RACING || gDemoMode || gModeSelection == TIME_TRIALS) {
+        return 1.0f;
+    }
+    const f32 value = CVarGetFloat(cvar, 1.0f);
+    return CLAMP(value, 1.0f, max);
+}
+
+// Vertical launch speed when a racer is hit. The game caps hop velocity at 15 (see func_8002AAC0).
+static f32 hit_launch_velocity(f32 base) {
+    return MIN(base * item_power(CVAR_ITEM_POWER_HIT_LAUNCH, ITEM_POWER_HIT_LAUNCH_MAX), 15.0f);
+}
+
+// Marks which racers are currently boosted by a mushroom, so the start boost keeps its normal strength.
+static bool sMushroomBoost[NUM_RACERS];
+
+static s32 racer_index(Player* player) {
+    const s32 index = (s32) (player - gPlayerOne);
+    return (index >= 0 && index < NUM_RACERS) ? index : -1;
+}
+
+void ItemPower_EndMushroomBoost(Player* player) {
+    const s32 index = racer_index(player);
+    if (index >= 0) {
+        sMushroomBoost[index] = false;
+    }
+}
+
 void trigger_shroom(Player* player, s8 arg1) {
 
     clean_effect(player, arg1);
@@ -529,29 +563,39 @@ void trigger_shroom(Player* player, s8 arg1) {
         }
     }
 
-    player->boostTimer = 0x50;
+    player->boostTimer = (s16) (0x50 * item_power(CVAR_ITEM_POWER_BOOST_TIME, ITEM_POWER_BOOST_TIME_MAX));
+    if (racer_index(player) >= 0) {
+        sMushroomBoost[racer_index(player)] = true;
+    }
 }
 
 void apply_boost_effect(Player* player) {
+    const s32 index = racer_index(player);
+    // Only the mushroom boost is strengthened. The approach rate (0.5) is an interpolation factor and
+    // must stay below 1, so the extra power comes from raising the target instead.
+    const f32 power = (index >= 0 && sMushroomBoost[index]) ? item_power(CVAR_ITEM_POWER_BOOST, ITEM_POWER_BOOST_MAX) : 1.0f;
+
     player->currentSpeed = (f32) player->topSpeed;
     if (player->boostTimer > 0) {
         --player->boostTimer;
     }
 
     if (player->boostTimer != 0) {
-        move_f32_towards(&player->boostPower, 400.0f, 0.5f);
+        move_f32_towards(&player->boostPower, 400.0f * power, 0.5f);
     } else {
         move_f32_towards(&player->boostPower, 0.0f, 0.1f);
     }
 
     if (player->boostPower <= 1.0f) {
         player->effects &= ~BOOST_EFFECT;
+        ItemPower_EndMushroomBoost(player);
     }
 }
 
 void remove_boost_effect(Player* player) {
     player->effects &= ~BOOST_EFFECT;
     player->boostPower = 0.0f;
+    ItemPower_EndMushroomBoost(player);
 }
 
 void func_8008D570(Player* player, s8 arg1) {
@@ -1004,7 +1048,7 @@ void trigger_vertical_tumble(Player* player, s8 arg1) {
     player->kartHopAcceleration = 0.0f;
     player->kartHopVelocity = 0.0f;
     player->kartHopJerk = D_800E3730[player->characterId];
-    player->kartHopVelocity = D_800E3710[player->characterId];
+    player->kartHopVelocity = hit_launch_velocity(D_800E3710[player->characterId]);
     player->unk_236 = 4;
     player->unk_042 = 0;
     player->unk_0E0 = 0;
@@ -1112,7 +1156,7 @@ void trigger_high_tumble(Player* player, s8 arg1) {
     player->kartHopAcceleration = 0.0f;
     player->kartHopVelocity = 0.0f;
     player->kartHopJerk = D_800E3730[player->characterId];
-    player->kartHopVelocity = D_800E3710[player->characterId];
+    player->kartHopVelocity = hit_launch_velocity(D_800E3710[player->characterId]);
     player->unk_236 = 4;
     player->unk_042 = 0;
     player->unk_0E0 = 0;
@@ -1372,7 +1416,9 @@ void func_8008F5A4(Player* player, s8 arg1) {
 #include "port/audio/HMAS.h"
 
 void apply_star_effect(Player* player, s8 arg1) {
-    if (((s32) gCourseTimer - gPlayerStarEffectStartTime[arg1]) >= 9) {
+    const s32 starDuration = (s32) (10 * item_power(CVAR_ITEM_POWER_STAR_TIME, ITEM_POWER_STAR_TIME_MAX));
+
+    if (((s32) gCourseTimer - gPlayerStarEffectStartTime[arg1]) >= starDuration - 1) {
         D_8018D900[arg1] = 1;
 
         if (((player->type & PLAYER_HUMAN) == PLAYER_HUMAN) &&
@@ -1387,7 +1433,7 @@ void apply_star_effect(Player* player, s8 arg1) {
         }
     }
 
-    if (((s32) gCourseTimer - gPlayerStarEffectStartTime[arg1]) >= 0xA) {
+    if (((s32) gCourseTimer - gPlayerStarEffectStartTime[arg1]) >= starDuration) {
         player->effects &= ~STAR_EFFECT;
         if(HMAS_IsPlaying(HMAS_MUSIC)){
             HMAS_SetVolume(HMAS_MUSIC, 0.9f);

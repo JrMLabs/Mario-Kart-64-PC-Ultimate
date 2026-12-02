@@ -860,6 +860,7 @@ void func_8002A704(Player* player, s8 arg1) {
         func_800C9060(arg1, 0x1900A40BU);
     }
     player->boostTimer = 0x0050;
+    ItemPower_EndMushroomBoost(player); // The start boost is not a mushroom boost.
 }
 
 void func_8002A79C(Player* player, s8 arg1) {

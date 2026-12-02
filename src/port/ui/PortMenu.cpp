@@ -27,6 +27,7 @@ extern s32 gGamestateNext;
 extern s32 gMenuSelection;
 #include "audio/external.h"
 #include "defines.h"
+#include "effects.h"
 #include "save.h"
 }
 
@@ -609,6 +610,24 @@ void PortMenu::AddEnhancements() {
         .Options(IntSliderOptions().Min(1).Max(ITEM_USE_MULTIPLIER_MAX).Step(1).DefaultValue(1).Tooltip(
             "Use each human player's pickup multiple times. Bundles refill after use. "
             "Golden mushrooms last longer. Applies in local Grand Prix, VS and Battle."));
+    AddWidget(path, "Mushroom boost power: x%.1f", WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_ITEM_POWER_BOOST)
+        .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_BOOST_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f").Tooltip(
+            "Multiplies the speed a mushroom gives. Applies to every racer in Grand Prix, VS and Battle. "
+            "Very high values can make walls hard to stay inside."));
+    AddWidget(path, "Mushroom boost duration: x%.1f", WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_ITEM_POWER_BOOST_TIME)
+        .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_BOOST_TIME_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f").Tooltip(
+            "Multiplies how long a mushroom boost lasts."));
+    AddWidget(path, "Hit launch height: x%.1f", WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_ITEM_POWER_HIT_LAUNCH)
+        .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_HIT_LAUNCH_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f").Tooltip(
+            "Multiplies how high a racer is thrown when hit by a shell, a mole or a star. "
+            "The game caps the launch speed, so the largest values may plateau."));
+    AddWidget(path, "Star duration: x%.1f", WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_ITEM_POWER_STAR_TIME)
+        .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_STAR_TIME_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f").Tooltip(
+            "Multiplies how long the star lasts."));
     AddWidget(path, "Skip to Grand Prix finale", WIDGET_BUTTON)
         .PreFunc([](WidgetInfo& info) {
             info.options->disabled = !LocalMP_CanSkipGrandPrixFinale();

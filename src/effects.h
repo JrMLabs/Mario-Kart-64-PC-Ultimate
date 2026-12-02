@@ -4,7 +4,19 @@
 
 #include <common_structs.h>
 
+/* Item power options (Enhancements > Cheats). A value of 1.0 keeps the original behaviour. */
+#define CVAR_ITEM_POWER_BOOST "gItemPower.Boost"
+#define CVAR_ITEM_POWER_BOOST_TIME "gItemPower.BoostTime"
+#define CVAR_ITEM_POWER_HIT_LAUNCH "gItemPower.HitLaunch"
+#define CVAR_ITEM_POWER_STAR_TIME "gItemPower.StarTime"
+#define ITEM_POWER_BOOST_MAX 5.0f
+#define ITEM_POWER_BOOST_TIME_MAX 5.0f
+#define ITEM_POWER_HIT_LAUNCH_MAX 6.0f
+#define ITEM_POWER_STAR_TIME_MAX 5.0f
+
 /* Function Prototypes */
+
+void ItemPower_EndMushroomBoost(Player*);
 
 void func_unnamed(void);
 void func_8008C1D8(s32*);
