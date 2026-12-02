@@ -2205,7 +2205,8 @@ extern "C" void LocalMP_DrawRaceResults(void) {
     AddEffectMatrixOrtho();
     gSPDisplayList(gDisplayListHead++, (Gfx*) D_02007F18);
     gDPSetScissor(gDisplayListHead++, G_SC_NON_INTERLACE, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
-    draw_expanded_race_results(rows.data(), racers, participants, mode, raceResultStandings,
+    const int displayedRacers = racers > MAX_HUMAN_PLAYERS ? NUM_PLAYERS : racers;
+    draw_expanded_race_results(rows.data(), displayedRacers, participants, mode, raceResultStandings,
                               raceInCup + 1, static_cast<int>(GetWorld()->Cups[selectedCup]->GetSize()),
                               CupComplete(), raceResultChoice, engineClass, &raceResultCursor);
     gSPDisplayList(gDisplayListHead++, (Gfx*) D_02007F48);
