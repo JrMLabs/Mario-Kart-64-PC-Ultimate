@@ -3,6 +3,13 @@ name: Android ARM64 test build
 on:
   workflow_dispatch:
     inputs:
+      source_ref:
+        description: Android build branch
+        type: choice
+        default: android-native
+        options:
+          - android-native
+          - android-grid32
       o2r_run_id:
         description: Optional resource run ID (defaults to latest available)
         required: false
@@ -22,7 +29,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
       with:
-        ref: android-native
+        ref: ${{ inputs.source_ref }}
         submodules: true
         persist-credentials: false
 
