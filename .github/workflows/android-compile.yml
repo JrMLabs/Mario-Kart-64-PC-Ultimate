@@ -79,6 +79,25 @@ jobs:
       working-directory: android
       run: ./gradlew assembleDebug
 
+    - name: Verify packaged game assets
+      run: |
+        python3 - <<'PY'
+        from zipfile import ZipFile
+
+        with ZipFile("android/app/build/outputs/apk/debug/app-debug.apk") as apk:
+            required = (
+                "assets/config.yml",
+                "assets/meta/mods.toml",
+                "assets/spaghetti.o2r",
+                "assets/gamecontrollerdb.txt",
+            )
+            missing = [path for path in required if path not in apk.namelist() or apk.getinfo(path).file_size == 0]
+            if not any(path.startswith("assets/yamls/us/") and path.endswith(".yml") for path in apk.namelist()):
+                missing.append("assets/yamls/us/*.yml")
+            if missing:
+                raise SystemExit("Missing or empty APK assets: " + ", ".join(missing))
+        PY
+
     - name: Upload ARM64 APK
       uses: actions/upload-artifact@v4
       with:
