@@ -535,11 +535,15 @@ void Menu::DrawElement() {
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(10.0f, 8.0f));
     const char* headerCvar = "gSettings.Menu.ActiveHeader";
     std::string headerIndex = CVarGetString(headerCvar, "Settings");
+    if (!menuEntries.contains(headerIndex)) {
+        headerIndex = menuOrder.front();
+    }
     ImVec2 pos = window->DC.CursorPos;
     float centerX = pos.x + windowWidth / 2 - (style.ItemSpacing.x * (menuEntries.size() + 1));
+    bool headerSearch = !CVarGetInteger("gSettings.Menu.SidebarSearch", 0);
+#ifndef __ANDROID__
     std::vector<ImVec2> headerSizes;
     float headerWidth = style.ItemSpacing.x;
-    bool headerSearch = !CVarGetInteger("gSettings.Menu.SidebarSearch", 0);
     if (headerSearch) {
         headerWidth += 200.0f + style.ItemSpacing.x + style.FramePadding.x;
     }
@@ -551,6 +555,8 @@ void Menu::DrawElement() {
             headerWidth += style.ItemSpacing.x;
         }
     }
+
+#endif
 
     ImVec2 menuSize = { std::fminf(1280, windowWidth), std::fminf(800, windowHeight) };
     UIWidgets::MenuExtent menuExtent = static_cast<UIWidgets::MenuExtent>(
@@ -572,73 +578,95 @@ void Menu::DrawElement() {
                       ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize,
                       ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar);
 
-    std::unordered_map<std::string, SidebarEntry>* sidebar;
-    float headerHeight = headerSizes.at(0).y + style.FramePadding.y * 2;
+    float headerHeight = ImGui::GetFrameHeight();
+#ifndef __ANDROID__
+    headerHeight = headerSizes.at(0).y + style.FramePadding.y * 2;
     ImVec2 buttonSize = ImGui::CalcTextSize(ICON_FA_TIMES_CIRCLE) + style.FramePadding * 2;
     bool scrollbar = false;
     if (headerWidth > menuSize.x - buttonSize.x * 3 - style.ItemSpacing.x * 3) {
         headerHeight += style.ScrollbarSize;
         scrollbar = true;
     }
-    UIWidgets::ButtonOptions options = {};
-    options.size = UIWidgets::Sizes::Inline;
-    options.tooltip = "Close Menu (Esc)";
-    if (UIWidgets::Button(ICON_FA_TIMES_CIRCLE, options)) {
-        ToggleVisibility();
+#endif
+    const auto drawCloseButton = [&] {
+        UIWidgets::ButtonOptions options = {};
+        options.size = UIWidgets::Sizes::Inline;
+        options.tooltip = "Close Menu (Esc)";
+        if (UIWidgets::Button(ICON_FA_TIMES_CIRCLE, options)) {
+            ToggleVisibility();
 
-        // Update gamepad navigation after close based on if other menus are still visible
-        auto mImGuiIo = &ImGui::GetIO();
-        if (CVarGetInteger(CVAR_IMGUI_CONTROLLER_NAV, 0) &&
-            Ship::Context::GetRawInstance()->GetWindow()->GetGui()->GetMenuOrMenubarVisible()) {
-            mImGuiIo->ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
-        } else {
-            mImGuiIo->ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
+            // Update gamepad navigation after close based on if other menus are still visible
+            auto mImGuiIo = &ImGui::GetIO();
+            if (CVarGetInteger(CVAR_IMGUI_CONTROLLER_NAV, 0) &&
+                Ship::Context::GetRawInstance()->GetWindow()->GetGui()->GetMenuOrMenubarVisible()) {
+                mImGuiIo->ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+            } else {
+                mImGuiIo->ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
+            }
         }
-    }
+    };
+#ifndef __ANDROID__
+    drawCloseButton();
     ImGui::SameLine();
     ImGui::SetNextWindowSizeConstraints({ 0, headerHeight }, { headerWidth, headerHeight });
     ImVec2 headerSelSize = { menuSize.x - buttonSize.x * 3 - style.ItemSpacing.x * 3, headerHeight };
     if (scrollbar) {
         headerSelSize.y += style.ScrollbarSize;
     }
-    bool autoFocus = CVarGetInteger("gSettings.Menu.SearchAutofocus", 0);
     ImGui::BeginChild("Header Selection", headerSelSize,
                       ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize,
                       ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_HorizontalScrollbar);
-    uint8_t curIndex = 0;
-    for (auto& label : menuOrder) {
-        if (curIndex != 0) {
+#else
+    const float headerRight = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+#endif
+    bool firstTab = true;
+    for (const auto& label : menuOrder) {
+#ifdef __ANDROID__
+        const float tabWidth = ImGui::CalcTextSize(label.c_str()).x + style.FramePadding.x * 2;
+        if (!firstTab && ImGui::GetItemRectMax().x + style.ItemSpacing.x + tabWidth <= headerRight) {
+#else
+        if (!firstTab) {
+#endif
             ImGui::SameLine();
         }
-        auto& entry = menuEntries.at(label);
-        std::string nextIndex = label;
+        const auto& entry = menuEntries.at(label);
+        const bool selected = headerIndex == label;
         UIWidgets::PushStyleButton(menuThemeIndex);
-        if (headerIndex != label) {
+#ifdef __ANDROID__
+        if (selected) {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+        }
+        const bool pressed = ImGui::Button(entry.label.c_str());
+        if (selected) {
+            ImGui::PopStyleColor();
+        }
+#else
+        if (!selected) {
             ImGui::PushStyleColor(ImGuiCol_Button, { 0, 0, 0, 0 });
         }
-        if (ModernMenuHeaderEntry(entry.label)) {
+        const bool pressed = ModernMenuHeaderEntry(entry.label);
+        if (!selected) {
+            ImGui::PopStyleColor();
+        }
+#endif
+        UIWidgets::PopStyleButton();
+        if (pressed) {
             if (headerSearch) {
                 menuSearch.Clear();
             }
             CVarSetString(headerCvar, label.c_str());
             CVarSave();
-            nextIndex = label;
+            headerIndex = label;
         }
-        if (headerIndex != label) {
-            ImGui::PopStyleColor();
-        }
-        UIWidgets::PopStyleButton();
-        if (headerIndex == label) {
-            sidebar = &entry.sidebars;
-        }
-        if (nextIndex != label) {
-            headerIndex = nextIndex;
-        }
-        curIndex++;
+        firstTab = false;
     }
+    auto* sidebar = &menuEntries.at(headerIndex).sidebars;
     std::string menuSearchText = "";
+    const bool autoFocus = CVarGetInteger("gSettings.Menu.SearchAutofocus", 0);
     if (headerSearch) {
+#ifndef __ANDROID__
         ImGui::SameLine();
+#endif
         if (autoFocus && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && !ImGui::IsAnyItemActive() &&
             !ImGui::IsMouseClicked(0)) {
             ImGui::SetKeyboardFocusHere(0);
@@ -646,17 +674,31 @@ void Menu::DrawElement() {
         auto color = UIWidgets::ColorValues.at(menuThemeIndex);
         color.w = 0.2f;
         ImGui::PushStyleColor(ImGuiCol_FrameBg, color);
+#ifdef __ANDROID__
+        menuSearch.Draw("Search", 200.0f);
+#else
         menuSearch.Draw("##search", 200.0f);
+#endif
         menuSearchText = menuSearch.InputBuf;
         menuSearchText.erase(std::remove(menuSearchText.begin(), menuSearchText.end(), ' '), menuSearchText.end());
+#ifndef __ANDROID__
         if (menuSearchText.length() < 1) {
             ImGui::SameLine(headerWidth - 200.0f + style.ItemSpacing.x);
             ImGui::TextColored(ImVec4(1.0f, 1.0f, 1.0f, 0.4f), "Search...");
         }
+#endif
         ImGui::PopStyleColor();
     }
+#ifdef __ANDROID__
+    if (headerSearch) {
+        ImGui::SameLine();
+    }
+    drawCloseButton();
+    ImGui::SameLine();
+#else
     ImGui::EndChild();
     ImGui::SameLine(menuSize.x - (buttonSize.x * 2) - style.ItemSpacing.x);
+#endif
     UIWidgets::ButtonOptions options2 = {};
     options2.color = UIWidgets::Colors::Red;
     options2.size = UIWidgets::Sizes::Inline;
@@ -677,6 +719,9 @@ void Menu::DrawElement() {
     }
     ImGui::PopStyleVar();
 
+#ifdef __ANDROID__
+    headerHeight = ImGui::GetCursorScreenPos().y - pos.y;
+#endif
     pos.y += headerHeight + style.ItemSpacing.y;
     pos.x = centerX - menuSize.x / 2 + (style.ItemSpacing.x * (menuEntries.size() + 1));
     window->DrawList->AddRectFilled(pos, pos + ImVec2{ menuSize.x, 4 }, ImGui::GetColorU32({ 255, 255, 255, 255 }),
