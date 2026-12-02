@@ -1,4 +1,5 @@
 #include "port/LocalMultiplayer.h"
+#include "port/ExtraRacers.h"
 #include <libultraship.h>
 #include <macros.h>
 #include <mk64.h>
@@ -228,6 +229,7 @@ void setup_race(void) {
     func_80005310();
     // Adopt native-menu human-only GP before choosing racer and camera counts.
     LocalMP_ResetRace();
+    ExtraRacers_BeginRace(!gDemoMode && (gModeSelection == GRAND_PRIX || gModeSelection == VERSUS));
     CM_CleanCameras();
     spawn_players_and_cameras();
     load_kart_textures();
@@ -275,6 +277,7 @@ void setup_race(void) {
 }
 
 void setup_editor(void) {
+    ExtraRacers_BeginRace(0);
     LUSLOG_DEBUG("Setup Editor!", 0);
     LUSLOG_DEBUG("Game Speed: %d", gTickLogic);
 

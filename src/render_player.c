@@ -14,6 +14,7 @@
 #include "kart_dma.h"
 #include "objects.h"
 #include "render_player.h"
+#include "port/ExtraRacers.h"
 #include "code_80057C60.h"
 #include "effects.h"
 #include "buffers.h"
@@ -1730,7 +1731,7 @@ void update_wheel_palette(Player* player, s8 playerId, s8 screenId, s8 arg3) {
     // Preserve the previous palette rather than passing an out-of-range
     // pointer to the resource loader if an invalid animation state occurs.
     if (paletteIndex >= paletteCounts[character]) return;
-    load_wheel_palette_non_blocking(player, wheelPtr[character][paletteIndex],
+    load_wheel_palette_non_blocking(player, ExtraRacers_KartAsset(playerId, wheelPtr[character][paletteIndex]),
                                     PLAYER_WHEEL_MACRO(arg3, screenId, playerId), 0x80);
 }
 

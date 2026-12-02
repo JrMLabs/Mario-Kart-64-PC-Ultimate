@@ -1,4 +1,5 @@
 #include "port/LocalMultiplayer.h"
+#include "port/ExtraRacers.h"
 #include <defines.h>
 #include <mk64.h>
 #include <stubs.h>
@@ -87,6 +88,9 @@ void spawn_player(Player* player, s8 playerIndex, f32 startingRow, f32 startingC
 
     player->type = PLAYER_INACTIVE;
     player->kartPropulsionStrength = 0;
+    if ((playerType & PLAYER_HUMAN) && !(playerType & PLAYER_CPU)) {
+        characterId = ExtraRacers_BaseCharacter(playerIndex, characterId);
+    }
     player->characterId = characterId;
     player->kartGraphics = 0;
     player->kartFriction = gKartFrictionTable[player->characterId];

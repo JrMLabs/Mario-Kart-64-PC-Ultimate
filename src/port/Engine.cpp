@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include "ship/utils/StringHelper.h"
 #include "GameExtractor.h"
+#include "ExtraRacers.h"
 #include "engine/mods/ModManager.h"
 #include "ui/ImguiUI.h"
 #include "ui/ControllerProfiles.h"
@@ -358,6 +359,7 @@ int GameEngine::ShowYesNoBox(const char* title, const char* box) {
 void GameEngine::Create() {
     const auto instance = Instance = new GameEngine();
     InitModsSystem();
+    ExtraRacers::Load();
     instance->gHMAS = new HMAS();
     instance->AudioInit();
     GameUI::SetupGuiElements();

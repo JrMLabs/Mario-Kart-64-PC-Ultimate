@@ -14,6 +14,7 @@
 #include <assets/textures/karts/wario_kart.h>
 #include <assets/textures/karts/donkeykong_kart.h>
 #include "render_player.h"
+#include "port/ExtraRacers.h"
 
 // Seemingly the largest compressed size for a frame for a given character
 // They seem slightly oversized too, either an alignemnt or safety thing
@@ -631,6 +632,8 @@ void load_kart_texture(Player* player, s8 playerId, s8 screenId, s8 screenId2, s
             (const char*) gKartTextureTable0[player->characterId][player->animGroupSelector[screenId]]
                                             [player->animFrameSelector[screenId]][wheelid];
     }
+    struct_D_802DFB80* texture = &gEncodedKartTexture[index][screenId2][playerId];
+    texture->unk_00 = ExtraRacers_KartAsset(playerId, texture->unk_00);
 }
 
 void load_kart_texture_non_blocking(Player* player, s8 arg1, s8 arg2, s8 arg3, s8 arg4) {
@@ -664,9 +667,12 @@ void load_kart_texture_non_blocking(Player* player, s8 arg1, s8 arg2, s8 arg3, s
             (const char*) gKartTextureTable0[player->characterId][player->animGroupSelector[arg2]]
                                             [player->animFrameSelector[arg2]][wheelid];
     }
+    struct_D_802DFB80* texture = &gEncodedKartTexture[arg4][arg3][arg1];
+    texture->unk_00 = ExtraRacers_KartAsset(arg1, texture->unk_00);
 }
 
 void load_kart_palette(Player* player, s8 playerId, s8 screenId, s8 buffer) {
+    const char* palette = ExtraRacers_KartAsset(playerId, (const char*)gKartPalettes[player->characterId]);
     u8* asset;
     size_t size;
     struct_D_802F1F80* temp_s0 = &gPlayerPalettesList[buffer][screenId][playerId];
@@ -676,15 +682,15 @@ void load_kart_palette(Player* player, s8 playerId, s8 screenId, s8 buffer) {
         case SCREEN_MODE_2P_SPLITSCREEN_VERTICAL:
             osInvalDCache(temp_s0, sizeof(struct_D_802F1F80));
 
-            size = ResourceGetTexSizeByName((const char*) gKartPalettes[player->characterId]);
-            asset = (u8*) LOAD_ASSET(gKartPalettes[player->characterId]);
+            size = ResourceGetTexSizeByName(palette);
+            asset = (u8*) LOAD_ASSET(palette);
             memcpy(&temp_s0->kart_palette[0], asset, size);
             break;
         case SCREEN_MODE_3P_4P_SPLITSCREEN: // Code identical to above
             osInvalDCache(temp_s0, sizeof(struct_D_802F1F80));
 
-            size = ResourceGetTexSizeByName((const char*) gKartPalettes[player->characterId]);
-            asset = (u8*) LOAD_ASSET(gKartPalettes[player->characterId]);
+            size = ResourceGetTexSizeByName(palette);
+            asset = (u8*) LOAD_ASSET(palette);
             memcpy(&temp_s0->kart_palette[0], asset, size);
             break;
     }

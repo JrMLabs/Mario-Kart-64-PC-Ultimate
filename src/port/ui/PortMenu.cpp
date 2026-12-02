@@ -11,6 +11,7 @@
 #include <tuple>
 #include "ResolutionEditor.h"
 #include "port/LocalMultiplayer.h"
+#include "port/ExtraRacers.h"
 #include "port/MultiplayerDisplays.h"
 
 #include "engine/tracks/Track.h"
@@ -512,6 +513,11 @@ void PortMenu::AddMultiplayer() {
             "Applies immediately to Grand Prix, VS and Battle for any player count, and is saved. "
             "Higher settings can reduce performance. Track scenery keeps its normal visibility rules."));
 #ifdef _WIN32
+    AddSidebarEntry("Multiplayer", "Extra racers", 1);
+    WidgetPath extraRacers = { "Multiplayer", "Extra racers", SECTION_COLUMN_1 };
+    AddWidget(extraRacers, "Extra racers", WIDGET_CUSTOM)
+        .CustomFunction([](WidgetInfo&) { ExtraRacers::DrawPicker(); });
+
     AddSidebarEntry("Multiplayer", "Diagnostics", 1);
     path = { "Multiplayer", "Diagnostics", SECTION_COLUMN_1 };
     AddWidget(path, "Detailed crash logging", WIDGET_CVAR_CHECKBOX)
