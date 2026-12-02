@@ -2,6 +2,10 @@ name: Android ARM64 test build
 
 on:
   workflow_dispatch:
+  push:
+    branches: [android-native]
+    paths:
+      - '.github/workflows/android-compile.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
