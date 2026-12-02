@@ -432,7 +432,7 @@ void PortMenu::AddMultiplayer() {
             }
         })
         .Options(IntSliderOptions().Min(0).Max(NUM_RACERS - 1).Step(1).DefaultValue(7).Tooltip(
-            "Enable 16 players to allow up to 32 total racers with a custom bot count. "
+            "Enable 16 players to allow up to 64 total racers with a custom bot count. "
             "Grand Prix keeps at least three racers for the podium."));
     AddWidget(path, "Turn AFK players into bots after X seconds", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_AFK_BOTS)

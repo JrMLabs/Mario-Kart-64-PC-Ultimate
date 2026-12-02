@@ -1043,12 +1043,17 @@ void spawn_and_set_player_spawns(void) {
             func_80039AE4();
             return; // Arenas have no race paths to initialize.
         }
+        const s32 racerCount = LocalMP_RacerCount();
+        // Keep the 64-racer start as short as the existing 32-racer grid.
+        const s32 columns = racerCount > 32 ? 4 : 2;
+        const f32 columnSpacing = columns == 4 ? 30.0f : 40.0f;
         for (s32 i = 0; i < NUM_RACERS; i++) {
-            s32 grid = i < LocalMP_RacerCount() ? gGPCurrentRaceRankByPlayerId[i] : i;
-            if (grid < 0 || grid >= LocalMP_RacerCount()) grid = i;
+            s32 grid = i < racerCount ? gGPCurrentRaceRankByPlayerId[i] : i;
+            if (grid < 0 || grid >= racerCount) grid = i;
             D_80165270[i] = grid;
-            f32 x = sp5E + ((grid & 1) ? -20.0f : 20.0f);
-            f32 z = sp5C + 30.0f + 20.0f * grid;
+            const s32 column = grid % columns;
+            const f32 x = sp5E + ((columns - 1) * 0.5f - column) * columnSpacing;
+            const f32 z = sp5C + 30.0f + 40.0f * (grid / columns) + 20.0f * (column % 2);
             D_80165210[i] = x;
             D_80165230[i] = z;
             spawn_player(&gPlayers[i], i, x, z, sp5A, 32768.0f, gCharacterSelections[i],

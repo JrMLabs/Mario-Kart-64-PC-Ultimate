@@ -138,7 +138,7 @@ enum PlayerId {
 
 #define NUM_PLAYERS 8 // Original race balance and character roster.
 #define MAX_HUMAN_PLAYERS 16 // Controller ports, cameras and per-human state.
-#define NUM_RACERS 32 // Maximum race grid; slots beyond the humans are CPU racers.
+#define NUM_RACERS 64 // Maximum race grid; slots beyond the humans are CPU racers.
 
 #define MARIO_SIZE 0.75f
 #define LUIGI_SIZE 0.75f
