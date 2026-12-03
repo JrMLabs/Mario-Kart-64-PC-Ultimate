@@ -3,6 +3,12 @@ name: Android ARM64 test build
 on:
   workflow_dispatch:
     inputs:
+      source_ref:
+        description: Android build branch
+        type: choice
+        default: android-extra-racers
+        options:
+          - android-extra-racers
       o2r_run_id:
         description: Optional resource run ID (defaults to latest available)
         required: false
@@ -22,7 +28,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
       with:
-        ref: android-native
+        ref: ${{ inputs.source_ref }}
         submodules: true
         persist-credentials: false
 
@@ -68,6 +74,15 @@ jobs:
         run-id: ${{ steps.o2r.outputs.run_id }}
         path: android/app/src/main/assets
 
+    - name: Stage Ultimate content packs
+      if: inputs.source_ref == 'android-extra-racers'
+      run: |
+        release_zip="$(mktemp "$RUNNER_TEMP/ultimate-v097-XXXXXX.zip")"
+        curl --fail --location --silent --show-error --retry 3 \
+          https://github.com/Ricky69Gameplays69Caballo/Mario-Kart-64-PC-Ultimate/releases/download/v0.97/Mario-Kart-64-PC-Ultimate-v0.97-windows-x64.zip \
+          --output "$release_zip"
+        python3 android/scripts/stage-ultimate-mods.py "$release_zip" android/app/src/main/assets/bundled-mods
+
     - name: Configure Gradle permissions
       run: chmod +x android/gradlew
 
@@ -80,8 +95,12 @@ jobs:
       run: ./gradlew assembleDebug
 
     - name: Verify packaged game assets
+      env:
+        SOURCE_REF: ${{ inputs.source_ref }}
       run: |
         python3 - <<'PY'
+        import os
+        from pathlib import Path
         from zipfile import ZipFile
 
         with ZipFile("android/app/build/outputs/apk/debug/app-debug.apk") as apk:
@@ -94,6 +113,15 @@ jobs:
             missing = [path for path in required if path not in apk.namelist() or apk.getinfo(path).file_size == 0]
             if not any(path.startswith("assets/yamls/us/") and path.endswith(".yml") for path in apk.namelist()):
                 missing.append("assets/yamls/us/*.yml")
+            if os.environ["SOURCE_REF"] == "android-extra-racers":
+                staged = Path("android/app/src/main/assets/bundled-mods")
+                archives = sorted(staged.glob("*.o2r"))
+                if len(archives) != 19 or not (staged / "revision.txt").is_file():
+                    raise SystemExit("Expected 18 racer and voice packs, plus AmpedUpExtras.o2r.")
+                for entry in [*archives, staged / "revision.txt"]:
+                    path = f"assets/bundled-mods/{entry.name}"
+                    if path not in apk.namelist() or apk.getinfo(path).file_size != entry.stat().st_size:
+                        missing.append(path)
             if missing:
                 raise SystemExit("Missing or empty APK assets: " + ", ".join(missing))
         PY
