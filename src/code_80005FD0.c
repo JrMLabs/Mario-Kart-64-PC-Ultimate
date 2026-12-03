@@ -3343,13 +3343,6 @@ void generate_player_smoke(void) {
     struct Actor* temp_s1;
     struct unexpiredActors* var_s0;
 
-    // Recover missing red-shell registrations independently of guidance mode.
-    for (size_t i = gNumPermanentActors; i < ACTOR_LIST_SIZE; ++i) {
-        struct Actor* shell = GET_ACTOR(i);
-        if (shell && shell->type == ACTOR_RED_SHELL && (shell->flags & 0x8000) &&
-            (shell->state == MOVING_SHELL || shell->state == RED_SHELL_LOCK_ON || shell->state == RELEASED_SHELL))
-            add_red_shell_in_unexpired_actor_list(i);
-    }
     for (someIndex = 0; someIndex < SHELL_TRAIL_LIMIT; someIndex++) {
         var_s0 = &gUnexpiredActorsList[someIndex];
         if (var_s0->unkC == 1) {
@@ -3366,6 +3359,8 @@ void generate_player_smoke(void) {
                 var_s0->unkC = 0;
                 continue;
             }
+            // Red shells now render their own native-texture trail in the actor pass.
+            if (var_s0->unk10 == 0) continue;
             var_s0->unk14++;
             switch (var_s0->unk10) {
                 case 0:

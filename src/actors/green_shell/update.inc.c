@@ -157,13 +157,17 @@ void update_actor_green_shell(struct ShellActor* shell) {
                                     somePos2[1], somePos2[2]);
             func_802B4E30((struct Actor*) shell);
             if ((shell->unk30.surfaceDistance[0] < 0.0f) || (shell->unk30.surfaceDistance[1] < 0.0f)) {
+                // The original reflection normalizes speed to about 4.
+                // Preserve the incoming horizontal speed for cumulative pinball bounces.
+                const f32 incomingSpeed = sqrtf(shell->velocity[0] * shell->velocity[0] +
+                                                shell->velocity[2] * shell->velocity[2]);
                 shell_collision(&shell->unk30, shell->velocity);
                 if (ItemRules_Active() && CVarGetInteger(CVAR_ITEM_GREEN_SHELL_PINBALL, 0)) {
-                    const f32 x = shell->velocity[0];
-                    const f32 z = shell->velocity[2];
-                    const f32 speedSquared = x * x + z * z;
-                    if (speedSquared > 0.0f && speedSquared < 14.0f * 14.0f) {
-                        const f32 scale = MIN(1.15f, 14.0f / sqrtf(speedSquared));
+                    const f32 reflectedSpeed = sqrtf(shell->velocity[0] * shell->velocity[0] +
+                                                     shell->velocity[2] * shell->velocity[2]);
+                    if (isfinite(incomingSpeed) && isfinite(reflectedSpeed) && reflectedSpeed > 0.001f) {
+                        const f32 targetSpeed = CLAMP(incomingSpeed * 1.2f, 8.0f, 14.0f);
+                        const f32 scale = targetSpeed / reflectedSpeed;
                         shell->velocity[0] *= scale;
                         shell->velocity[2] *= scale;
                     }
