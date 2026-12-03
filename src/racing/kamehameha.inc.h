@@ -12,7 +12,7 @@
 #define KAME_AUDIO_CHARGE_TICKS 372
 #define KAME_AUDIO_FIRE_TICKS 342
 #define KAME_RANGE 600.0f
-#define KAME_RADIUS 24.0f
+#define KAME_RADIUS 16.0f
 typedef struct {
     s16 phase; // idle, charging, firing
     s16 ticks;
