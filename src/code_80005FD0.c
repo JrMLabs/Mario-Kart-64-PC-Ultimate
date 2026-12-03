@@ -4583,8 +4583,10 @@ void update_vehicle_trains(void) {
         // Renders locomotive smoke on all screens if any player is within range.
         if ((((s16) gTrainSmokeTimer % 5) == 0) && (gTrainList[i].someFlags != 0)) {
             smokePos[0] = gTrainList[i].locomotive.position[0];
-            smokePos[1] = (f32) ((f64) gTrainList[i].locomotive.position[1] + 65.0);
-            smokePos[2] = (f32) ((f64) gTrainList[i].locomotive.position[2] + 25.0);
+            smokePos[1] = gTrainList[i].locomotive.position[1] +
+                          (CVarGetInteger("gCaptrainEuro4001", 1) ? 49.0f : 65.0f);
+            smokePos[2] = gTrainList[i].locomotive.position[2] +
+                          (CVarGetInteger("gCaptrainEuro4001", 1) ? 0.0f : 25.0f);
             adjust_position_by_angle(smokePos, gTrainList[i].locomotive.position, orientationYUpdate);
             spawn_train_smoke(i, smokePos, 1.1f);
         }

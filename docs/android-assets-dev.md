@@ -21,3 +21,7 @@ The existing Torch/CMake targets ExtractAssets and GenerateO2R are available for
 The game now generates native-format 128x64 I4 place labels from the loaded original place textures for ranks 9–64, retaining the original first eight. It extracts the digit and ordinal suffix masks, reconstructs the missing 0 and 9, and composes two-digit places at a common height. No ROM-derived textures are tracked. The existing 9–16 textures and tiny native digits remain fallbacks.
 
 The Android test workflow accepts the android-assets-dev branch and still requires the user's original game ROM separately.
+
+## Captrain EURO 4001 prototype
+
+The Kalimari Desert locomotive uses an original vertex-colored low-poly approximation of the Captrain EURO 4001 by default. The native train actor, track, collisions, sounds, tender and passenger cars are retained. The exhaust position is moved to the new roof. Set the CVar gCaptrainEuro4001 to 0 to restore the original engine model. This first mesh has static wheels and has not been validated in an Android build.

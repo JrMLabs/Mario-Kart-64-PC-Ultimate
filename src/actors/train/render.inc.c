@@ -2,6 +2,7 @@
 #include <libultra/gbi.h>
 #include <main.h>
 #include <assets/models/tracks/kalimari_desert/kalimari_desert_data.h>
+#include "captrain_euro4001_model.h"
 
 /**
  * @brief Renders the train engine actor.
@@ -39,6 +40,26 @@ void render_actor_train_engine(Camera* camera, struct TrainCar* actor) {
     mtxf_pos_rotation_xyz(mainMtx, actor->pos, actor->rot);
     maxObjectsReached = render_set_position(mainMtx, 0) == 0;
     if (maxObjectsReached) {
+        return;
+    }
+
+    if (CVarGetInteger("gCaptrainEuro4001", 1)) {
+        // Only replace the locomotive's visuals. Keep the original actor,
+        // collision volume, path, tender and passenger cars.
+        gSPTexture(gDisplayListHead++, 0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_OFF);
+        gSPSetGeometryMode(gDisplayListHead++, G_ZBUFFER | G_SHADE | G_SHADING_SMOOTH);
+        gSPClearGeometryMode(gDisplayListHead++, G_LIGHTING | G_CULL_BACK | G_CULL_FRONT);
+        gDPPipeSync(gDisplayListHead++);
+        gDPSetOtherMode(gDisplayListHead++,
+            G_AD_NOTPATTERN | G_CD_MAGICSQ | G_CK_NONE | G_TC_FILT | G_TF_BILERP | G_TT_NONE |
+            G_TL_TILE | G_TD_CLAMP | G_TP_PERSP | G_CYC_1CYCLE | G_PM_NPRIMITIVE,
+            G_AC_NONE | G_ZS_PIXEL | G_RM_AA_ZB_OPA_SURF | G_RM_AA_ZB_OPA_SURF2);
+        gDPSetCombineMode(gDisplayListHead++, G_CC_SHADE, G_CC_SHADE);
+        draw_captrain_euro4001();
+        gDPPipeSync(gDisplayListHead++);
+        gSPSetGeometryMode(gDisplayListHead++, G_CULL_BACK);
+        gSPTexture(gDisplayListHead++, 0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_ON);
+        gDPSetCombineMode(gDisplayListHead++, G_CC_MODULATEIA, G_CC_MODULATEIA);
         return;
     }
 
