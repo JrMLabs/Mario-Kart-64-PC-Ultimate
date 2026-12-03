@@ -425,17 +425,6 @@ index 15c5415..71e47be 100644
      SDL_GL_SwapWindow(mWnd);
  }
  
-diff --git a/src/fast/interpreter.cpp b/src/fast/interpreter.cpp
-index 04dff04..8032c1a 100644
---- a/src/fast/interpreter.cpp
-+++ b/src/fast/interpreter.cpp
-@@ -5466,4 +5466,4 @@ extern "C" void gfx_register_fb_texture(const void* cpuAddr, int fbId) {
- 
- extern "C" void gfx_unregister_fb_texture(const void* cpuAddr) {
-     Fast::mInstance.lock().get()->UnregisterFbTexture(cpuAddr);
--}
-\ No newline at end of file
-+}
 diff --git a/src/libultraship/window/gui/InputEditorWindow.cpp b/src/libultraship/window/gui/InputEditorWindow.cpp
 index 54948e1..90d7587 100644
 --- a/src/libultraship/window/gui/InputEditorWindow.cpp

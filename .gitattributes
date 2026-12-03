@@ -20,3 +20,6 @@
 *.yaml text
 *.toml text
 *.rs text diff=rust
+
+# Git patches must keep their original LF context on Windows.
+*.patch text eol=lf
