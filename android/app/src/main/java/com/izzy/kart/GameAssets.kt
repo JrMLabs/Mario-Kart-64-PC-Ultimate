@@ -68,7 +68,10 @@ object GameAssets {
 
         return try {
             stageBundledMods(context, target)
+            // Optional personal offline build: no original assets are bundled by CI.
+            val hasPersonalArchive = context.assets.list("").orEmpty().contains(GAME_ARCHIVE)
             if (stamp.takeIf { it.isFile }?.readText() == expected) {
+                if (hasPersonalArchive && !isExtracted(context)) stagePersonalGameArchive(context)
                 return null
             }
 
@@ -93,7 +96,11 @@ object GameAssets {
 
             // New recipes mean the previous archive is stale, and Torch skips
             // work whose inputs it believes are unchanged.
-            gameArchive(context).delete()
+            if (hasPersonalArchive) {
+                stagePersonalGameArchive(context)
+            } else {
+                gameArchive(context).delete()
+            }
             File(target, TORCH_HASHES).delete()
 
             stamp.writeText(expected)
@@ -163,6 +170,20 @@ object GameAssets {
     private fun removeBundledDirectory(directory: File) {
         if (directory.exists() && !directory.deleteRecursively()) {
             throw IOException("Could not replace the bundled Ultimate packs.")
+        }
+    }
+
+    // The local archive must have been generated from the supported USA ROM
+    // using compatible extraction recipes. Do not put it into public builds.
+    private fun stagePersonalGameArchive(context: Context) {
+        val target = gameArchive(context)
+        val partial = File(target.parentFile, "$GAME_ARCHIVE.part")
+        try {
+            copyAsset(context, GAME_ARCHIVE, partial)
+            if (partial.length() <= 0L) throw IOException("The bundled personal game archive is empty.")
+            if (!partial.renameTo(target)) throw IOException("Could not install the personal game archive.")
+        } finally {
+            partial.delete()
         }
     }
 

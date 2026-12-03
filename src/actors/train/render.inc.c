@@ -3,6 +3,7 @@
 #include <main.h>
 #include <assets/models/tracks/kalimari_desert/kalimari_desert_data.h>
 #include "captrain_euro4001_model.h"
+#include "captrain_euro4001_uv.h"
 
 /**
  * @brief Renders the train engine actor.
@@ -56,6 +57,7 @@ void render_actor_train_engine(Camera* camera, struct TrainCar* actor) {
             G_AC_NONE | G_ZS_PIXEL | G_RM_AA_ZB_OPA_SURF | G_RM_AA_ZB_OPA_SURF2);
         gDPSetCombineMode(gDisplayListHead++, G_CC_SHADE, G_CC_SHADE);
         draw_captrain_euro4001();
+        draw_captrain_euro4001_textures();
         gDPPipeSync(gDisplayListHead++);
         gSPSetGeometryMode(gDisplayListHead++, G_CULL_BACK);
         gSPTexture(gDisplayListHead++, 0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_ON);
