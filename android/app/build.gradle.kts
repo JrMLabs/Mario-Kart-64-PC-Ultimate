@@ -73,8 +73,8 @@ android {
         applicationId = "com.jrmlabs.kartultimate"
         minSdk = 24
         targetSdk = 36
-        versionCode = 43
-        versionName = "2.0.36-assets-dev"
+        versionCode = 44
+        versionName = "2.0.37-assets-dev"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

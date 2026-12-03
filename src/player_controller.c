@@ -1528,12 +1528,16 @@ void func_8002C17C(Player* player, s8 playerId) {
 
 void update_player_environment_and_hazard_state(Player* player, s8 playerIndex) {
     gPlayerWaterLevel[playerIndex] = get_water_level(player);
-    if (player->pos[1] <= gPlayerWaterLevel[playerIndex]) { // Player is in water, at least partially
+    const Properties* props = CM_GetProps();
+    const bool dryRescue = props != NULL && props->DryRescue;
+    const bool rescueOnContact = props != NULL && props->RescueOnWaterContact;
+    const bool belowWater = player->boundingBoxSize < (gPlayerWaterLevel[playerIndex] - player->pos[1]);
+    if (!dryRescue && player->pos[1] <= gPlayerWaterLevel[playerIndex]) { // Player is in water, at least partially
         player->oobProps |= PASS_OOB_OR_FLUID_LEVEL;
     } else {
         player->oobProps &= ~PASS_OOB_OR_FLUID_LEVEL;
     }
-    if (player->boundingBoxSize < (gPlayerWaterLevel[playerIndex] - player->pos[1])) {
+    if (!dryRescue && belowWater) {
         // Player is fully submerged in water
         player->oobProps |= UNDER_OOB_OR_FLUID_LEVEL;
         player->oobProps &= ~PASS_OOB_OR_FLUID_LEVEL;
@@ -1541,7 +1545,7 @@ void update_player_environment_and_hazard_state(Player* player, s8 playerIndex) 
         // Player is not fully submerged in water, clear the flag
         player->oobProps &= ~UNDER_OOB_OR_FLUID_LEVEL;
     }
-    if (player->boundingBoxSize < (gPlayerWaterLevel[playerIndex] - player->pos[1])) {
+    if (!dryRescue && belowWater) {
         // We confirm again that the player if fully submerged
         if ((player->oobProps & UNDER_FLUID_LEVEL) != UNDER_FLUID_LEVEL) {
             // Set flag - it will be cleared shortly after
@@ -1563,9 +1567,10 @@ void update_player_environment_and_hazard_state(Player* player, s8 playerIndex) 
           // Different handling for these tracks, we just use the first two (0x0001 and 0x0002)
           player->oobProps &= ~(UNDER_FLUID_LEVEL | UNDER_OOB_LEVEL);
     }
-    if ((player->boundingBoxSize < (gPlayerWaterLevel[playerIndex] - player->pos[1])) &&
-        (player->collision.surfaceDistance[2] >= 600.0f)) {
-        // We are fully submerged in water and far away from the surface (out of bounds?)
+    const f32 rescueHeight = player->pos[1] + (dryRescue ? -player->boundingBoxSize : player->boundingBoxSize);
+    const bool contactsRescuePlane = rescueOnContact && rescueHeight < gPlayerWaterLevel[playerIndex] &&
+                                     !(player->lakituProps & HELD_BY_LAKITU);
+    if ((belowWater && player->collision.surfaceDistance[2] >= 600.0f) || contactsRescuePlane) {
         player->lakituProps |= LAKITU_RETRIEVAL;
     }
     if (player->collision.surfaceDistance[2] >= 600.0f) {

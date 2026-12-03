@@ -47,7 +47,10 @@ def stage_packs(source: Path, destination: Path) -> None:
         required = {"mods.toml"}
         for number in range(1, 17):
             track = f"tracks/amped_{number:02d}"
-            required.update((f"{track}/scene.json", f"{track}/data_track_sections"))
+            required.update(f"{track}/{name}" for name in (
+                "scene.json", "data_track_sections", "data_paths",
+                "section_view_01", "section_view_xlu_01",
+            ))
         if missing := required - amped_files.keys():
             raise SystemExit("Incomplete Amped Up pack: " + ", ".join(sorted(missing)))
 

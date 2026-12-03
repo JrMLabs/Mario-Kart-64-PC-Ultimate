@@ -2896,8 +2896,8 @@ static void draw_scaled_minimap(s32 viewer, s32 count, const s32* order, s32 x, 
     const s32 width = map->Width, height = map->Height;
     // Track::ResizeMinimap changes the display dimensions to the native map
     // coordinate system. Texture sampling must still cover the entire asset.
-    const s32 textureWidth = ResourceGetTexWidthByName(map->Texture);
-    const s32 textureHeight = ResourceGetTexHeightByName(map->Texture);
+    const s32 textureWidth = map->RawTexture ? map->Width : ResourceGetTexWidthByName(map->Texture);
+    const s32 textureHeight = map->RawTexture ? map->Height : ResourceGetTexHeightByName(map->Texture);
     if (textureWidth <= 0 || textureHeight <= 0) return;
     f32 scale = (f32) maxWidth / width;
     if (scale > (f32) maxHeight / height) scale = (f32) maxHeight / height;
