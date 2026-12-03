@@ -6,11 +6,8 @@ on:
       source_ref:
         description: Android build branch
         type: choice
-        default: android-native
+        default: android-extra-racers
         options:
-          - android-native
-          - android-grid32
-          - android-grid64
           - android-extra-racers
       o2r_run_id:
         description: Optional resource run ID (defaults to latest available)
