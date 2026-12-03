@@ -42,7 +42,7 @@ static void shell_advance_waypoint(struct ShellActor* shell, const TrackPathPoin
 
 static bool start_guided_red_shell(struct ShellActor* shell, const Player* owner) {
     const s32 path = gPathIndexByPlayerId[shell->playerId];
-    if (path >= 4 || gPathCountByPathIndex[path] < 2 || !gTrackPaths[path]) return false;
+    if (path < 0 || path >= 4 || gPathCountByPathIndex[path] < 2 || !gTrackPaths[path]) return false;
     const u16 count = gPathCountByPathIndex[path];
     shell->guidedPath = path;
     shell->pathIndex = (gNearestPathPointByPlayerId[shell->playerId] + 1) % count;
@@ -53,26 +53,72 @@ static bool start_guided_red_shell(struct ShellActor* shell, const Player* owner
     return true;
 }
 
+// During direct pursuit the shell may leave the centreline. Move the path
+// cursor forward to a nearby point if it needs to return to the route.
+static void guided_red_shell_rejoin(struct ShellActor* shell, const TrackPathPoint* path, u16 count) {
+    u16 best = shell->pathIndex % count;
+    f32 bestDistance = 1.0e30f;
+    const u16 steps = count < 12 ? count : 12;
+    for (u16 i = 0; i < steps; ++i) {
+        const u16 index = (shell->pathIndex + i) % count;
+        const f32 x = path[index].x - shell->pos[0];
+        const f32 y = path[index].y + shell->boundingBoxSize - shell->pos[1];
+        const f32 z = path[index].z - shell->pos[2];
+        const f32 distance = x*x + y*y + z*z;
+        if (distance < bestDistance) {
+            bestDistance = distance;
+            best = index;
+        }
+    }
+    shell->pathIndex = best;
+    shell_advance_waypoint(shell, path, count);
+}
+
 static void update_guided_red_shell(struct ShellActor* shell) {
-    const u16 count = gPathCountByPathIndex[shell->guidedPath];
-    const TrackPathPoint* path = gTrackPaths[shell->guidedPath];
+    const s32 pathId = shell->guidedPath;
+    if (pathId < 0 || pathId >= 4) {
+        destroy_destructable_actor((struct Actor*)shell);
+        return;
+    }
+    const u16 count = gPathCountByPathIndex[pathId];
+    const TrackPathPoint* path = gTrackPaths[pathId];
     if (count < 2 || !path || --shell->shellId <= 0.0f) {
         destroy_destructable_actor((struct Actor*)shell);
         return;
     }
     if (shell->shellId <= 1170.0f) shell->flags &= ~0x1000;
-    const f32 speed = 8.0f * ShellOptions_Speed(ACTOR_RED_SHELL);
+    f32 baseSpeed = 8.0f;
+    const s32 targetId = shell->targetPlayer;
+    Player* target = NULL;
+    if (targetId >= 0 && targetId < LocalMP_RacerCount() && targetId != shell->playerId &&
+        (gPlayers[targetId].type & PLAYER_EXISTS) && !(gPlayers[targetId].effects & BOO_EFFECT)) {
+        target = &gPlayers[targetId];
+        // At the normal setting, the projectile must actually be able to
+        // close the distance to a fast kart. Still respect the speed slider.
+        baseSpeed = MAX(8.0f, MIN(14.0f, target->speed + 2.0f));
+    }
+    const f32 speed = baseSpeed * ShellOptions_Speed(ACTOR_RED_SHELL);
     shell_advance_waypoint(shell, path, count);
 
-    const s32 targetId = shell->targetPlayer;
-    if (targetId >= 0 && targetId < LocalMP_RacerCount() && gPathIndexByPlayerId[targetId] == shell->guidedPath) {
-        const Player* target = &gPlayers[targetId];
-        const s32 gap = (gNearestPathPointByPlayerId[targetId] % count + count - shell->pathIndex) % count;
+    if (target) {
         const f32 x = target->pos[0] - shell->pos[0];
+        const f32 y = target->pos[1] - shell->pos[1];
         const f32 z = target->pos[2] - shell->pos[2];
-        if ((target->type & PLAYER_EXISTS) && !(target->effects & BOO_EFFECT) &&
-            (gap < 4 || gap == count - 1) && x * x + z * z <= 80.0f * 80.0f &&
+        const f32 distanceSq = x*x + y*y + z*z;
+        const f32 range = gPathIndexByPlayerId[targetId] == pathId ? 120.0f : 45.0f;
+        // A waypoint gap is not a reliable measure of proximity: spacing
+        // varies between tracks and karts can drive away from the centreline.
+        // Each movement still has to pass the terrain collision test.
+        if (distanceSq <= range * range && y > -25.0f && y < 25.0f &&
             shell_try_step(shell, target->pos[0], target->pos[1], target->pos[2], speed)) {
+            guided_red_shell_rejoin(shell, path, count);
+            // Resolve a real overlap now rather than waiting until a fast
+            // kart has moved away on the next physics update. Use the same
+            // collision handler and invulnerability rules as normal shells.
+            if ((shell->flags & 0xC000) == 0xC000 && !(target->effects & 0x04000000) &&
+                query_collision_player_vs_actor_item(target, (struct Actor*)shell) == COLLISION) {
+                evaluate_collision_between_player_actor(target, (struct Actor*)shell);
+            }
             return;
         }
     }

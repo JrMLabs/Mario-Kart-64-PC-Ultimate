@@ -1662,7 +1662,9 @@ bool query_collision_player_vs_actor_item(Player* player, struct Actor* arg1) {
         return NO_COLLISION;
     }
     dist = (xDist * xDist) + (yDist * yDist) + (zDist * zDist);
-    if (dist < 0.1f) {
+    // Guided red shells can land exactly at the target centre: a genuine overlap.
+    if (dist < 0.1f && !(arg1->type == ACTOR_RED_SHELL &&
+        ((const struct ShellActor*)arg1)->guidedPath >= 0 && arg1->state == RED_SHELL_LOCK_ON)) {
         return NO_COLLISION;
     }
     if ((temp_f0 * temp_f0) < dist) {
