@@ -15,7 +15,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 concurrency:
@@ -126,9 +126,30 @@ jobs:
                 raise SystemExit("Missing or empty APK assets: " + ", ".join(missing))
         PY
 
-    - name: Upload ARM64 APK
-      uses: actions/upload-artifact@v4
-      with:
-        name: Mario-Kart-64-PC-Ultimate-Android-arm64
-        path: android/app/build/outputs/apk/debug/app-debug.apk
-        if-no-files-found: error
+    - name: Publish direct APK download
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        apk="android/app/build/outputs/apk/debug/app-debug.apk"
+        test -s "$apk"
+        # Do not publish a ROM-derived game archive if one was staged for a personal build.
+        python3 - "$apk" <<'PY'
+        import sys
+        from zipfile import ZipFile
+        with ZipFile(sys.argv[1]) as apk:
+            if any(name.rsplit("/", 1)[-1].lower() == "mk64.o2r" for name in apk.namelist()):
+                raise SystemExit("Refusing to publish an APK containing the original game archive.")
+        PY
+        filename="Mario-Kart-64-PC-Ultimate-Android-arm64.apk"
+        cp "$apk" "$RUNNER_TEMP/$filename"
+        sha="$(git rev-parse HEAD)"
+        tag="android-test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+        gh release create "$tag" "$RUNNER_TEMP/$filename" \
+          --repo "$GITHUB_REPOSITORY" \
+          --target "$sha" \
+          --prerelease \
+          --title "Android ARM64 test build #${GITHUB_RUN_NUMBER} (attempt ${GITHUB_RUN_ATTEMPT})" \
+          --notes "Android debug build from $sha. Original game ROM required separately."
+        url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/$tag/$filename"
+        printf '### Android APK\n\n[Download APK directly](%s)\n' "$url" >> "$GITHUB_STEP_SUMMARY"
