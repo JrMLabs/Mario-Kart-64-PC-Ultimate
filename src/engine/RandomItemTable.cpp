@@ -89,6 +89,17 @@ uint8_t RandomItemTable::Roll(uint32_t rank, bool excludeLightning, bool special
         if (blueWeight && !present)
             itemList.push_back(ItemEntry{(uint32_t)ITEM_BONUS_TRAIN, blueWeight, 0.0f});
     }
+    if (specialItems && gModeSelection != BATTLE && !excludeLightning) {
+        uint32_t thunderWeight = 0;
+        bool present = false;
+        for (const auto& entry : itemList) {
+            if (entry.Id == ITEM_THUNDERBOLT && !IsBlacklisted(entry.Id))
+                thunderWeight += entry.Weight;
+            if (entry.Id == ITEM_BONUS_THWOMP) present = true;
+        }
+        if (thunderWeight && !present)
+            itemList.push_back(ItemEntry{(uint32_t)ITEM_BONUS_THWOMP, thunderWeight, 0.0f});
+    }
     if (itemList.empty()) {
         printf("[ItemTables] [Roll] itemList empty. Giving player a none item\n");
         return ITEM_NONE;
@@ -97,7 +108,7 @@ uint8_t RandomItemTable::Roll(uint32_t rank, bool excludeLightning, bool special
     // Calculate total weight
     uint32_t totalWeight = 0;
     for (const ItemEntry& entry : itemList) {
-        if (this->IsBlacklisted(entry.Id) || (excludeLightning && entry.Id == ITEM_THUNDERBOLT)) {
+        if (this->IsBlacklisted(entry.Id) || (excludeLightning && (entry.Id == ITEM_THUNDERBOLT || entry.Id == ITEM_BONUS_THWOMP))) {
             continue;
         }
         totalWeight += entry.Weight;
@@ -115,7 +126,7 @@ uint8_t RandomItemTable::Roll(uint32_t rank, bool excludeLightning, bool special
     // Cumulative sum over weights
     uint32_t accumulated = 0;
     for (const ItemEntry& entry : itemList) {
-        if (this->IsBlacklisted(entry.Id) || (excludeLightning && entry.Id == ITEM_THUNDERBOLT)) {
+        if (this->IsBlacklisted(entry.Id) || (excludeLightning && (entry.Id == ITEM_THUNDERBOLT || entry.Id == ITEM_BONUS_THWOMP))) {
             continue;
         }
         accumulated += entry.Weight;

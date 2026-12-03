@@ -82,6 +82,7 @@ Vtx D_800E44B0[] = {
 #include "special_shell_icons.h"
 #include "kamehameha_icon.h"
 #include "bonus_train_icon.h"
+#include "bonus_thwomp_icon.h"
 
 const char* gItemWindowTLUTs[] = { common_tlut_item_window_none,
                                    common_tlut_item_window_banana,
@@ -104,7 +105,8 @@ const char* gItemWindowTLUTs[] = { common_tlut_item_window_none,
                                    (const char*)sSpecialShellTLUT,
                                    (const char*)sSpecialShellTLUT,
                                    (const char*)sKamehamehaTLUT,
-                                   (const char*)sBonusTrainTLUT };
+                                   (const char*)sBonusTrainTLUT,
+                                   (const char*)sBonusThwompTLUT };
 
 const char* gItemWindowTextures[] = { common_texture_item_window_none,
                                       common_texture_item_window_banana,
@@ -127,7 +129,8 @@ const char* gItemWindowTextures[] = { common_texture_item_window_none,
                                       (const char*)sGiantBananaTexture,
                                       (const char*)sGiantBananaBunchTexture,
                                       (const char*)sKamehamehaTexture,
-                                      (const char*)sBonusTrainTexture };
+                                      (const char*)sBonusTrainTexture,
+                                      (const char*)sBonusThwompTexture };
 
 #include "native_special_item_icons.h"
 
@@ -2465,7 +2468,7 @@ bool ItemUse_TestNext(s32 playerId) {
     if (next <= ITEM_NONE || next >= ITEM_MAX) next = sItemTestCursor[playerId];
     do {
         if (++next >= ITEM_MAX) next = ITEM_BANANA;
-    } while ((next == ITEM_KAMEHAMEHA || next == ITEM_BONUS_TRAIN) && gModeSelection == BATTLE);
+    } while ((next == ITEM_KAMEHAMEHA || next == ITEM_BONUS_TRAIN || next == ITEM_BONUS_THWOMP) && gModeSelection == BATTLE);
     sItemTestCursor[playerId] = next;
     sItemUseRepeats[playerId] = (struct ItemUseRepeats){0};
     sReserveItems[playerId] = ITEM_NONE;
@@ -2527,6 +2530,7 @@ const char* ItemUse_MultiplierCVar(s32 item) {
         [ITEM_GIANT_BANANA_BUNCH] = "gItemUse.GiantBananaBunch",
         [ITEM_KAMEHAMEHA] = "gItemUse.Kamehameha",
         [ITEM_BONUS_TRAIN] = "gItemUse.BonusTrain",
+        [ITEM_BONUS_THWOMP] = "gItemUse.BonusThwomp",
     };
     return item > ITEM_NONE && item < ITEM_MAX ? cvars[item] : NULL;
 }

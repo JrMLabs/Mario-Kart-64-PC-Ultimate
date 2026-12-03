@@ -70,4 +70,7 @@ void RegisterItems(Registry<ItemInfo>& r) {
 
     info = { .ResourceName = "mk:bonus_train", .Name = "Freight Train" };
     r.Add(info, {});
+
+    info = { .ResourceName = "mk:bonus_thwomp", .Name = "Thwomp" };
+    r.Add(info, {});
 }

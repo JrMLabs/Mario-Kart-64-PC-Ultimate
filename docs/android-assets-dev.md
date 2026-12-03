@@ -61,3 +61,7 @@ Train speed reduced from 22 to 18 world units per simulation tick (18% reduction
 ## Terrain-following Kamehameha (2.0.33)
 
 The beam still follows kart yaw, without lateral homing. Its height follows nearby continuous drivable terrain sampled every 10 world units; sudden height jumps, missing surfaces and walls stop it. A segmented visual mesh follows the same profile, merging nearly straight portions. The visual diameter remains 32 and horizontal hit radius 16; the vertical hit radius is 24 plus the kart radius. Range is still 600 units, and audio and impact power are unchanged. Terrain detection and rendering need real-device testing, especially bridges and crests.
+
+## Thwomp item (2.0.34)
+
+Race-only human item with the same rank-based weight and availability as lightning (including lightning exclusion). Each eligible opponent receives a following Thwomp above their kart, excluding the caster, then a short fall, native squash effect and brief shrink-out. The original Bowser's Castle archive model, animated face CI8 textures and impact sound are used across tracks. Star/Boo protection and Lakitu/finished-racer exclusions remain; simultaneous CPU impact sounds are coalesced. Independent per-racer states avoid scenery object slots and double stacking. Original custom 40x32 roulette icon, L selector and per-item multiplier. No game assets copied into the repo. Compilation and cross-course runtime validation pending.
