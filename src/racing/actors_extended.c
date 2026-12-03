@@ -559,6 +559,7 @@ s32 use_banana_bunch_item(Player* player) {
     }
     bananaBunch = (struct BananaBunchParent*) GET_ACTOR(actorIndex);
     bananaBunch->state = 0;
+    bananaBunch->unk_0C = player->currentItemCopy == ITEM_GIANT_BANANA_BUNCH ? GIANT_BANANA_RADIUS : 2.0f;
     bananaBunch->playerId = player - gPlayerOne;
     player->triggers |= DRAG_ITEM_EFFECT;
     return actorIndex;
@@ -754,10 +755,26 @@ void func_802B2914(struct BananaBunchParent* banana_bunch, Player* player, s16 b
     actorIndex = add_actor_to_empty_slot(startingPos, startingRot, startingVelocity, ACTOR_BANANA);
     if (actorIndex >= 0) {
         newBanana = (struct BananaActor*) GET_ACTOR(actorIndex);
+        newBanana->boundingBoxSize = banana_bunch->unk_0C;
+        if (newBanana->boundingBoxSize >= GIANT_BANANA_RADIUS) {
+            Vec3f offset = {0.0f, 0.0f, -(player->boundingBoxSize + GIANT_BANANA_RADIUS + 4.0f)};
+            if (bananaId > 0) {
+                const struct Actor* elder = GET_ACTOR(banana_bunch->bananaIndices[bananaId - 1]);
+                offset[2] = -(GIANT_BANANA_RADIUS * 2.0f + 2.0f);
+                func_802B64C4(offset, player->rotation[1] + player->unk_0C0);
+                newBanana->pos[0] = elder->pos[0] + offset[0];
+                newBanana->pos[1] = elder->pos[1];
+                newBanana->pos[2] = elder->pos[2] + offset[2];
+            } else {
+                func_802B64C4(offset, player->rotation[1] + player->unk_0C0);
+                newBanana->pos[0] = player->pos[0] + offset[0];
+                newBanana->pos[2] = player->pos[2] + offset[2];
+            }
+        }
         startingPos[0] = player->pos[0];
         startingPos[1] = player->pos[1];
         startingPos[2] = player->pos[2];
-        actor_terrain_collision(&newBanana->unk30, newBanana->boundingBoxSize + 1.0f, newBanana->pos[0],
+        actor_terrain_collision(&newBanana->unk30, MIN(newBanana->boundingBoxSize, 2.0f) + 1.0f, newBanana->pos[0],
                                 newBanana->pos[1], newBanana->pos[2], startingPos[0], startingPos[1], startingPos[2]);
         func_802B4E30((struct Actor*) newBanana);
         newBanana->flags = 0x9000;
@@ -890,6 +907,13 @@ s32 use_banana_item(Player* player) {
     }
     banana = (struct BananaActor*) GET_ACTOR(actorIndex);
     banana->playerId = playerId;
+    if (player->currentItemCopy == ITEM_GIANT_BANANA) {
+        banana->boundingBoxSize = GIANT_BANANA_RADIUS;
+        Vec3f offset = {0.0f, 0.0f, -(player->boundingBoxSize + GIANT_BANANA_RADIUS + 4.0f)};
+        func_802B64C4(offset, player->rotation[1] + player->unk_0C0);
+        banana->pos[0] = player->pos[0] + offset[0];
+        banana->pos[2] = player->pos[2] + offset[2];
+    }
     banana->state = HELD_BANANA;
     banana->unk_04 = 0x0014;
     player->triggers |= DRAG_ITEM_EFFECT;
@@ -1037,10 +1061,12 @@ void player_use_item(Player* player) {
             if (use_blue_shell_item(player) < 0) return;
             break;
         case ITEM_BANANA:
-            use_banana_item(player);
+        case ITEM_GIANT_BANANA:
+            if (use_banana_item(player) < 0) return;
             break;
         case ITEM_BANANA_BUNCH:
-            use_banana_bunch_item(player);
+        case ITEM_GIANT_BANANA_BUNCH:
+            if (use_banana_bunch_item(player) < 0) return;
             break;
         case ITEM_MUSHROOM:
             player->triggers |= SHROOM_TRIGGER;
@@ -1081,7 +1107,8 @@ static bool item_use_waits_for_bundle(Player* player) {
     const s32 item = player->currentItemCopy;
     if (!ItemUse_IsRepeating(playerId, item)) return false;
 
-    if ((item == ITEM_BANANA || item == ITEM_BANANA_BUNCH || item == ITEM_FAKE_ITEM_BOX) &&
+    if ((item == ITEM_BANANA || item == ITEM_BANANA_BUNCH || item == ITEM_GIANT_BANANA ||
+         item == ITEM_GIANT_BANANA_BUNCH || item == ITEM_FAKE_ITEM_BOX) &&
         (player->triggers & DRAG_ITEM_EFFECT)) return true;
 
     if (item == ITEM_TRIPLE_GREEN_SHELL || item == ITEM_TRIPLE_RED_SHELL) {

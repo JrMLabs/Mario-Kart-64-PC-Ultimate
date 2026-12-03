@@ -61,6 +61,11 @@ struct Actor* gActorHotAirBalloonItemBox;
 s8 gTLUTRedShell[512]; // tlut 256
 u16 D_802BA260;
 
+bool ShellOptions_DeadlyRed(void) {
+    return ItemRules_Active() && gModeSelection != BATTLE &&
+        CVarGetInteger(CVAR_DEADLY_RED_SHELLS, 1);
+}
+
 static bool is_shell_type(s16 type) {
     return type == ACTOR_GREEN_SHELL || type == ACTOR_RED_SHELL || type == ACTOR_BLUE_SPINY_SHELL;
 }
@@ -1664,7 +1669,7 @@ bool query_collision_player_vs_actor_item(Player* player, struct Actor* arg1) {
     dist = (xDist * xDist) + (yDist * yDist) + (zDist * zDist);
     // Guided red shells can land exactly at the target centre: a genuine overlap.
     if (dist < 0.1f && !(arg1->type == ACTOR_RED_SHELL &&
-        ((const struct ShellActor*)arg1)->guidedPath >= 0 && arg1->state == RED_SHELL_LOCK_ON)) {
+        (((const struct ShellActor*)arg1)->guidedPath >= 0 || ShellOptions_DeadlyRed()) && arg1->state == RED_SHELL_LOCK_ON)) {
         return NO_COLLISION;
     }
     if ((temp_f0 * temp_f0) < dist) {
@@ -2014,29 +2019,48 @@ void evaluate_collision_between_player_actor(Player* player, struct Actor* actor
                 destroy_destructable_actor(actor);
             }
             break;
-        case ACTOR_RED_SHELL:
+        case ACTOR_RED_SHELL: {
+            const bool deadly = ShellOptions_DeadlyRed();
             temp_v1 = actor->rot[2];
-            if (player->effects & 0x01000000) {
+            if (deadly) {
+                if ((player->effects & (STAR_EFFECT | BOO_EFFECT)) ||
+                    (player->type & (PLAYER_CINEMATIC_MODE | PLAYER_INVISIBLE_OR_BOMB)) ||
+                    (player->lakituProps & (HELD_BY_LAKITU | LAKITU_SCENE))) break;
+            } else if ((player->effects & 0x01000000) || (player->triggers & HIGH_TUMBLE_TRIGGER)) {
                 break;
             }
-            if (player->triggers & HIGH_TUMBLE_TRIGGER) {
-                break;
-            }
-            temp_v1 = actor->rot[2];
             if (((temp_lo == temp_v1) && (actor->flags & 0x1000)) ||
                 (query_collision_player_vs_actor_item(player, actor) != COLLISION)) {
                 break;
             }
-            if (!(player->effects & BOO_EFFECT)) {
+            if (deadly) {
+                // Restart the actual impact effect on each shell, even while
+                // the kart is still airborne. Direct calls avoid coalescing
+                // several impacts into one trigger bit in a single frame.
+                const f32 previousHop = player->kartHopVelocity;
+                player->triggers &= ~(HIGH_TUMBLE_TRIGGER | LOW_TUMBLE_TRIGGER);
+                if (random_u16() & 1) {
+                    player->triggers |= HIGH_TUMBLE_TRIGGER;
+                    trigger_high_tumble(player, temp_lo);
+                } else {
+                    player->triggers |= LOW_TUMBLE_TRIGGER;
+                    func_8008C528(player, temp_lo);
+                }
+                // A fresh hit should never cancel an existing upward flight.
+                player->kartHopVelocity = MAX(player->kartHopVelocity, previousHop);
+            } else if (!(player->effects & BOO_EFFECT)) {
                 player->triggers |= HIGH_TUMBLE_TRIGGER;
                 func_800C98B8(player->pos, player->velocity, SOUND_ARG_LOAD(0x19, 0x01, 0x80, 0x10));
             }
-            owner = &gPlayers[temp_v1];
-            if ((owner->type & PLAYER_HUMAN) && (temp_lo != temp_v1)) {
-                func_800C90F4(temp_v1, (owner->characterId * 0x10) + SOUND_ARG_LOAD(0x29, 0x00, 0x80, 0x06));
+            if (temp_v1 >= 0 && temp_v1 < NUM_RACERS) {
+                owner = &gPlayers[temp_v1];
+                if ((owner->type & PLAYER_HUMAN) && (temp_lo != temp_v1)) {
+                    func_800C90F4(temp_v1, (owner->characterId * 0x10) + SOUND_ARG_LOAD(0x29, 0x00, 0x80, 0x06));
+                }
             }
             destroy_destructable_actor(actor);
             break;
+        }
         case ACTOR_PIRANHA_PLANT:
             if (!(player->effects & BOO_EFFECT)) {
                 collision_piranha_plant(player, (struct PiranhaPlant*) actor);

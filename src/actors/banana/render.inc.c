@@ -45,6 +45,9 @@ void render_actor_banana(Camera* camera, UNUSED Mat4 arg1, struct BananaActor* b
         mtxf_pos_rotation_xyz(sp3C, banana->pos, sp7C);
     }
 
+    if (banana->boundingBoxSize >= GIANT_BANANA_RADIUS) {
+        mtxf_scale(sp3C, GIANT_BANANA_SCALE);
+    }
     maxObjectsReached = render_set_position(sp3C, 0) == 0;
     if (maxObjectsReached) {
         return;

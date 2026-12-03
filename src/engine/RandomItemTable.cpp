@@ -38,14 +38,32 @@ bool RandomItemTable::Add(const std::string& resourceName, uint32_t rank, uint32
     return true;
 }
 
-uint8_t RandomItemTable::Roll(uint32_t rank, bool excludeLightning) const {
+uint8_t RandomItemTable::Roll(uint32_t rank, bool excludeLightning, bool specialItems) const {
     if (rank >= mTable.size()) {
         printf("[ItemTables] [Roll] Invalid rank input %d. Giving player a none item\n", rank);
         return ITEM_NONE;
     }
 
     // Items that could be selected for this rank
-    const std::vector<ItemEntry>& itemList = mTable.at(rank);
+    std::vector<ItemEntry> itemList = mTable.at(rank);
+    if (specialItems) {
+        uint32_t tripleWeight = 0;
+        for (const ItemEntry& entry : itemList) {
+            if (entry.Id == ITEM_TRIPLE_GREEN_SHELL && !IsBlacklisted(entry.Id)) {
+                tripleWeight = entry.Weight;
+                break;
+            }
+        }
+        if (tripleWeight > 0) {
+            for (const uint32_t id : { (uint32_t)ITEM_GREEN_SHELL_SCATTER,
+                    (uint32_t)ITEM_GREEN_SHELL_BURST, (uint32_t)ITEM_GIANT_BANANA,
+                    (uint32_t)ITEM_GIANT_BANANA_BUNCH }) {
+                bool present = false;
+                for (const auto& entry : itemList) if (entry.Id == id) present = true;
+                if (!present) itemList.push_back(ItemEntry{id, tripleWeight, 0.0f});
+            }
+        }
+    }
     if (itemList.empty()) {
         printf("[ItemTables] [Roll] itemList empty. Giving player a none item\n");
         return ITEM_NONE;
@@ -67,7 +85,7 @@ uint8_t RandomItemTable::Roll(uint32_t rank, bool excludeLightning) const {
     }
 
     // Pick a random number from zero to (totalWeight - 1)
-    uint32_t rand = random_int(totalWeight - 1);
+    uint32_t rand = (uint32_t)(((uint64_t)random_u16() * totalWeight) >> 16);
 
     // Cumulative sum over weights
     uint32_t accumulated = 0;

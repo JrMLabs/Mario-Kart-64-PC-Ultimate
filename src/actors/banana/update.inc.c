@@ -28,13 +28,17 @@ void update_actor_banana(struct BananaActor* banana) {
     f32 unkY;
     f32 unkZ;
 
+    const bool giant = banana->boundingBoxSize >= GIANT_BANANA_RADIUS;
+    // Large gameplay hitbox, normal terrain probe: do not push the banana
+    // through walls or lift its base by the full giant collision radius.
+    const f32 terrainRadius = MIN(banana->boundingBoxSize, 2.0f) + 1.0f;
     player = &gPlayers[banana->playerId];
     switch (banana->state) {
         case HELD_BANANA:
             temp_f2 = player->pos[0] - banana->pos[0];
             temp_f14 = player->pos[1] - banana->pos[1];
             temp_f16 = player->pos[2] - banana->pos[2];
-            temp_f12 = sqrtf((temp_f2 * temp_f2) + (temp_f14 * temp_f14) + (temp_f16 * temp_f16)) / 10.0f;
+            temp_f12 = sqrtf((temp_f2 * temp_f2) + (temp_f14 * temp_f14) + (temp_f16 * temp_f16)) / (giant ? player->boundingBoxSize + GIANT_BANANA_RADIUS + 4.0f : 10.0f);
             if (temp_f12 == 0.0f) {
                 banana->pos[0] = player->pos[0] + 0.2f;
                 banana->pos[1] = player->pos[1] + 0.2f;
@@ -47,7 +51,7 @@ void update_actor_banana(struct BananaActor* banana) {
                 banana->pos[1] = player->pos[1] - temp_f14 - 2.0f;
                 banana->pos[2] = player->pos[2] - temp_f16;
             }
-            check_bounding_collision(&banana->unk30, banana->boundingBoxSize + 1.0f, banana->pos[0], banana->pos[1],
+            check_bounding_collision(&banana->unk30, terrainRadius, banana->pos[0], banana->pos[1],
                                      banana->pos[2]);
             func_802B4E30((struct Actor*) banana);
             if ((player->type & PLAYER_HUMAN) != 0) {
@@ -102,7 +106,7 @@ void update_actor_banana(struct BananaActor* banana) {
                 (banana->pos[1] < (f32) gTrackMinY)) {
                 destroy_destructable_actor((struct Actor*) banana);
             } else {
-                check_bounding_collision(&banana->unk30, banana->boundingBoxSize + 1.0f, banana->pos[0], banana->pos[1],
+                check_bounding_collision(&banana->unk30, terrainRadius, banana->pos[0], banana->pos[1],
                                          banana->pos[2]);
                 banana->unk30.unk34 = 1;
                 if ((banana->unk30.unk34 != 0) && (banana->unk30.surfaceDistance[2] < 0.0f)) {
@@ -120,7 +124,7 @@ void update_actor_banana(struct BananaActor* banana) {
         case FIRST_BANANA_BUNCH_BANANA:
             someVelocity[0] = 0.0f;
             someVelocity[1] = 0.0f;
-            someVelocity[2] = -5.0f;
+            someVelocity[2] = giant ? -(player->boundingBoxSize + GIANT_BANANA_RADIUS + 4.0f) : -5.0f;
             func_802B64C4(someVelocity, player->rotation[1] + player->unk_0C0);
             unkX = player->pos[0] + someVelocity[0];
             unkY = player->pos[1] + someVelocity[1];
@@ -141,7 +145,7 @@ void update_actor_banana(struct BananaActor* banana) {
                 banana->pos[1] = unkY - temp_f14 - 2.0f;
                 banana->pos[2] = unkZ - temp_f16;
             }
-            check_bounding_collision(&banana->unk30, banana->boundingBoxSize + 1.0f, banana->pos[0], banana->pos[1],
+            check_bounding_collision(&banana->unk30, terrainRadius, banana->pos[0], banana->pos[1],
                                      banana->pos[2]);
             func_802B4E30((struct Actor*) banana);
             break;
@@ -150,7 +154,7 @@ void update_actor_banana(struct BananaActor* banana) {
             temp_f2 = elderBanana->pos[0] - banana->pos[0];
             temp_f14 = elderBanana->pos[1] - banana->pos[1];
             temp_f16 = elderBanana->pos[2] - banana->pos[2];
-            temp_f12 = sqrtf((temp_f2 * temp_f2) + (temp_f14 * temp_f14) + (temp_f16 * temp_f16)) / 5.0f;
+            temp_f12 = sqrtf((temp_f2 * temp_f2) + (temp_f14 * temp_f14) + (temp_f16 * temp_f16)) / (giant ? GIANT_BANANA_RADIUS * 2.0f + 2.0f : 5.0f);
             if (temp_f12 == 0.0f) {
                 banana->pos[0] = elderBanana->pos[0] + 0.2f;
                 banana->pos[1] = elderBanana->pos[1] + 0.2f;
@@ -164,7 +168,7 @@ void update_actor_banana(struct BananaActor* banana) {
                 banana->pos[2] = elderBanana->pos[2] - temp_f16;
             }
             var_f8 = banana->pos[2];
-            check_bounding_collision(&banana->unk30, banana->boundingBoxSize + 1.0f, banana->pos[0], banana->pos[1],
+            check_bounding_collision(&banana->unk30, terrainRadius, banana->pos[0], banana->pos[1],
                                      banana->pos[2]);
             func_802B4E30((struct Actor*) banana);
             break;

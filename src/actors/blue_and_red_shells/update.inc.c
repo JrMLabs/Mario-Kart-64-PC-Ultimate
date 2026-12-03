@@ -109,7 +109,7 @@ static void update_guided_red_shell(struct ShellActor* shell) {
         // A waypoint gap is not a reliable measure of proximity: spacing
         // varies between tracks and karts can drive away from the centreline.
         // Each movement still has to pass the terrain collision test.
-        if (distanceSq <= range * range && y > -25.0f && y < 25.0f &&
+        if (distanceSq <= range * range && (ShellOptions_DeadlyRed() || (y > -25.0f && y < 25.0f)) &&
             shell_try_step(shell, target->pos[0], target->pos[1], target->pos[2], speed)) {
             guided_red_shell_rejoin(shell, path, count);
             // Resolve a real overlap now rather than waiting until a fast
@@ -252,6 +252,18 @@ void func_802B3E7C(struct ShellActor* shell, Player* player) {
     f32 z_velocity;
     f32 xz_dist;
     Vec3f newPosition;
+
+    if (shell->type == ACTOR_RED_SHELL && ShellOptions_DeadlyRed() &&
+        !(player->effects & BOO_EFFECT)) {
+        const f32 speed = MAX(8.0f, MIN(14.0f, player->speed + 2.0f)) * ShellOptions_Speed(shell->type);
+        if (shell_try_step(shell, player->pos[0], player->pos[1], player->pos[2], speed)) {
+            if ((shell->flags & 0xC000) == 0xC000 && !(player->effects & HIT_EFFECT) &&
+                query_collision_player_vs_actor_item(player, (struct Actor*)shell) == COLLISION) {
+                evaluate_collision_between_player_actor(player, (struct Actor*)shell);
+            }
+            return;
+        }
+    }
 
     x_velocity = player->pos[0];
     x_velocity -= shell->pos[0];

@@ -19,7 +19,10 @@
 #define SHELL_LIMIT_MIN 8
 #define SHELL_LIMIT_MAX 128
 #define SHELL_LIMIT_DEFAULT 21
-#define CVAR_SPECIAL_GREEN_SHELLS "gItemPower.SpecialGreenShells"
+#define CVAR_DEADLY_RED_SHELLS "gItemPower.DeadlyRedShells"
+#define GIANT_BANANA_RADIUS 20.0f
+#define GIANT_BANANA_SCALE 10.0f
+bool ShellOptions_DeadlyRed(void);
 #define CVAR_BANANA_LIMIT "gItemPower.BananaLimit"
 #define BANANA_LIMIT_MIN 10
 #define BANANA_LIMIT_MAX 128

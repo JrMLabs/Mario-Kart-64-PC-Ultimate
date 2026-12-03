@@ -181,13 +181,13 @@ void RaceManager::SetItemTables() {
     printf("[RaceManager] Selected cpu item probability table %s\n", cpuTableName.value_or("none").c_str());
 }
 
-static int16_t RollRaceItem(const RandomItemTable& table, uint32_t rank) {
-    const auto item = table.Roll(rank);
+static int16_t RollRaceItem(const RandomItemTable& table, uint32_t rank, bool specialItems = false) {
+    const auto item = table.Roll(rank, false, specialItems);
     // Keep one quarter of Lightning awards in sixteen-player mode, half of
     // the previous reduced chance. Redistribute rejected draws among other
     // eligible items without allowing that replacement roll to pick Lightning.
     if (MultiplayerOptions_SixteenEnabled() && item == ITEM_THUNDERBOLT && random_u16() < 0xC000)
-        return table.Roll(rank, true);
+        return table.Roll(rank, true, specialItems);
     return item;
 }
 
@@ -202,14 +202,7 @@ extern "C" int16_t RaceManager_GetRandomHumanItem(uint32_t rank) {
 
     if (LocalMP_IsActive() && LocalMP_RacerCount() > NUM_PLAYERS)
         rank = std::min<uint32_t>(NUM_PLAYERS - 1, rank * NUM_PLAYERS / LocalMP_RacerCount());
-    const auto item = RollRaceItem(*table, rank);
-    // Replace some green-shell awards; keep all other rank probabilities and
-    // CPU item tables intact.
-    if (ItemRules_Active() && CVarGetInteger(CVAR_SPECIAL_GREEN_SHELLS, true)) {
-        if (item == ITEM_GREEN_SHELL && random_int(4) == 0) return ITEM_GREEN_SHELL_BURST;
-        if (item == ITEM_TRIPLE_GREEN_SHELL && random_int(4) == 0) return ITEM_GREEN_SHELL_SCATTER;
-    }
-    return item;
+    return RollRaceItem(*table, rank, ItemRules_Active());
 }
 
 extern "C" int16_t RaceManager_GetRandomCPUItem(uint32_t rank) {

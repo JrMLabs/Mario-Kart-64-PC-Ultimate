@@ -98,6 +98,8 @@ const char* gItemWindowTLUTs[] = { common_tlut_item_window_none,
                                    common_tlut_item_window_triple_mushroom,
                                    common_tlut_item_window_super_mushroom,
                                    (const char*)sSpecialShellTLUT,
+                                   (const char*)sSpecialShellTLUT,
+                                   (const char*)sSpecialShellTLUT,
                                    (const char*)sSpecialShellTLUT };
 
 const char* gItemWindowTextures[] = { common_texture_item_window_none,
@@ -117,7 +119,9 @@ const char* gItemWindowTextures[] = { common_texture_item_window_none,
                                       common_texture_item_window_triple_mushroom,
                                       common_texture_item_window_super_mushroom,
                                       (const char*)sScatterShellTexture,
-                                      (const char*)sBurstShellTexture };
+                                      (const char*)sBurstShellTexture,
+                                      (const char*)sGiantBananaTexture,
+                                      (const char*)sGiantBananaBunchTexture };
 
 u16* gHudLapTextures[] = { common_texture_hud_lap_1_on_3, common_texture_hud_lap_2_on_3,
                            common_texture_hud_lap_3_on_3 };
@@ -2408,6 +2412,8 @@ const char* ItemUse_MultiplierCVar(s32 item) {
         [ITEM_SUPER_MUSHROOM] = "gItemUse.GoldenMushroom",
         [ITEM_GREEN_SHELL_SCATTER] = "gItemUse.ScatterGreenShell",
         [ITEM_GREEN_SHELL_BURST] = "gItemUse.BurstGreenShell",
+        [ITEM_GIANT_BANANA] = "gItemUse.GiantBanana",
+        [ITEM_GIANT_BANANA_BUNCH] = "gItemUse.GiantBananaBunch",
     };
     return item > ITEM_NONE && item < ITEM_MAX ? cvars[item] : NULL;
 }

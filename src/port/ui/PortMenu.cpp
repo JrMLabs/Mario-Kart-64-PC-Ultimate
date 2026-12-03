@@ -629,6 +629,8 @@ void PortMenu::AddEnhancements() {
     constexpr std::pair<ITEMS, const char*> items[] = {
         { ITEM_BANANA, "Banana" },
         { ITEM_BANANA_BUNCH, "Banana bunch" },
+        { ITEM_GIANT_BANANA, "Giant banana" },
+        { ITEM_GIANT_BANANA_BUNCH, "Giant banana bunch (5)" },
         { ITEM_GREEN_SHELL, "Green shell" },
         { ITEM_TRIPLE_GREEN_SHELL, "Triple green shells" },
         { ITEM_GREEN_SHELL_SCATTER, "Green shell scatter" },
@@ -690,10 +692,10 @@ void PortMenu::AddEnhancements() {
         .CVar(CVAR_SHELL_LIMIT)
         .Options(IntSliderOptions().Min(SHELL_LIMIT_MIN).Max(SHELL_LIMIT_MAX).DefaultValue(SHELL_LIMIT_DEFAULT)
             .Tooltip("Includes fired, held and orbiting shells. At the limit, the oldest fired shells make room."));
-    AddWidget(path, "Special green shell items", WIDGET_CVAR_CHECKBOX)
-        .CVar(CVAR_SPECIAL_GREEN_SHELLS)
+    AddWidget(path, "Deadly red shells", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_DEADLY_RED_SHELLS)
         .Options(CheckboxOptions().DefaultValue(true)
-            .Tooltip("Occasionally replaces normal green shell pickups with a 10-shot burst, or triple shells with a three-direction scatter. Pull the stick down when starting a burst to fire backwards."));
+            .Tooltip("Red shells can chase airborne racers and restart a low or high tumble on every hit. Star and Boo still protect. Race modes only."));
     AddWidget(path, "Maximum bananas on track: %d", WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_BANANA_LIMIT)
         .Options(IntSliderOptions().Min(BANANA_LIMIT_MIN).Max(BANANA_LIMIT_MAX).DefaultValue(BANANA_LIMIT_DEFAULT)
