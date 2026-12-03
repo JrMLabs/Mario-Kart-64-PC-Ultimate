@@ -120,7 +120,11 @@ void TrackBrowser::FindCustomTracks() {
     for (const auto& cup : ampedCourses) {
         for (const char* id : cup) {
             const auto* track = gTrackRegistry.GetInfo(id);
-            if (!track || !manager->HasFile(track->Path + "/data_track_sections")) return;
+            if (!track || !manager->HasFile(track->Path + "/data_track_sections") ||
+                !manager->HasFile(track->Path + "/data_paths")) {
+                SPDLOG_ERROR("[AmpedUp] Missing geometry or path resource for {}", id);
+                return;
+            }
         }
     }
     ampedAvailable = true;

@@ -42,6 +42,7 @@ ResourceFactoryXMLTrackPathPointsV0::ReadResource(std::shared_ptr<Ship::File> fi
 
     auto root = std::get<std::shared_ptr<tinyxml2::XMLDocument>>(file->Reader)->FirstChildElement();
 
+    if (!root) return nullptr;
     auto path = root->FirstChildElement("TrackWaypoint");
 
     while (path != nullptr) {
@@ -66,7 +67,7 @@ ResourceFactoryXMLTrackPathPointsV0::ReadResource(std::shared_ptr<Ship::File> fi
 
         paths->PathObject.push_back({waypointPath, pathIndex});// PathList.push_back(waypointPath); // Push full path to outer list
 
-        path = path->NextSiblingElement("TrackPathPoint");
+        path = path->NextSiblingElement("TrackWaypoint");
     }
     return paths;
 }
