@@ -8,6 +8,7 @@
 #include <iostream>
 #include <fstream>
 #include <memory>
+#include <stdexcept>
 #include <optional> // Must be before json.hpp
 #include <nlohmann/json.hpp>
 #include "port/Engine.h"
@@ -345,44 +346,46 @@ namespace TrackEditor {
     }
 
     void LoadPaths(Track* track, const std::string& trackPath) {
-        SPDLOG_INFO(" Loading Paths...");
-        std::string path_file = (trackPath + "/data_paths").c_str();
-
-        auto res = std::dynamic_pointer_cast<MK64::Paths>(ResourceLoad(path_file.c_str()));
-        if (nullptr == res) {
-            SPDLOG_ERROR("  Unable to load path file (data_paths)");
-            SPDLOG_ERROR("  This file is required for custom tracks to work ");
-            SPDLOG_ERROR("  Make sure the first path point is at coordinates 0,0,0");
-            SPDLOG_ERROR("  In blender you may need to apply transformations and then move the point to 0,0,0");
+        const std::string pathFile = trackPath + "/data_paths";
+        SPDLOG_INFO("[CustomTrack] Loading paths: {}", pathFile);
+        auto res = std::dynamic_pointer_cast<MK64::Paths>(ResourceLoad(pathFile.c_str()));
+        if (!res) {
+            SPDLOG_ERROR("[CustomTrack] Missing or incompatible path resource: {}", pathFile);
+            throw std::runtime_error("Unable to load custom track paths: " + pathFile);
         }
-
-        auto& pathObjs = res->PathObject;
-
-        std::unordered_set<int32_t> addedPathIndexes;
-        u16* ptr = &track->Props.PathSizes.unk0;
-        for (auto& obj : pathObjs) {
-            int32_t pathIndex = obj.PathIndex;
-            if (pathIndex >= 5) {
-                SPDLOG_INFO("  Path index too high, cannot add path {}", pathIndex + 1);
+        // Keep waypoint buffers alive even if the resource cache evicts the source.
+        u16* sizes = &track->Props.PathSizes.unk0;
+        for (int i = 0; i < 5; ++i) {
+            track->CustomPathStorage[i].clear();
+            track->Props.PathTable2[i] = nullptr;
+            sizes[i] = 1;
+        }
+        for (const auto& obj : res->PathObject) {
+            const int32_t index = obj.PathIndex;
+            if (index < 0 || index >= 5 || track->Props.PathTable2[index]) continue;
+            auto& points = track->CustomPathStorage[index];
+            for (const auto& point : obj.PathList) {
+                if (point.x == -32768 && point.y == -32768 && point.z == -32768) break;
+                points.push_back(point);
+            }
+            if (points.size() < 2 || points.size() >= 32767) {
+                SPDLOG_WARN("[CustomTrack] Invalid waypoint count {} in path {}", points.size(), index);
+                points.clear();
                 continue;
             }
-            if (addedPathIndexes.find(pathIndex) != addedPathIndexes.end()) {
-                SPDLOG_INFO("  Already added path {}, skipping", pathIndex + 1);
-                continue;
-            }
-
-            ptr[pathIndex] = obj.PathList.size();
-            track->Props.PathTable2[pathIndex] = (TrackPathPoint*) obj.PathList.data();
-            addedPathIndexes.insert(pathIndex); // Mark this path as added
-            SPDLOG_INFO("    Added path {} with {} points", pathIndex + 1, ptr[pathIndex]);
+            points.push_back(TrackPathPoint{static_cast<s16>(-32768), static_cast<s16>(-32768),
+                                            static_cast<s16>(-32768), 0});
+            sizes[index] = static_cast<u16>(points.size());
+            track->Props.PathTable2[index] = points.data();
+            SPDLOG_INFO("[CustomTrack] Path {}: {} waypoints", index, points.size() - 1);
         }
-
-        if (nullptr == track->Props.PathTable2[0]) {
-            SPDLOG_INFO("\n  The first track path is not set! Make sure your main path is exported with path type 1\n");
+        if (!track->Props.PathTable2[0]) {
+            SPDLOG_ERROR("[CustomTrack] No valid main path: {}", pathFile);
+            throw std::runtime_error("Custom track has no valid main path: " + pathFile);
         }
-
-        gVehiclePathSize = track->Props.PathSizes.unk8; // This is likely incorrect.
-        SPDLOG_INFO(" Path Loading Complete!");
+        if (!track->Props.PathTable2[4]) sizes[4] = 0;
+        gVehiclePathSize = sizes[4];
+        SPDLOG_INFO("[CustomTrack] Paths loaded: {}", trackPath);
     }
 
     void LoadTrackInfoData(TrackInfo& info, nlohmann::json& data) {

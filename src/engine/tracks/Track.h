@@ -321,6 +321,8 @@ public:
     };
     // Required to save scenefile data
     std::shared_ptr<Ship::Archive> Archive;
+    // Custom track waypoint storage: raw pointers in Props refer to these buffers.
+    std::vector<TrackPathPoint> CustomPathStorage[5];
     std::string ResourceName;
 
     Properties Props;

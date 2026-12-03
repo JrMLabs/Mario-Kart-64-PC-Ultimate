@@ -183,7 +183,7 @@ f32 func_80010F40(f32, f32, f32, s32, s32);
 f32 func_80010FA0(f32, f32, f32, s32, s32);
 
 s32 func_80011014(TrackPathPoint*, TrackPathPoint*, s32, s32);
-s32 process_path_data(TrackPathPoint*, TrackPathPoint*);
+s32 process_path_data(TrackPathPoint*, TrackPathPoint*, s32 capacity);
 s32 generate_2d_path(TrackPathPoint*, TrackPathPoint*, s32);
 void copy_courses_cpu_behaviour(void);
 void reset_cpu_behaviour_none(s32);

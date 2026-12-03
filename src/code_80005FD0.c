@@ -3497,8 +3497,10 @@ void init_course_path_point(void) {
     for (i = 0; i < 4; i++) {}
 
     for (i = 0; i < 4; i++) {
+        gPathCountByPathIndex[i] = 0;
         if (D_80163368[i] >= 2) {
             load_track_path(i);
+            if (gPathCountByPathIndex[i] < 2) continue;
             calculate_track_boundaries(i);
             analyze_track_sections(i);
             analyze_path_angle(i);
@@ -3741,7 +3743,7 @@ void load_track_path(s32 pathIndex) {
                        pathIndex);
             }
 
-            var_v0 = process_path_data(pathDest, pathSrc);
+            var_v0 = process_path_data(pathDest, pathSrc, D_80163368[pathIndex]);
             gPathCountByPathIndex[pathIndex] = (u16) var_v0;
         }
     }
@@ -4098,7 +4100,7 @@ s32 func_80011014(TrackPathPoint* pathDest, TrackPathPoint* path, s32 numPathPoi
 }
 
 // Returns number of waypoints processed.
-s32 process_path_data(TrackPathPoint* dest, TrackPathPoint* src) {
+s32 process_path_data(TrackPathPoint* dest, TrackPathPoint* src, s32 capacity) {
     s16 temp_a0;
     s16 temp_a2;
     s16 temp_a3;
@@ -4106,8 +4108,9 @@ s32 process_path_data(TrackPathPoint* dest, TrackPathPoint* src) {
     s32 var_v1;
     u16 temp_t0;
 
+    if (!dest || !src || capacity <= 0) return 0;
     var_v1 = 0;
-    for (var_v0 = 0; var_v0 < 0x7D0; var_v0++) {
+    for (var_v0 = 0; var_v0 < capacity && var_v0 < 0x7D0; var_v0++) {
         temp_a0 = src->x;
         temp_a2 = src->y;
         temp_a3 = src->z;
