@@ -320,7 +320,8 @@ typedef struct {
     /* 0x14 */ s16 playerId; // Id of the player that "owns" the shells
     /* 0x16 */ s16 unk_16;
     /* 0x18 */ Vec3f unk_18;
-    /* 0x24 */ Vec3f shellIndices; // Indices in gActorList for the shells "owned" by this parent
+    /* 0x24 */ s16 shellIndices[5]; // Five actor indices, preserving the original actor layout
+    /* 0x2E */ s16 shellIndicesPadding;
     /* 0x30 */ struct Collision unk30;
                const char* model;
 } TripleShellParent; // size = 0x70

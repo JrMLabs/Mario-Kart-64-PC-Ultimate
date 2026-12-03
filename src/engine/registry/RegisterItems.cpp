@@ -17,13 +17,13 @@ void RegisterItems(Registry<ItemInfo>& r) {
     info = { .ResourceName = "mk:green_shell", .Name = "Green Shell" };
     r.Add(info, {});
 
-    info = { .ResourceName = "mk:triple_green_shell", .Name = "Triple Green Shell" };
+    info = { .ResourceName = "mk:triple_green_shell", .Name = "Quintuple Green Shell" };
     r.Add(info, {});
 
     info = { .ResourceName = "mk:red_shell", .Name = "Red Shell" };
     r.Add(info, {});
 
-    info = { .ResourceName = "mk:triple_red_shell", .Name = "Triple Red Shell" };
+    info = { .ResourceName = "mk:triple_red_shell", .Name = "Quintuple Red Shell" };
     r.Add(info, {});
 
     info = { .ResourceName = "mk:blue_spiny_shell", .Name = "Blue Spiny Shell" };
@@ -53,7 +53,7 @@ void RegisterItems(Registry<ItemInfo>& r) {
     info = { .ResourceName = "mk:super_mushroom", .Name = "Super Mushroom" };
     r.Add(info, {});
 
-    info = { .ResourceName = "mk:green_shell_scatter", .Name = "Green Shell Scatter" };
+    info = { .ResourceName = "mk:green_shell_scatter", .Name = "Green Shell Scatter (10)" };
     r.Add(info, {});
 
     info = { .ResourceName = "mk:green_shell_burst", .Name = "Green Shell Burst" };

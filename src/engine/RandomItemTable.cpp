@@ -54,6 +54,17 @@ uint8_t RandomItemTable::Roll(uint32_t rank, bool excludeLightning, bool special
                 break;
             }
         }
+        // Some ranks/modes have no green shell group in the stock table.
+        // Fall back to the red group weight so specials remain obtainable.
+        if (tripleWeight == 0) {
+            for (const ItemEntry& entry : itemList) {
+                if (entry.Id == ITEM_TRIPLE_RED_SHELL && !IsBlacklisted(entry.Id)) {
+                    tripleWeight = entry.Weight;
+                    break;
+                }
+            }
+        }
+        if (tripleWeight == 0 && !itemList.empty()) tripleWeight = 5;
         if (tripleWeight > 0) {
             for (const uint32_t id : { (uint32_t)ITEM_GREEN_SHELL_SCATTER,
                     (uint32_t)ITEM_GREEN_SHELL_BURST, (uint32_t)ITEM_GIANT_BANANA,

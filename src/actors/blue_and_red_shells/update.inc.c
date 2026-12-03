@@ -602,9 +602,9 @@ void update_actor_red_blue_shell(struct ShellActor* shell) {
                 destroy_destructable_actor((struct Actor*) shell);
             } else {
                 shell->rotAngle += parent->rotVelocity;
-                somePosVel[0] = sins(shell->rotAngle) * 8.0f;
+                somePosVel[0] = sins(shell->rotAngle) * 11.0f;
                 somePosVel[1] = shell->boundingBoxSize - player->boundingBoxSize;
-                somePosVel[2] = coss(shell->rotAngle) * 8.0f;
+                somePosVel[2] = coss(shell->rotAngle) * 11.0f;
                 mtxf_translate_vec3f_mat3(somePosVel, player->orientationMatrix);
                 origPos[0] = shell->pos[0];
                 origPos[1] = shell->pos[1];

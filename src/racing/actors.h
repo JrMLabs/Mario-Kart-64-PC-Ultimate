@@ -16,9 +16,9 @@
 #define CVAR_SHELL_LIMIT "gItemPower.ShellLimit"
 #define SHELL_SPEED_MIN 0.5f
 #define SHELL_SPEED_MAX 2.0f
-#define SHELL_LIMIT_MIN 8
+#define SHELL_LIMIT_MIN 10
 #define SHELL_LIMIT_MAX 128
-#define SHELL_LIMIT_DEFAULT 21
+#define SHELL_LIMIT_DEFAULT 64
 #define CVAR_DEADLY_RED_SHELLS "gItemPower.DeadlyRedShells"
 #define GIANT_BANANA_RADIUS 20.0f
 #define GIANT_BANANA_SCALE 10.0f

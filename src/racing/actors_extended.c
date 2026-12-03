@@ -34,36 +34,23 @@ void copy_collision(struct Collision* src, struct Collision* dest) {
     vec3f_copy_return(dest->orientationVector, src->orientationVector);
 }
 
+#define ORBIT_SHELL_COUNT 5
+
 void triple_shell_actor_collide_with_player(struct ShellActor* shell, s32 shellType) {
     TripleShellParent* parent = (TripleShellParent*) GET_ACTOR(shell->parentIndex);
-
-    parent->shellsAvailable--;
-
-    switch ((s16) shell->shellId) {
-        case 0:
-            parent->shellIndices[0] = -1.0f;
-            break;
-        case 1:
-            parent->shellIndices[1] = -1.0f;
-            break;
-        case 2:
-            parent->shellIndices[2] = -1.0f;
-            break;
+    const s16 slot = (s16)shell->shellId;
+    if (parent && (parent->flags & 0x8000) &&
+        parent->type == (shellType == ACTOR_GREEN_SHELL ? ACTOR_TRIPLE_GREEN_SHELL : ACTOR_TRIPLE_RED_SHELL) &&
+        slot >= 0 && slot < ORBIT_SHELL_COUNT &&
+        parent->shellIndices[slot] == CM_FindActorIndex(shell)) {
+        parent->shellIndices[slot] = -1;
+        if (parent->shellsAvailable > 0) parent->shellsAvailable--;
     }
-
-    shell->flags = 0x8000; // bitflag
+    shell->flags = 0x8000;
     shell->rotAngle = 0;
     shell->velocity[1] = 3.0f;
     shell->someTimer = 60;
-
-    switch (shellType) {
-        case ACTOR_GREEN_SHELL:
-            shell->state = GREEN_SHELL_HIT_A_RACER;
-            break;
-        case ACTOR_RED_SHELL:
-            shell->state = DESTROYED_SHELL;
-            break;
-    }
+    shell->state = shellType == ACTOR_GREEN_SHELL ? GREEN_SHELL_HIT_A_RACER : DESTROYED_SHELL;
 }
 
 // Sets velocities for a banana, used when a racer runs into
@@ -334,214 +321,77 @@ bool is_shell_exist(s16 arg0) {
 }
 
 void update_actor_triple_shell(TripleShellParent* parent, s16 shellType) {
-    UNUSED s32 pad[2];
-    s16 playerId;
-    UNUSED s32 pad2;
-    struct ShellActor* shell;
-    Vec3f someVelocity;
-    UNUSED s32 pad3;
-    s16 shellCount;
-    u16 someRotAngle;
-    Player* player;
-
-    playerId = parent->playerId;
-    player = &gPlayers[playerId];
+    const s16 playerId = parent->playerId;
+    Player* player = &gPlayers[playerId];
     parent->rotAngle += parent->rotVelocity;
-    someRotAngle = parent->rotAngle;
-    switch (parent->state) {
-        case SPAWN_FIRST_SHELL:
-            if (init_triple_shell(parent, &gPlayers[playerId], shellType, 0U) != -1) {
-                func_800C9060(playerId, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x12));
-                parent->shellsAvailable += 1;
+
+    // Spawn five evenly spaced shells on the first update, then keep
+    // the original parent actor as the owner until all five are fired.
+    if (parent->state == SPAWN_FIRST_SHELL) {
+        for (s16 i = 0; i < ORBIT_SHELL_COUNT; ++i) {
+            if (init_triple_shell(parent, player, shellType, i) >= 0) {
+                struct ShellActor* shell = (struct ShellActor*)GET_ACTOR(parent->shellIndices[i]);
+                shell->rotAngle = (s16)(parent->rotAngle + (i * 65536) / ORBIT_SHELL_COUNT);
+                parent->shellsAvailable++;
             }
-            parent->state = SPAWN_SECOND_SHELL;
-            break;
-        case SPAWN_SECOND_SHELL:
-            if (parent->rotVelocity > 0) {
-                if (someRotAngle >= 0xD556) {
-                    if (init_triple_shell(parent, &gPlayers[playerId], shellType, 1U) != -1) {
-                        func_800C9060(playerId, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x12));
-                        parent->shellsAvailable += 1;
-                    }
-                    parent->state = SPAWN_THIRD_SHELL;
-                }
-            } else {
-                if (someRotAngle < 0x2AAA) {
-                    if (init_triple_shell(parent, &gPlayers[playerId], shellType, 1U) != -1) {
-                        func_800C9060(playerId, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x12));
-                        parent->shellsAvailable += 1;
-                    }
-                    parent->state = SPAWN_THIRD_SHELL;
-                }
+        }
+        if (parent->shellsAvailable > 0)
+            func_800C9060(playerId, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x12));
+        parent->state = SHELL_COLLISION;
+        return;
+    }
+    if (parent->state == SHELL_COLLISION) {
+        for (s16 i = 0; i < ORBIT_SHELL_COUNT; ++i) {
+            if (parent->shellIndices[i] >= 0)
+                GET_ACTOR(parent->shellIndices[i])->flags |= 0x4000;
+        }
+        parent->state = ORBIT_PLAYER;
+        return;
+    }
+    if (parent->state != ORBIT_PLAYER) return;
+
+    s16 shellCount = 0;
+    for (s16 i = 0; i < ORBIT_SHELL_COUNT; ++i) {
+        const s16 index = parent->shellIndices[i];
+        if (index >= 0 && is_shell_exist(index)) {
+            struct ShellActor* shell = (struct ShellActor*)GET_ACTOR(index);
+            if ((shell->flags & 0x8000) && shell->type == shellType &&
+                shell->parentIndex == CM_FindActorIndex(parent) && shell->shellId == i) {
+                ++shellCount;
+                continue;
             }
-            break;
-        case SPAWN_THIRD_SHELL:
-            if (parent->rotVelocity > 0) {
-                if ((someRotAngle >= 0x2AAB) && (someRotAngle < 0x31C7)) {
-                    if (init_triple_shell(parent, &gPlayers[playerId], shellType, 2U) != -1) {
-                        func_800C9060(playerId, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x12));
-                        parent->shellsAvailable += 1;
-                    }
-                    parent->state = 3;
-                }
-            } else if ((someRotAngle < 0xD555) && (someRotAngle >= 0xCE39)) {
-                if (init_triple_shell(parent, &gPlayers[playerId], shellType, 2U) != -1) {
-                    func_800C9060(playerId, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x12));
-                    parent->shellsAvailable += 1;
-                }
-                parent->state = 3;
-            }
-            break;
-        case SHELL_COLLISION:
-            parent->state = ORBIT_PLAYER;
-            if (parent->shellIndices[0] != -1) {
-                shell = (struct ShellActor*) GET_ACTOR((s16) parent->shellIndices[0]);
-                shell->flags |= 0x4000;
-            }
-            if (parent->shellIndices[1] != -1) {
-                shell = (struct ShellActor*) GET_ACTOR((s16) parent->shellIndices[1]);
-                shell->flags |= 0x4000;
-            }
-            if (parent->shellIndices[2] != -1) {
-                shell = (struct ShellActor*) GET_ACTOR((s16) parent->shellIndices[2]);
-                shell->flags |= 0x4000;
-            }
-            break;
-        case ORBIT_PLAYER:
-            shellCount = 0;
-            if (is_shell_exist(parent->shellIndices[0]) == 1) {
-                shellCount = 1;
-            } else {
-                parent->shellIndices[0] = -1.0f;
-            }
-            if (is_shell_exist(parent->shellIndices[1]) == 1) {
-                shellCount++;
-            } else {
-                parent->shellIndices[1] = -1.0f;
-            }
-            if (is_shell_exist(parent->shellIndices[2]) == 1) {
-                shellCount++;
-            } else {
-                parent->shellIndices[2] = -1.0f;
-            }
-            if (shellCount == 0) {
-                destroy_actor((struct Actor*) parent);
-                break;
-            }
-            if ((gControllers[parent->playerId].buttonPressed & Z_TRIG) != 0) {
-                /**
-                 * Fires shell. Uses += 1.0f because this code is ran multiple times per frame.
-                 * A bool would be turned on and off again resulting in no change
-                 */
-                parent->firePressed += 1.0f;
-                gControllers[parent->playerId].buttonPressed &= ~Z_TRIG;
-            }
-            if (parent->firePressed > 0.0f) { // Fires a shell and resets firePressed to zero
-                if (parent->shellIndices[0] > 0.0f) {
-                    shell = (struct ShellActor*) GET_ACTOR((s16) parent->shellIndices[0]);
-                    /**
-                     * Below is a feature that continues holding triple shells until they are aiming forward.
-                     * In decomp the three gShellsShootStraight conditions always evaluated to true,
-                     * thus negating the feature from ever working.
-                     * It has been re-added in for experimental purposes with slight adjustments
-                     * to behave correctly and for clean code.
-                     */
-                    if (CVarGetInteger("gShellsShootStraight", 0)) {
-                        // Forces shell 1 to fire inside a cone of -5 to +5 degrees
-                        if ((shell->rotAngle < -0x38E) || (shell->rotAngle > 0x38E)) {
-                            break;
-                        }
-                    }
-                    someVelocity[0] = 0;
-                    someVelocity[1] = 0;
-                    someVelocity[2] = 8;
-                    func_802B64C4(someVelocity, player->rotation[1] + player->unk_0C0);
-                    shell->velocity[0] = someVelocity[0];
-                    shell->velocity[1] = someVelocity[1];
-                    shell->velocity[2] = someVelocity[2];
-                    shell->state = MOVING_SHELL;
-                    shell->someTimer = 0x001E;
-                    func_800C9060(parent->playerId, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x04));
-                    func_800C90F4(parent->playerId,
-                                  (player->characterId * 0x10) + SOUND_ARG_LOAD(0x29, 0x00, 0x80, 0x00));
-                    if (parent->type == ACTOR_TRIPLE_RED_SHELL) {
-                        add_red_shell_in_unexpired_actor_list(parent->shellIndices[0]);
-                    } else {
-                        add_green_shell_in_unexpired_actor_list(parent->shellIndices[0]);
-                    }
-                    parent->shellIndices[0] = -1.0f;
-                    parent->shellsAvailable -= 1;
-                    parent->firePressed -= 1.0f;
-                    break;
-                }
-                if (parent->shellIndices[1] > 0.0f) {
-                    shell = (struct ShellActor*) GET_ACTOR((s16) parent->shellIndices[1]);
-                    if (CVarGetInteger("gShellsShootStraight", 0)) {
-                        // Forces shell 2 to fire inside a cone of 5 to 14.95 degrees
-                        if ((shell->rotAngle < 0x38E) || (shell->rotAngle > 0xAA1)) {
-                            break;
-                        }
-                    }
-                    someVelocity[0] = 0;
-                    someVelocity[1] = 0;
-                    someVelocity[2] = 8;
-                    func_802B64C4(someVelocity, player->rotation[1] + player->unk_0C0);
-                    shell->velocity[0] = someVelocity[0];
-                    shell->velocity[1] = someVelocity[1];
-                    shell->velocity[2] = someVelocity[2];
-                    shell->state = MOVING_SHELL;
-                    shell->someTimer = 0x001E;
-                    func_800C90F4(parent->playerId,
-                                  (player->characterId * 0x10) + SOUND_ARG_LOAD(0x29, 0x00, 0x80, 0x00));
-                    func_800C9060(parent->playerId, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x04));
-                    if (parent->type == ACTOR_TRIPLE_RED_SHELL) {
-                        add_red_shell_in_unexpired_actor_list(parent->shellIndices[1]);
-                    } else {
-                        add_green_shell_in_unexpired_actor_list(parent->shellIndices[1]);
-                    }
-                    parent->shellIndices[1] = -1.0f;
-                    parent->shellsAvailable -= 1;
-                    parent->firePressed -= 1.0f;
-                    break;
-                }
-                if (parent->shellIndices[2] > 0.0f) {
-                    shell = (struct ShellActor*) GET_ACTOR((s16) parent->shellIndices[2]);
-                    if (CVarGetInteger("gShellsShootStraight", 0)) {
-                        /**
-                         * Forces shell 3 to fire inside a cone of -5 to -14.95 degrees
-                         * -0xAA1 was originally -10 degrees (0x71C). However,
-                         * shell 3 would continue looping for a bit so it's been adjusted to mirror shell 2
-                         */
-                        if ((shell->rotAngle < -0xAA1) || (shell->rotAngle > -0x38E)) {
-                            break;
-                        }
-                    }
-                    someVelocity[0] = 0;
-                    someVelocity[1] = 0;
-                    someVelocity[2] = 8;
-                    func_802B64C4(someVelocity, player->rotation[1] + player->unk_0C0);
-                    shell->velocity[0] = someVelocity[0];
-                    shell->velocity[1] = someVelocity[1];
-                    shell->velocity[2] = someVelocity[2];
-                    shell->state = MOVING_SHELL;
-                    shell->someTimer = 0x001E;
-                    func_800C9060(parent->playerId, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x04));
-                    func_800C90F4(parent->playerId,
-                                  (player->characterId * 0x10) + SOUND_ARG_LOAD(0x29, 0x00, 0x80, 0x00));
-                    if (parent->type == ACTOR_TRIPLE_RED_SHELL) {
-                        add_red_shell_in_unexpired_actor_list(parent->shellIndices[2]);
-                    } else {
-                        add_green_shell_in_unexpired_actor_list(parent->shellIndices[2]);
-                    }
-                    parent->shellIndices[2] = -1.0f;
-                    parent->shellsAvailable -= 1;
-                    parent->firePressed -= 1.0f;
-                    break;
-                }
-            }
-            break;
-        default:
-            break;
+        }
+        parent->shellIndices[i] = -1;
+    }
+    parent->shellsAvailable = shellCount;
+    if (shellCount == 0) {
+        destroy_actor((struct Actor*)parent);
+        return;
+    }
+    if (gControllers[playerId].buttonPressed & Z_TRIG) {
+        parent->firePressed += 1.0f;
+        gControllers[playerId].buttonPressed &= ~Z_TRIG;
+    }
+    if (parent->firePressed <= 0.0f) return;
+    for (s16 i = 0; i < ORBIT_SHELL_COUNT; ++i) {
+        const s16 index = parent->shellIndices[i];
+        if (index < 0) continue;
+        struct ShellActor* shell = (struct ShellActor*)GET_ACTOR(index);
+        if (CVarGetInteger("gShellsShootStraight", 0) &&
+            (shell->rotAngle < -0xAA1 || shell->rotAngle > 0xAA1)) continue;
+        Vec3f velocity = {0.0f, 0.0f, MAX(8.0f, player->speed * 1.2f)};
+        func_802B64C4(velocity, player->rotation[1] + player->unk_0C0);
+        vec3f_copy_return(shell->velocity, velocity);
+        shell->state = MOVING_SHELL;
+        shell->someTimer = 0x001E;
+        func_800C9060(playerId, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x04));
+        func_800C90F4(playerId, (player->characterId * 0x10) + SOUND_ARG_LOAD(0x29, 0x00, 0x80, 0x00));
+        if (shellType == ACTOR_RED_SHELL) add_red_shell_in_unexpired_actor_list(index);
+        else add_green_shell_in_unexpired_actor_list(index);
+        parent->shellIndices[i] = -1;
+        --parent->shellsAvailable;
+        parent->firePressed -= 1.0f;
+        break;
     }
 }
 
@@ -583,6 +433,7 @@ s32 use_triple_shell_item(Player* player, s16 tripleShellType) {
     parent->rotAngle = -0x8000;
     parent->playerId = player - gPlayerOne;
     parent->shellsAvailable = 0;
+    for (s16 i = 0; i < ORBIT_SHELL_COUNT; ++i) parent->shellIndices[i] = -1;
     parent->firePressed = 0.0f;
     return actorIndex;
 }
@@ -629,7 +480,7 @@ s32 init_triple_shell(TripleShellParent* parent, Player* player, s16 shellType, 
     shell->playerId = player - gPlayerOne;
     shell->parentIndex = CM_FindActorIndex(parent);
     shell->shellId = shellId;
-    parent->shellIndices[shellId] = (f32) CM_FindActorIndex(shell);
+    parent->shellIndices[shellId] = (s16) CM_FindActorIndex(shell);
     return 1;
 }
 
@@ -999,10 +850,9 @@ static void start_special_green_item(Player* player, const struct Controller* co
     if (sGreenShellBursts[playerId].remaining > 0) return;
     if (player->currentItemCopy == ITEM_GREEN_SHELL_SCATTER) {
         bool fired = false;
-        // Three evenly spaced directions: front, rear left and rear right.
-        const s16 angles[] = { 0, 0x5555, -0x5555 };
-        for (s32 i = 0; i < 3; ++i) {
-            if (fire_special_green_shell(player, angles[i])) fired = true;
+        // Ten simultaneous directions, spaced 36 degrees apart.
+        for (s32 i = 0; i < 10; ++i) {
+            if (fire_special_green_shell(player, (s16)((i * 65536) / 10))) fired = true;
         }
         if (fired) ItemUse_Consume(playerId);
     } else if (player->currentItemCopy == ITEM_GREEN_SHELL_BURST) {
@@ -1093,10 +943,10 @@ void player_use_item(Player* player) {
             use_fake_itembox_item(player);
             break;
         case ITEM_TRIPLE_GREEN_SHELL:
-            use_triple_shell_item(player, ACTOR_TRIPLE_GREEN_SHELL);
+            if (use_triple_shell_item(player, ACTOR_TRIPLE_GREEN_SHELL) < 0) return;
             break;
         case ITEM_TRIPLE_RED_SHELL:
-            use_triple_shell_item(player, ACTOR_TRIPLE_RED_SHELL);
+            if (use_triple_shell_item(player, ACTOR_TRIPLE_RED_SHELL) < 0) return;
             break;
     }
     ItemUse_Consume(playerId);
@@ -1104,19 +954,18 @@ void player_use_item(Player* player) {
 
 static bool item_use_waits_for_bundle(Player* player) {
     const s32 playerId = player - gPlayerOne;
-    const s32 item = player->currentItemCopy;
-    if (!ItemUse_IsRepeating(playerId, item)) return false;
-
-    if ((item == ITEM_BANANA || item == ITEM_BANANA_BUNCH || item == ITEM_GIANT_BANANA ||
-         item == ITEM_GIANT_BANANA_BUNCH || item == ITEM_FAKE_ITEM_BOX) &&
-        (player->triggers & DRAG_ITEM_EFFECT)) return true;
-
-    if (item == ITEM_TRIPLE_GREEN_SHELL || item == ITEM_TRIPLE_RED_SHELL) {
-        const s16 type = item == ITEM_TRIPLE_GREEN_SHELL ? ACTOR_TRIPLE_GREEN_SHELL : ACTOR_TRIPLE_RED_SHELL;
-        for (s32 i = gNumPermanentActors; i < ACTOR_LIST_SIZE; ++i) {
-            const struct Actor* actor = GET_ACTOR(i);
-            if (actor && actor->type == type && (actor->flags & 0x8000) &&
-                ((const TripleShellParent*)actor)->playerId == playerId) return true;
+    if (player->triggers & DRAG_ITEM_EFFECT) return true;
+    // The reserve must not steal Z presses from an active held item or
+    // orbiting group. Once it is released, the reserve can be used normally.
+    for (size_t i = gNumPermanentActors; i < ACTOR_LIST_SIZE; ++i) {
+        const struct Actor* actor = GET_ACTOR(i);
+        if (!actor || !(actor->flags & 0x8000)) continue;
+        if (actor->type == ACTOR_TRIPLE_GREEN_SHELL || actor->type == ACTOR_TRIPLE_RED_SHELL) {
+            if (((const TripleShellParent*)actor)->playerId == playerId) return true;
+        } else if (actor->type == ACTOR_GREEN_SHELL || actor->type == ACTOR_RED_SHELL ||
+                   actor->type == ACTOR_BLUE_SPINY_SHELL) {
+            if (actor->state == HELD_SHELL && ((const struct ShellActor*)actor)->playerId == playerId)
+                return true;
         }
     }
     return false;

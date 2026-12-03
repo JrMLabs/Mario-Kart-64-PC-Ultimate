@@ -85,9 +85,9 @@ const char* gItemWindowTLUTs[] = { common_tlut_item_window_none,
                                    common_tlut_item_window_banana,
                                    common_tlut_item_window_banana_bunch,
                                    common_tlut_item_window_green_shell,
-                                   common_tlut_item_window_triple_green_shell,
+                                   (const char*)sSpecialShellTLUT,
                                    common_tlut_item_window_red_shell,
-                                   common_tlut_item_window_triple_red_shell,
+                                   (const char*)sFiveRedShellTLUT,
                                    common_tlut_item_window_blue_shell,
                                    common_tlut_item_window_thunder_bolt,
                                    common_tlut_item_window_fake_item_box,
@@ -106,9 +106,9 @@ const char* gItemWindowTextures[] = { common_texture_item_window_none,
                                       common_texture_item_window_banana,
                                       common_texture_item_window_banana_bunch,
                                       common_texture_item_window_green_shell,
-                                      common_texture_item_window_triple_green_shell,
+                                      (const char*)sFiveShellTexture,
                                       common_texture_item_window_red_shell,
-                                      common_texture_item_window_triple_red_shell,
+                                      (const char*)sFiveShellTexture,
                                       common_texture_item_window_blue_shell,
                                       common_texture_item_window_thunder_bolt,
                                       common_texture_item_window_fake_item_box,
@@ -2353,9 +2353,18 @@ void func_80078C70() {
 }
 
 static u8 sReserveItems[MAX_HUMAN_PLAYERS];
+static bool sReserveRolling[MAX_HUMAN_PLAYERS];
 
 s32 ItemUse_Reserve(s32 playerId) {
-    return playerId >= 0 && playerId < MAX_HUMAN_PLAYERS ? sReserveItems[playerId] : ITEM_NONE;
+    if (playerId < 0 || playerId >= MAX_HUMAN_PLAYERS) return ITEM_NONE;
+    if (sReserveRolling[playerId] && sReserveItems[playerId] != ITEM_NONE) {
+        const Object* window = &gObjectList[gItemWindowObjectByPlayerId[playerId]];
+        if (window->state >= 2 && window->state <= 5) {
+            const s32 count = ITEM_MAX - 1;
+            return 1 + ((MAX(0, window->textureListIndex - 1) + 7) % count);
+        }
+    }
+    return sReserveItems[playerId];
 }
 
 void func_8007ABFC(s32 playerId, s32 itemId) {
@@ -2368,11 +2377,21 @@ void func_8007ABFC(s32 playerId, s32 itemId) {
     if (func_80072354(itemWindow, 4) != 0 && (!twoItems || object->state != 1)) {
         init_object(itemWindow, 0);
         if (itemId != ITEM_NONE) playerHUD[playerId].itemOverride = itemId;
+        if (twoItems && sReserveItems[playerId] == ITEM_NONE) {
+            const s32 second = RaceManager_GetRandomHumanItem(gGPCurrentRaceRankByPlayerId[playerId]);
+            if (second > ITEM_NONE && second < ITEM_MAX) {
+                sReserveItems[playerId] = second;
+                sReserveRolling[playerId] = true;
+            }
+        }
     } else if (twoItems) {
         if (sReserveItems[playerId] != ITEM_NONE) return;
         const s32 item = itemId != ITEM_NONE ? itemId
             : RaceManager_GetRandomHumanItem(gGPCurrentRaceRankByPlayerId[playerId]);
-        if (item > ITEM_NONE && item < ITEM_MAX) sReserveItems[playerId] = item;
+        if (item > ITEM_NONE && item < ITEM_MAX) {
+            sReserveItems[playerId] = item;
+            sReserveRolling[playerId] = object->state >= 1 && object->state <= 5;
+        }
     }
     func_800C9060(playerId, 0x19008406U);
 }
@@ -2390,6 +2409,7 @@ void ItemUse_ResetMultipliers(void) {
     for (s32 player = 0; player < MAX_HUMAN_PLAYERS; ++player) {
         sItemUseRepeats[player] = (struct ItemUseRepeats){ 0 };
         sReserveItems[player] = ITEM_NONE;
+        sReserveRolling[player] = false;
     }
 }
 
@@ -2664,7 +2684,7 @@ void func_8007B34C(s32 playerId) {
             }
             break;
         case 3:
-            func_80072E54(temp_s0, 1, 0x0000000F, 1, 2, 2);
+            func_80072E54(temp_s0, 1, ITEM_MAX - 1, 1, 2, 2);
             break;
         case 4:
             func_80072E54(temp_s0, 1, 6, 1, 8, 1);
@@ -2673,6 +2693,7 @@ void func_8007B34C(s32 playerId) {
             func_80072E54(temp_s0, 1, 4, 1, 0x00000010, 1);
             break;
         case 6:
+            sReserveRolling[playerId] = false;
             object->textureListIndex = func_8007AFB0(temp_s0, playerId);
             object->unk_04C = 8;
             object->unk_0D6 = 2;
@@ -2700,6 +2721,7 @@ void func_8007B34C(s32 playerId) {
             if (sReserveItems[playerId] != ITEM_NONE && !playerHUD[playerId].raceCompleteBool) {
                 const s32 reserve = sReserveItems[playerId];
                 sReserveItems[playerId] = ITEM_NONE;
+                sReserveRolling[playerId] = false;
                 sItemUseRepeats[playerId] = (struct ItemUseRepeats){ 0 };
                 func_800722CC(temp_s0, 3);
                 func_800722A4(temp_s0, 4);
