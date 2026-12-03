@@ -186,7 +186,7 @@ static int16_t RollRaceItem(const RandomItemTable& table, uint32_t rank, bool sp
     // Keep one quarter of Lightning awards in sixteen-player mode, half of
     // the previous reduced chance. Redistribute rejected draws among other
     // eligible items without allowing that replacement roll to pick Lightning.
-    if (MultiplayerOptions_SixteenEnabled() && item == ITEM_THUNDERBOLT && random_u16() < 0xC000)
+    if (MultiplayerOptions_SixteenEnabled() && (item == ITEM_THUNDERBOLT || item == ITEM_BONUS_THWOMP) && random_u16() < 0xC000)
         return table.Roll(rank, true, specialItems);
     return item;
 }

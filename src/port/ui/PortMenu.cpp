@@ -619,7 +619,7 @@ void PortMenu::AddEnhancements() {
     AddWidget(path, "Test items with L", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ITEM_TEST_CYCLE)
         .Options(CheckboxOptions().DefaultValue(true)
-            .Tooltip("Press L once to immediately select the next item without a box. Z uses it normally. Cycles all items in races; no Kamehameha, freight train or Thwomp in Battle. Disabled in Time Trials."));
+            .Tooltip("Press L once to immediately select the next item without a box. Z uses it normally. Cycles enabled items in races; no Kamehameha, freight train or Thwomp in Battle. Disabled in Time Trials."));
     AddWidget(path, "Instant item box respawn", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ITEM_BOX_INSTANT)
         .Options(CheckboxOptions().DefaultValue(false)
@@ -717,6 +717,28 @@ void PortMenu::AddEnhancements() {
     AddWidget(path, "Lightning: miniature karts", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ITEM_LIGHTNING_MINI)
         .Options(CheckboxOptions().DefaultValue(false).Tooltip("Lightning makes affected karts shrink to about a third of their size."));
+
+    path = { "Enhancements", "Bonus selection", SECTION_COLUMN_1 };
+    AddSidebarEntry("Enhancements", "Bonus selection", 1);
+    AddWidget(path, "Choose which items can be awarded. Applies to players and CPU draws.", WIDGET_TEXT);
+    AddWidget(path, "Enable all items", WIDGET_BUTTON)
+        .Callback([](WidgetInfo&) {
+            for (s32 item = ITEM_BANANA; item < ITEM_MAX; ++item)
+                if (const char* cvar = ItemSelection_CVar(item)) CVarSetInteger(cvar, 1);
+            Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+        });
+    AddWidget(path, "Disable all items", WIDGET_BUTTON)
+        .Callback([](WidgetInfo&) {
+            for (s32 item = ITEM_BANANA; item < ITEM_MAX; ++item)
+                if (const char* cvar = ItemSelection_CVar(item)) CVarSetInteger(cvar, 0);
+            Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+        });
+    for (const auto& [item, label] : items) {
+        AddWidget(path, item == ITEM_SUPER_MUSHROOM ? "Golden mushroom" : label, WIDGET_CVAR_CHECKBOX)
+            .CVar(ItemSelection_CVar(item))
+            .Options(CheckboxOptions().DefaultValue(true)
+                .Tooltip("Unchecked items cannot be drawn or selected with L. Items already in an inventory can finish normally."));
+    }
 
     path = { "Enhancements", "Cheats", SECTION_COLUMN_1 };
     AddSidebarEntry("Enhancements", "Cheats", 3);

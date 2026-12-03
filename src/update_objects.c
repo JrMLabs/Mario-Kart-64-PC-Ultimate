@@ -2363,6 +2363,59 @@ void func_80078C70() {
     }
 }
 
+const char* ItemSelection_CVar(s32 item) {
+    static const char* const cvars[ITEM_MAX] = {
+        [ITEM_BANANA] = "gItemEnabled.Banana",
+        [ITEM_BANANA_BUNCH] = "gItemEnabled.BananaBunch",
+        [ITEM_GREEN_SHELL] = "gItemEnabled.GreenShell",
+        [ITEM_TRIPLE_GREEN_SHELL] = "gItemEnabled.TripleGreenShell",
+        [ITEM_RED_SHELL] = "gItemEnabled.RedShell",
+        [ITEM_TRIPLE_RED_SHELL] = "gItemEnabled.TripleRedShell",
+        [ITEM_BLUE_SPINY_SHELL] = "gItemEnabled.BlueShell",
+        [ITEM_THUNDERBOLT] = "gItemEnabled.Lightning",
+        [ITEM_FAKE_ITEM_BOX] = "gItemEnabled.FakeItemBox",
+        [ITEM_STAR] = "gItemEnabled.Star",
+        [ITEM_BOO] = "gItemEnabled.Boo",
+        [ITEM_MUSHROOM] = "gItemEnabled.Mushroom",
+        [ITEM_DOUBLE_MUSHROOM] = "gItemEnabled.DoubleMushroom",
+        [ITEM_TRIPLE_MUSHROOM] = "gItemEnabled.TripleMushroom",
+        [ITEM_SUPER_MUSHROOM] = "gItemEnabled.GoldenMushroom",
+        [ITEM_GREEN_SHELL_SCATTER] = "gItemEnabled.ScatterGreenShell",
+        [ITEM_GREEN_SHELL_BURST] = "gItemEnabled.BurstGreenShell",
+        [ITEM_GIANT_BANANA] = "gItemEnabled.GiantBanana",
+        [ITEM_GIANT_BANANA_BUNCH] = "gItemEnabled.GiantBananaBunch",
+        [ITEM_KAMEHAMEHA] = "gItemEnabled.Kamehameha",
+        [ITEM_BONUS_TRAIN] = "gItemEnabled.BonusTrain",
+        [ITEM_BONUS_THWOMP] = "gItemEnabled.BonusThwomp",
+    };
+    return item > ITEM_NONE && item < ITEM_MAX ? cvars[item] : NULL;
+}
+
+bool ItemSelection_IsEnabled(s32 item) {
+    const char* cvar = ItemSelection_CVar(item);
+    return cvar != NULL && CVarGetInteger(cvar, 1) != 0;
+}
+
+static bool item_selection_available(s32 item) {
+    if (!ItemSelection_IsEnabled(item)) return false;
+    return gModeSelection != BATTLE ||
+        (item != ITEM_KAMEHAMEHA && item != ITEM_BONUS_TRAIN && item != ITEM_BONUS_THWOMP);
+}
+
+// Bounded traversal: all unchecked is a valid configuration.
+static s32 item_selection_next(s32 item) {
+    if (item < ITEM_NONE || item >= ITEM_MAX) item = ITEM_NONE;
+    for (s32 n = 0; n < ITEM_MAX - 1; ++n) {
+        if (++item >= ITEM_MAX) item = ITEM_BANANA;
+        if (item_selection_available(item)) return item;
+    }
+    return ITEM_NONE;
+}
+
+static s32 item_selection_preview(s32 item) {
+    return item_selection_available(item) ? item : item_selection_next(item);
+}
+
 static u8 sReserveItems[MAX_HUMAN_PLAYERS];
 static bool sReserveRolling[MAX_HUMAN_PLAYERS];
 
@@ -2372,7 +2425,7 @@ s32 ItemUse_Reserve(s32 playerId) {
         const Object* window = &gObjectList[gItemWindowObjectByPlayerId[playerId]];
         if (window->state >= 2 && window->state <= 5) {
             const s32 count = ITEM_MAX - 1;
-            return 1 + ((MAX(0, window->textureListIndex - 1) + 7) % count);
+            return item_selection_preview(1 + ((MAX(0, window->textureListIndex - 1) + 7) % count));
         }
     }
     return sReserveItems[playerId];
@@ -2381,6 +2434,7 @@ s32 ItemUse_Reserve(s32 playerId) {
 void func_8007ABFC(s32 playerId, s32 itemId) {
     if (playerId < 0 || playerId >= MAX_HUMAN_PLAYERS || playerHUD[playerId].raceCompleteBool) return;
 
+    if (itemId != ITEM_NONE && !item_selection_available(itemId)) itemId = ITEM_NONE;
     const s32 itemWindow = gItemWindowObjectByPlayerId[playerId];
     Object* object = &gObjectList[itemWindow];
     const bool twoItems = ItemRules_Active();
@@ -2466,9 +2520,8 @@ bool ItemUse_TestNext(s32 playerId) {
     Object* object = &gObjectList[objectIndex];
     s32 next = player->currentItemCopy;
     if (next <= ITEM_NONE || next >= ITEM_MAX) next = sItemTestCursor[playerId];
-    do {
-        if (++next >= ITEM_MAX) next = ITEM_BANANA;
-    } while ((next == ITEM_KAMEHAMEHA || next == ITEM_BONUS_TRAIN || next == ITEM_BONUS_THWOMP) && gModeSelection == BATTLE);
+    next = item_selection_next(next);
+    if (next == ITEM_NONE) return false;
     sItemTestCursor[playerId] = next;
     sItemUseRepeats[playerId] = (struct ItemUseRepeats){0};
     sReserveItems[playerId] = ITEM_NONE;
@@ -2623,7 +2676,8 @@ s16 func_8007AFB0(s32 objectIndex, s32 playerId) {
     }
 
     if (playerHUD[playerId].itemOverride != 0) {
-        randomItem = (s16) playerHUD[playerId].itemOverride;
+        if (item_selection_available(playerHUD[playerId].itemOverride))
+            randomItem = (s16) playerHUD[playerId].itemOverride;
         playerHUD[playerId].itemOverride = 0;
     }
 
@@ -2670,7 +2724,7 @@ s32 func_8007B040(s32 objectIndex, s32 playerId) {
         for (var_v1_2 = 0; var_v1_2 < LocalMP_Count(); var_v1_2++) {
             temp_a0 = gItemWindowObjectByPlayerId[var_v1_2];
             if (var_v1_2 != playerId) {
-                if (gObjectList[temp_a0].type != 0) {
+                if (item_selection_available(gObjectList[temp_a0].type)) {
                     sp50[var_a3] = var_v1_2;
                     sp40[var_a3] = gObjectList[temp_a0].type;
                     var_a3 += 1;
@@ -2950,8 +3004,12 @@ void func_8007B34C(s32 playerId) {
             }
         }
     }
-    object->activeTLUT = gItemWindowTLUTs[object->textureListIndex];
-    object->activeTexture = gItemWindowTextures[object->textureListIndex];
+    // Only the animation preview is filtered here. Do not mutate its timer
+    // or the actual item ID, and allow already-awarded bundles to finish.
+    const s32 displayItem = object->state >= 3 && object->state <= 5
+        ? item_selection_preview(object->textureListIndex) : object->textureListIndex;
+    object->activeTLUT = gItemWindowTLUTs[displayItem];
+    object->activeTexture = gItemWindowTextures[displayItem];
     sp38->currentItemCopy = object->type;
 }
 

@@ -5,6 +5,7 @@
 extern "C" {
 #include "racing/math_util.h"
 #include "main.h"
+#include "update_objects.h"
 }
 
 RandomItemTable::RandomItemTable() {
@@ -108,7 +109,7 @@ uint8_t RandomItemTable::Roll(uint32_t rank, bool excludeLightning, bool special
     // Calculate total weight
     uint32_t totalWeight = 0;
     for (const ItemEntry& entry : itemList) {
-        if (this->IsBlacklisted(entry.Id) || (excludeLightning && (entry.Id == ITEM_THUNDERBOLT || entry.Id == ITEM_BONUS_THWOMP))) {
+        if (!ItemSelection_IsEnabled(entry.Id) || this->IsBlacklisted(entry.Id) || (excludeLightning && (entry.Id == ITEM_THUNDERBOLT || entry.Id == ITEM_BONUS_THWOMP))) {
             continue;
         }
         totalWeight += entry.Weight;
@@ -126,7 +127,7 @@ uint8_t RandomItemTable::Roll(uint32_t rank, bool excludeLightning, bool special
     // Cumulative sum over weights
     uint32_t accumulated = 0;
     for (const ItemEntry& entry : itemList) {
-        if (this->IsBlacklisted(entry.Id) || (excludeLightning && (entry.Id == ITEM_THUNDERBOLT || entry.Id == ITEM_BONUS_THWOMP))) {
+        if (!ItemSelection_IsEnabled(entry.Id) || this->IsBlacklisted(entry.Id) || (excludeLightning && (entry.Id == ITEM_THUNDERBOLT || entry.Id == ITEM_BONUS_THWOMP))) {
             continue;
         }
         accumulated += entry.Weight;

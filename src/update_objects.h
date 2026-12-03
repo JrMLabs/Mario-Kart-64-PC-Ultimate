@@ -199,6 +199,8 @@ void ItemUse_PollTestButton(s32 playerId, u16 buttons);
 bool ItemUse_TakeTestPress(s32 playerId);
 #define ITEM_USE_MULTIPLIER_MAX 10
 const char* ItemUse_MultiplierCVar(s32 item);
+const char* ItemSelection_CVar(s32 item);
+bool ItemSelection_IsEnabled(s32 item);
 void ItemUse_ResetMultipliers(void);
 bool ItemUse_IsRepeating(s32 playerId, s32 item);
 void ItemUse_Consume(s32 playerId);
