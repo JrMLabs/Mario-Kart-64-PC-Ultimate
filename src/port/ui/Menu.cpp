@@ -447,7 +447,7 @@ void Menu::MenuDrawItem(WidgetInfo& widget, uint32_t width, UIWidgets::Colors me
                 std::string menuSearchText(menuSearch.InputBuf);
 
                 if (menuSearchText == "") {
-                    ImGui::Text(MenuLanguage::Tr("Start typing to see results."));
+                    ImGui::Text("%s", MenuLanguage::Tr("Start typing to see results."));
                     return;
                 }
                 DrawSearchResults(menuSearchText);
@@ -686,7 +686,7 @@ void Menu::DrawElement() {
 #ifndef __ANDROID__
         if (menuSearchText.length() < 1) {
             ImGui::SameLine(headerWidth - 200.0f + style.ItemSpacing.x);
-            ImGui::TextColored(ImVec4(1.0f, 1.0f, 1.0f, 0.4f), MenuLanguage::Tr("Search..."));
+            ImGui::TextColored(ImVec4(1.0f, 1.0f, 1.0f, 0.4f), "%s", MenuLanguage::Tr("Search..."));
         }
 #endif
         ImGui::PopStyleColor();
@@ -795,7 +795,7 @@ void Menu::DrawElement() {
         if (searchCount == 0) {
             ImGui::SetCursorPosX((ImGui::GetWindowWidth() - ImGui::CalcTextSize(MenuLanguage::Tr("No results found")).x) / 2);
             ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 10.0f);
-            ImGui::TextColored(ImVec4(1.0f, 1.0f, 1.0f, 0.4f), MenuLanguage::Tr("No results found"));
+            ImGui::TextColored(ImVec4(1.0f, 1.0f, 1.0f, 0.4f), "%s", MenuLanguage::Tr("No results found"));
         }
         ImGui::SetCursorPosX((ImGui::GetWindowWidth() - ImGui::CalcTextSize(MenuLanguage::Tr("Clear Search")).x) / 2 - 10.0f);
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 10.0f);
