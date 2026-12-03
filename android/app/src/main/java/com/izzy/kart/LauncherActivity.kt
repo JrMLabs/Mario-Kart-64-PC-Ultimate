@@ -23,8 +23,7 @@ import kotlin.concurrent.thread
  * First-run flow: unpack the bundled game files, take a ROM from the user, and
  * turn it into mk64.o2r before handing off to the game.
  *
- * Nothing about the game is shipped in the APK — the ROM stays on the device
- * and the extraction runs here, on demand.
+ * The base game ROM stays on the device and is extracted here, on demand.
  */
 class LauncherActivity : ComponentActivity() {
 

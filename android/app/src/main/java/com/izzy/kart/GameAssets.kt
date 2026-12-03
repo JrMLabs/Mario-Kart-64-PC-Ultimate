@@ -22,6 +22,7 @@ import java.security.MessageDigest
  *       meta/mods.toml      packed into mk64.o2r as its mod manifest
  *       spaghetti.o2r       engine assets, built on CI and shipped in the APK
  *       mk64.o2r            generated on-device from the ROM
+ *       bundled-mods/       Ultimate packs supplied by the APK
  *       mods/               user mods (.o2r, .zip or plain folders)
  */
 object GameAssets {
@@ -35,6 +36,8 @@ object GameAssets {
     private const val CONTROLLER_DB = "gamecontrollerdb.txt"
     private const val TORCH_HASHES = "torch.hash.yml"
     private const val STAMP = ".staged-assets"
+    private const val BUNDLED_MODS = "bundled-mods"
+    private const val MODS_REVISION = "revision.txt"
 
     /** Recipes Torch reads while extracting; replaced whenever the APK changes. */
     private val BUNDLED_FILES = listOf("config.yml", ENGINE_ARCHIVE)
@@ -63,11 +66,12 @@ object GameAssets {
         val stamp = File(target, STAMP)
         val expected = installStamp(context)
 
-        if (stamp.takeIf { it.isFile }?.readText() == expected) {
-            return null
-        }
-
         return try {
+            stageBundledMods(context, target)
+            if (stamp.takeIf { it.isFile }?.readText() == expected) {
+                return null
+            }
+
             for (name in BUNDLED_FILES) {
                 copyAsset(context, name, File(target, name))
             }
@@ -128,6 +132,38 @@ object GameAssets {
         // lastUpdateTime moves on every reinstall, so development builds that
         // keep the same versionCode still pick up new assets.
         return "${PackageInfoCompat.getLongVersionCode(info)}:${info.lastUpdateTime}"
+    }
+
+    private fun stageBundledMods(context: Context, target: File) {
+        val installed = File(target, BUNDLED_MODS)
+        val archives = context.assets.list(BUNDLED_MODS).orEmpty().filter { it.endsWith(".o2r") }
+        if (archives.isEmpty()) {
+            removeBundledDirectory(installed)
+            return
+        }
+
+        val revision = context.assets.open("$BUNDLED_MODS/$MODS_REVISION").bufferedReader().use { it.readText() }
+        val installedRevision = File(installed, MODS_REVISION)
+        if (installedRevision.takeIf { it.isFile }?.readText() == revision &&
+            archives.all { File(installed, it).length() > 0 }
+        ) {
+            return
+        }
+
+        val staging = File(target, "$BUNDLED_MODS.part")
+        removeBundledDirectory(staging)
+        for (archive in archives) {
+            copyAsset(context, "$BUNDLED_MODS/$archive", File(staging, archive))
+        }
+        File(staging, MODS_REVISION).writeText(revision)
+        removeBundledDirectory(installed)
+        if (!staging.renameTo(installed)) throw IOException("Could not install the bundled Ultimate packs.")
+    }
+
+    private fun removeBundledDirectory(directory: File) {
+        if (directory.exists() && !directory.deleteRecursively()) {
+            throw IOException("Could not replace the bundled Ultimate packs.")
+        }
     }
 
     private fun copyAsset(context: Context, assetPath: String, target: File) {

@@ -5,6 +5,7 @@
 #include "port/Engine.h"
 #include "semver.hpp"
 #include "utils/StringHelper.h"
+#include <algorithm>
 #include <cstdlib>
 #include <memory>
 #include <optional>
@@ -92,14 +93,27 @@ std::vector<std::string> ListMods() {
         SPDLOG_INFO("Created mods folder at: {}", mods_path);
     }
 
-    if (std::filesystem::exists(mods_path) && std::filesystem::is_directory(mods_path)) {
-        for (const auto& p : std::filesystem::directory_iterator(mods_path)) {
-            auto ext = p.path().extension().string();
-            if (StringHelper::IEquals(ext, ".zip") || StringHelper::IEquals(ext, ".o2r") || std::filesystem::is_directory(p.path())) {
-                archiveFiles.push_back(p.path().generic_string());
+    const auto appendMods = [&archiveFiles](const std::string& directory) {
+        if (!std::filesystem::is_directory(directory)) return;
+#ifdef __ANDROID__
+        const auto first = archiveFiles.size();
+#endif
+        for (const auto& entry : std::filesystem::directory_iterator(directory)) {
+            const auto ext = entry.path().extension().string();
+            if (StringHelper::IEquals(ext, ".zip") || StringHelper::IEquals(ext, ".o2r") || entry.is_directory()) {
+                archiveFiles.push_back(entry.path().generic_string());
             }
         }
-    }
+#ifdef __ANDROID__
+        // Keep the Mods screen's ordering within each source directory.
+        std::sort(archiveFiles.begin() + first, archiveFiles.end());
+#endif
+    };
+#ifdef __ANDROID__
+    // Load default content ahead of user-installed overrides.
+    appendMods(Ship::Context::GetPathRelativeToAppDirectory("bundled-mods"));
+#endif
+    appendMods(mods_path);
 
     return archiveFiles;
 }
@@ -151,7 +165,7 @@ void SortModsByDependencies() {
     // Core assets that should always be loaded first (at the bottom of the priority stack)
     static const std::vector<std::string> coreAssets = { "mk64-assets", "extended-assets" };
 
-    std::sort(Mods.begin(), Mods.end(),
+    std::stable_sort(Mods.begin(), Mods.end(),
               [](const std::tuple<ModMetadata, std::shared_ptr<Ship::Archive>>& a,
                  const std::tuple<ModMetadata, std::shared_ptr<Ship::Archive>>& b) {
                   const ModMetadata& metaA = std::get<0>(a);
