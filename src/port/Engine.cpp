@@ -361,6 +361,7 @@ void GameEngine::Create() {
     InitModsSystem();
     ExtraRacers::Load();
     instance->gHMAS = new HMAS();
+    KameAudio_Init();
     instance->AudioInit();
     GameUI::SetupGuiElements();
 #if defined(__SWITCH__) || defined(__WIIU__)

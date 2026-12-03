@@ -808,6 +808,7 @@ static GreenShellBurst sGreenShellBursts[MAX_HUMAN_PLAYERS];
 #include "kamehameha.inc.h"
 
 void SpecialShell_Reset(void) {
+    KameAudio_StopAll();
     memset(sKame, 0, sizeof(sKame));
     for (s32 i = 0; i < MAX_HUMAN_PLAYERS; ++i) {
         sGreenShellBursts[i] = (GreenShellBurst){ 0 };

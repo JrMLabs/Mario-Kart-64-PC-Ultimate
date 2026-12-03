@@ -692,6 +692,7 @@ void process_game_tick(void) {
 }
 
 void race_logic_loop(void) {
+    KameAudio_SetPaused(gIsGamePaused != 0 || Editor_IsPaused());
     ClearMatrixPools();
     ClearObjectsMatrixPool();
     Editor_ClearMatrix();

@@ -6,7 +6,8 @@ enum HMAS_ChannelId {
     HMAS_MUSIC,
     HMAS_SFX,
     HMAS_ENV,
-    HMAS_MAX_CHANNELS
+    HMAS_KAME_BASE,
+    HMAS_MAX_CHANNELS = HMAS_KAME_BASE + 16
 };
 
 enum HMAS_EffectType {
@@ -108,6 +109,12 @@ void HMAS_SetVolume(enum HMAS_ChannelId channel, float volume);
 void HMAS_SetPause(enum HMAS_ChannelId channel, bool pause);
 void HMAS_AddEffect(enum HMAS_ChannelId channel, enum HMAS_EffectType type, enum HMAS_EffectTransition transition, uint32_t frames, float target);
 bool HMAS_IsIDRegistered(HMAS_AudioId id);
+
+void KameAudio_Init(void);
+bool KameAudio_Play(int playerId, bool firing);
+void KameAudio_Stop(int playerId);
+void KameAudio_StopAll(void);
+void KameAudio_SetPaused(bool paused);
 
 #ifdef __cplusplus
 }

@@ -5,6 +5,8 @@
 #include <spdlog/spdlog.h>
 #include "port/Engine.h"
 #include "sounds.h"
+#include "ship/Context.h"
+#include <filesystem>
 
 HMAS::HMAS() {
     ma_result result;
@@ -30,6 +32,7 @@ void HMAS::RegisterSound(HMAS_AudioId id, const std::string& filePath, HMAS_Info
     ma_result result = ma_sound_init_from_file(&gAudioEngine, filePath.c_str(), 0, NULL, NULL, &gRegistry[id].sound);
     if (result != MA_SUCCESS) {
         SPDLOG_ERROR("Failed to load sound from file {}: {}", filePath, ma_result_description(result));
+        gRegistry.erase(id);
         return;
     }
 
@@ -265,4 +268,69 @@ extern "C" void HMAS_AddEffect(HMAS_ChannelId channelId, HMAS_EffectType type, H
 
 extern "C" bool HMAS_IsIDRegistered(HMAS_AudioId id) {
     return GameEngine::Instance->gHMAS->IsIDRegistered(id);
+}
+namespace {
+constexpr int kKamePlayers = 16;
+constexpr int kKameSoundBase = 0x4B410000;
+bool kameReady = false;
+bool kamePaused = false;
+bool kameActive[kKamePlayers] = {};
+HMAS_ChannelId KameChannel(int player) {
+    return static_cast<HMAS_ChannelId>(HMAS_KAME_BASE + player);
+}
+int KameSound(int player, bool firing) {
+    return kKameSoundBase + player * 2 + (firing ? 1 : 0);
+}
+}
+
+extern "C" void KameAudio_Init(void) {
+    auto* audio = GameEngine::Instance->gHMAS;
+    const char* names[] = {"kamehameha/kame_charge.mp3", "kamehameha/basicbeam_fire.mp3"};
+    for (int phase = 0; phase < 2; ++phase) {
+        const auto path = Ship::Context::GetPathRelativeToAppDirectory(names[phase]);
+        std::error_code error;
+        if (!std::filesystem::is_regular_file(path, error)) continue;
+        for (int i = 0; i < kKamePlayers; ++i)
+            audio->RegisterSound(KameSound(i, phase != 0), path);
+    }
+    kameReady = true;
+}
+
+extern "C" void KameAudio_Stop(int playerId) {
+    if (!kameReady || playerId < 0 || playerId >= kKamePlayers) return;
+    if (kameActive[playerId]) {
+        GameEngine::Instance->gHMAS->Stop(KameChannel(playerId));
+        kameActive[playerId] = false;
+    }
+}
+
+extern "C" bool KameAudio_Play(int playerId, bool firing) {
+    if (!kameReady || playerId < 0 || playerId >= kKamePlayers) return false;
+    auto* audio = GameEngine::Instance->gHMAS;
+    KameAudio_Stop(playerId);
+    const int id = KameSound(playerId, firing);
+    if (!audio->IsIDRegistered(id)) return false;
+    audio->Play(KameChannel(playerId), id, false);
+    kameActive[playerId] = audio->IsPlaying(KameChannel(playerId));
+    return kameActive[playerId];
+}
+
+extern "C" void KameAudio_StopAll(void) {
+    if (!kameReady) return;
+    for (int i = 0; i < kKamePlayers; ++i) KameAudio_Stop(i);
+    kamePaused = false;
+}
+
+extern "C" void KameAudio_SetPaused(bool paused) {
+    if (!kameReady || paused == kamePaused) return;
+    auto* audio = GameEngine::Instance->gHMAS;
+    for (int i = 0; i < kKamePlayers; ++i) {
+        if (!kameActive[i]) continue;
+        if (paused && !audio->IsPlaying(KameChannel(i))) {
+            KameAudio_Stop(i);
+            continue;
+        }
+        audio->SetPause(KameChannel(i), paused);
+    }
+    kamePaused = paused;
 }

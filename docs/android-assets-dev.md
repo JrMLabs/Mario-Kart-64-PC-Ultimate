@@ -37,3 +37,7 @@ The Captrain option is latched at track load. Its central body is extended by 48
 ## Kamehameha (2.0.27)
 
 New human race item, same rank-dependent draw weight as the other special items. Original 40x32 CI8 pixel-art icon. One Z press charges for 30 simulation ticks, then fires for 36 ticks. The 600-unit long, 48-unit diameter straight beam follows the kart's heading and is clipped by sampled terrain collisions. Each unprotected opponent in its path is hit once per cast with full high-tumble physics and maximum vertical launch speed; stars and Boo still protect. Custom audio is pending: the two phase events currently use native placeholder sounds. Not enabled in battle draws. Android build and in-game validation pending.
+
+## Kamehameha custom sound pack (2.0.28)
+
+Place kame_charge.mp3 and basicbeam_fire.mp3 in android/app/src/main/assets/kamehameha/ before building, or in the installed app's external files/kamehameha/ directory for private use. The launcher stages optional bundled samples, and the engine preloads them through HMAS on dedicated per-player channels. The supplied decoded durations are 6.20 and 5.70 seconds (372 and 342 ticks). Missing or undecodable files retain short native fallback effects. The beam and charging orb follow the same phase timers, and audio is stopped on cancellation, completion and race reset. Pause/resume is handled with the race loop. The MP3s themselves are not committed by this change; build/runtime validation pending.

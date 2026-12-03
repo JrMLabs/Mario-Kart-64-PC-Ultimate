@@ -4,14 +4,19 @@
 #include <math.h>
 #include <string.h>
 #include "kamehameha_mesh.h"
+#include "port/audio/HMAS.h"
 
 #define KAME_CHARGE_TICKS 30
 #define KAME_FIRE_TICKS 36
+// Decoded MP3 lengths: 6.19975 s and 5.70244 s, at 60 simulation ticks/s.
+#define KAME_AUDIO_CHARGE_TICKS 372
+#define KAME_AUDIO_FIRE_TICKS 342
 #define KAME_RANGE 600.0f
 #define KAME_RADIUS 24.0f
 typedef struct {
     s16 phase; // idle, charging, firing
     s16 ticks;
+    s16 duration;
     s16 heading;
     Vec3f origin;
     f32 reach;
@@ -19,11 +24,12 @@ typedef struct {
 } KameState;
 static KameState sKame[MAX_HUMAN_PLAYERS];
 
-static void kame_audio(s32 playerId, bool firing) {
-    // Separate phase events. Replace these temporary native sounds with
-    // the user's charge and fire samples when available.
+static s16 kame_audio(s32 playerId, bool firing) {
+    if (KameAudio_Play(playerId, firing))
+        return firing ? KAME_AUDIO_FIRE_TICKS : KAME_AUDIO_CHARGE_TICKS;
     func_800C9060(playerId, firing ? SOUND_ACTION_EXPLOSION :
         SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x12));
+    return firing ? KAME_FIRE_TICKS : KAME_CHARGE_TICKS;
 }
 
 static void kame_pose(KameState* state, Player* player) {
@@ -41,9 +47,8 @@ static void start_kamehameha(Player* player) {
     KameState* state = &sKame[id];
     memset(state, 0, sizeof(*state));
     state->phase = 1;
-    state->ticks = KAME_CHARGE_TICKS;
+    state->ticks = state->duration = kame_audio(id, false);
     kame_pose(state, player);
-    kame_audio(id, false);
 }
 
 static bool kame_blocked(struct Collision* collision, const f32* from, const f32* to) {
@@ -106,6 +111,7 @@ static bool update_kamehameha(Player* player) {
     if (!state->phase) return false;
     if (!ItemRules_Active() || player->currentItemCopy != ITEM_KAMEHAMEHA ||
         !(player->type & PLAYER_HUMAN) || prevent_item_use(player)) {
+        KameAudio_Stop(id);
         memset(state, 0, sizeof(*state));
         return false;
     }
@@ -113,11 +119,11 @@ static bool update_kamehameha(Player* player) {
     if (state->phase == 1) {
         if (--state->ticks > 0) return true;
         state->phase = 2;
-        state->ticks = KAME_FIRE_TICKS;
-        kame_audio(id, true);
+        state->ticks = state->duration = kame_audio(id, true);
     }
     kame_apply_beam(state, player, id);
     if (--state->ticks <= 0) {
+        KameAudio_Stop(id);
         memset(state, 0, sizeof(*state));
         ItemUse_Consume(id);
     }
@@ -133,7 +139,7 @@ void Kamehameha_Render(void) {
         Vec3s rotation = {0, (s16)-state->heading, 0};
         mtxf_pos_rotation_xyz(matrix, state->origin, rotation);
         const f32 scale = state->phase == 1 ?
-            0.035f + 0.13f * (KAME_CHARGE_TICKS - state->ticks) / KAME_CHARGE_TICKS :
+            0.035f + 0.13f * (state->duration - state->ticks) / MAX(1, state->duration) :
             KAME_RADIUS / 100.0f;
         for (s32 j = 0; j < 3; ++j) {
             matrix[0][j] *= scale;
