@@ -2397,6 +2397,15 @@ UNUSED void func_8004E604(s32 arg0, s32 arg1, u8* tlut, u8* texture) {
     func_8004E240(arg0, arg1, tlut, texture, SCREEN_WIDTH, SCREEN_HEIGHT, 6);
 }
 
+static void draw_item_reserve(s32 playerId, s32 x, s32 y, f32 scale) {
+    const s32 item = ItemUse_Reserve(playerId);
+    if (item == ITEM_NONE) return;
+    FrameInterpolation_RecordOpenChild("item_reserve", playerId);
+    func_80047910(x, y, 0U, scale * 0.68f, (u8*)gItemWindowTLUTs[item], (u8*)gItemWindowTextures[item],
+                  (Vtx*)LOAD_ASSET(D_0D005C30), 40, 32, 40, 32);
+    FrameInterpolation_RecordCloseChild();
+}
+
 void draw_item_window(s32 playerId) {
     s32 objectIndex;
     Object* object;
@@ -2406,8 +2415,10 @@ void draw_item_window(s32 playerId) {
     object = &gObjectList[objectIndex];
     if (object->state >= 2) {
         temp_v0 = &playerHUD[playerId];
-        func_8004E4CC(temp_v0->slideItemBoxX + temp_v0->itemBoxX, temp_v0->slideItemBoxY + temp_v0->itemBoxY,
-                      (u8*) object->activeTLUT, (u8*) object->activeTexture);
+        const s32 x = temp_v0->slideItemBoxX + temp_v0->itemBoxX;
+        const s32 y = temp_v0->slideItemBoxY + temp_v0->itemBoxY;
+        func_8004E4CC(x, y, (u8*)object->activeTLUT, (u8*)object->activeTexture);
+        draw_item_reserve(playerId, x + (x < SCREEN_WIDTH / 2 ? 55 : -18), y + 16, 1.0f);
     }
 }
 
@@ -2420,12 +2431,14 @@ void func_8004E6C4(s32 playerId) {
     object = &gObjectList[objectIndex];
     if (object->state >= 2) {
         temp_v0 = &playerHUD[playerId];
+        const s32 x = temp_v0->slideItemBoxX + temp_v0->itemBoxX;
+        const s32 y = temp_v0->slideItemBoxY + temp_v0->itemBoxY;
+        const f32 scale = temp_v0->unknownScaling * (LocalMP_Count() == 4 ? 0.7f : 1.0f);
         FrameInterpolation_RecordOpenChild("item_window_splitscreen", playerId);
-        func_80047910(temp_v0->slideItemBoxX + temp_v0->itemBoxX, temp_v0->slideItemBoxY + temp_v0->itemBoxY, 0U,
-                      temp_v0->unknownScaling * (LocalMP_Count() == 4 ? 0.7f : 1.0f),
-                      (u8*) object->activeTLUT, (u8*) object->activeTexture, (Vtx*)LOAD_ASSET(D_0D005C30),
-                      0x00000028, 0x00000020, 0x00000028, 0x00000020);
+        func_80047910(x, y, 0U, scale, (u8*)object->activeTLUT, (u8*)object->activeTexture,
+                      (Vtx*)LOAD_ASSET(D_0D005C30), 40, 32, 40, 32);
         FrameInterpolation_RecordCloseChild();
+        draw_item_reserve(playerId, x + (x < SCREEN_WIDTH / 2 ? 36 : -36) * scale, y, scale);
     }
 }
 
@@ -2505,6 +2518,17 @@ void draw_expanded_item_window(s32 playerId, s32 x, s32 y, f32 scale) {
     draw_rectangle_texture_overlap((u8*) object->activeTLUT, (u8*) object->activeTexture,
                                    (Vtx*) LOAD_ASSET(D_0D005C30), 40, 32, 40, 32);
     FrameInterpolation_RecordCloseChild();
+    const s32 reserveX = (s32)(uiLeft + (x - 36.f * scale) * uiWidth / SCREEN_WIDTH);
+    // Expanded HUD uses physical viewport coordinates, so don't apply native HUD anchoring.
+    const s32 reserve = ItemUse_Reserve(playerId);
+    if (reserve != ITEM_NONE) {
+        FrameInterpolation_RecordOpenChild("expanded_item_reserve", playerId);
+        func_80042330_unchanged(reserveX, y, 0U, scale * .68f);
+        gSPDisplayList(gDisplayListHead++, D_0D007CD8);
+        draw_rectangle_texture_overlap((u8*)gItemWindowTLUTs[reserve], (u8*)gItemWindowTextures[reserve],
+                                       (Vtx*)LOAD_ASSET(D_0D005C30), 40, 32, 40, 32);
+        FrameInterpolation_RecordCloseChild();
+    }
 }
 
 void draw_expanded_race_position(s32 playerId, s32 rank, s32 x, s32 y, f32 scale) {

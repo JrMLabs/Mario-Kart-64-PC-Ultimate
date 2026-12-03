@@ -2342,19 +2342,29 @@ void func_80078C70() {
     }
 }
 
-void func_8007ABFC(s32 playerId, s32 itemId) {
-    s32 itemWindow;
+static u8 sReserveItems[MAX_HUMAN_PLAYERS];
 
-    if (playerHUD[playerId].raceCompleteBool == false) {
-        itemWindow = gItemWindowObjectByPlayerId[playerId];
-        if (func_80072354(itemWindow, 4) != 0) {
-            init_object(itemWindow, 0);
-            if (itemId != ITEM_NONE) {
-                playerHUD[playerId].itemOverride = itemId;
-            }
-        }
-        func_800C9060(playerId, 0x19008406U);
+s32 ItemUse_Reserve(s32 playerId) {
+    return playerId >= 0 && playerId < MAX_HUMAN_PLAYERS ? sReserveItems[playerId] : ITEM_NONE;
+}
+
+void func_8007ABFC(s32 playerId, s32 itemId) {
+    if (playerId < 0 || playerId >= MAX_HUMAN_PLAYERS || playerHUD[playerId].raceCompleteBool) return;
+
+    const s32 itemWindow = gItemWindowObjectByPlayerId[playerId];
+    Object* object = &gObjectList[itemWindow];
+    const bool twoItems = ItemRules_Active();
+    // State 1 is already committed to a pickup but its window flags are not set until the next update.
+    if (func_80072354(itemWindow, 4) != 0 && (!twoItems || object->state != 1)) {
+        init_object(itemWindow, 0);
+        if (itemId != ITEM_NONE) playerHUD[playerId].itemOverride = itemId;
+    } else if (twoItems) {
+        if (sReserveItems[playerId] != ITEM_NONE) return;
+        const s32 item = itemId != ITEM_NONE ? itemId
+            : RaceManager_GetRandomHumanItem(gGPCurrentRaceRankByPlayerId[playerId]);
+        if (item > ITEM_NONE && item < ITEM_MAX) sReserveItems[playerId] = item;
     }
+    func_800C9060(playerId, 0x19008406U);
 }
 
 struct ItemUseRepeats {
@@ -2369,6 +2379,7 @@ static struct ItemUseRepeats sItemUseRepeats[MAX_HUMAN_PLAYERS];
 void ItemUse_ResetMultipliers(void) {
     for (s32 player = 0; player < MAX_HUMAN_PLAYERS; ++player) {
         sItemUseRepeats[player] = (struct ItemUseRepeats){ 0 };
+        sReserveItems[player] = ITEM_NONE;
     }
 }
 
@@ -2668,6 +2679,19 @@ void func_8007B34C(s32 playerId) {
                 func_800726CC(temp_s0, 8);
                 set_type_object(temp_s0, ITEM_BOO);
                 object->textureListIndex = object->unk_0A2 = ITEM_BOO;
+                object->unk_0D6 = 3;
+                object->unk_04C = 0;
+                break;
+            }
+            if (sReserveItems[playerId] != ITEM_NONE && !playerHUD[playerId].raceCompleteBool) {
+                const s32 reserve = sReserveItems[playerId];
+                sReserveItems[playerId] = ITEM_NONE;
+                sItemUseRepeats[playerId] = (struct ItemUseRepeats){ 0 };
+                func_800722CC(temp_s0, 3);
+                func_800722A4(temp_s0, 4);
+                func_800726CC(temp_s0, 8);
+                set_type_object(temp_s0, reserve);
+                object->textureListIndex = object->unk_0A2 = reserve;
                 object->unk_0D6 = 3;
                 object->unk_04C = 0;
                 break;

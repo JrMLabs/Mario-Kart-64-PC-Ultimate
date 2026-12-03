@@ -1,6 +1,7 @@
 #include "ExtraRacers.h"
 #include "Engine.h"
 #include "LocalMultiplayer.h"
+#include "resource/type/ResourceType.h"
 #include "ship/resource/archive/Archive.h"
 #include <fast/Fast3dGui.h>
 #include <libultraship.h>
@@ -45,7 +46,7 @@ struct Racer {
     std::string name;
     std::string prefix;
     std::string portrait;
-    CtlEntry* voiceBank;
+    std::shared_ptr<Ship::IResource> voiceBank;
     std::unordered_map<std::string, std::shared_ptr<Fast::Texture>> kartTextures;
 };
 
@@ -59,7 +60,7 @@ std::unordered_set<std::string> unavailablePortraits;
 std::array<Pick, MAX_HUMAN_PLAYERS> pending;
 std::array<Racer*, MAX_HUMAN_PLAYERS> selected{};
 std::array<Racer*, NUM_RACERS> raceRacers{};
-std::array<std::atomic<CtlEntry*>, CHANNELS_MAX> voiceChannels{};
+std::array<std::atomic<Instrument*>, CHANNELS_MAX> voiceChannels{};
 bool raceEnabled = false;
 bool includeCpu = false;
 bool wasSelecting = false;
@@ -106,9 +107,10 @@ void LoadManifest(const std::shared_ptr<Ship::Archive>& archive) {
         if (!archive->HasFile(kart + "palette") || !archive->HasFile(kart + "frame000_wheel0")) continue;
 
         const std::string voice = std::string("extra_racers/audio/") + mod + "/bank";
-        auto* bank = manager->HasFile(voice)
-            ? static_cast<CtlEntry*>(ResourceGetDataByName((std::string(assetTag) + voice).c_str()))
+        auto bank = manager->HasFile(voice)
+            ? GameEngine::Instance->context->GetResourceManager()->LoadResource(voice, true)
             : nullptr;
+        if (bank && bank->GetInitData()->Type != static_cast<uint32_t>(SF64::ResourceType::Bank)) bank.reset();
         // A number of standalone packs reuse the Pokémon manifest's labels.
         const std::string label = mod == "deluxe" || mod == "dragonball" || mod == "pokemon" ||
                                   mod == "dio" || mod == "jotaro" ? name : mod + " " + std::to_string(base + 1);
@@ -287,18 +289,38 @@ extern "C" const char* ExtraRacers_Name(int player, const char* original) {
         ? raceRacers[player]->name.c_str() : original;
 }
 
-extern "C" void ExtraRacers_SetVoiceChannel(int channel, int player) {
-    if (channel < 0 || channel >= CHANNELS_MAX) return;
-    const Racer* racer = nullptr;
-    if (player >= 0 && player < NUM_RACERS && gGamestate == RACING) {
-        racer = raceRacers[player];
-    } else if (player >= 0 && player < MAX_HUMAN_PLAYERS && (IsNativeSelection() || LocalMP_NextCharacterPlayer() >= -1)) {
-        racer = selected[player];
+static const Racer* VoiceRacer(int player) {
+    if (player >= 0 && player < NUM_RACERS && gGamestate == RACING) return raceRacers[player];
+    if (player >= 0 && player < MAX_HUMAN_PLAYERS && (IsNativeSelection() || LocalMP_NextCharacterPlayer() >= -1)) {
+        return selected[player];
     }
-    voiceChannels[channel].store(racer ? racer->voiceBank : nullptr, std::memory_order_release);
+    return nullptr;
 }
 
-extern "C" CtlEntry* ExtraRacers_VoiceBank(const SequenceChannel* channel) {
+extern "C" bool ExtraRacers_HasVoice(int player) {
+    const auto* racer = VoiceRacer(player);
+    return racer && racer->voiceBank;
+}
+
+extern "C" void ExtraRacers_SetVoiceChannel(int channel, int player, int soundId) {
+    if (channel < 0 || channel >= CHANNELS_MAX) return;
+    Instrument* instrument = nullptr;
+    const auto* racer = VoiceRacer(player);
+    if (racer && racer->voiceBank) {
+        const auto* bank = static_cast<CtlEntry*>(racer->voiceBank->GetRawPointer());
+        if (bank && bank->instruments) {
+            // Standalone characters provide only the 16 sounds for their own slot.
+            const auto index = bank->numInstruments <= 16 ? soundId & 0x0F : soundId & 0x7F;
+            if (index < bank->numInstruments) {
+                auto* voice = bank->instruments[index];
+                if (voice && voice->envelope && voice->normalNotesSound.sample) instrument = voice;
+            }
+        }
+    }
+    voiceChannels[channel].store(instrument, std::memory_order_release);
+}
+
+extern "C" Instrument* ExtraRacers_VoiceInstrument(const SequenceChannel* channel) {
     if (channel->seqPlayer != &gSequencePlayers[SEQ_PLAYER_SFX]) return nullptr;
     for (int i = 0; i < CHANNELS_MAX; ++i) {
         if (channel->seqPlayer->channels[i] == channel) {

@@ -1705,8 +1705,20 @@ void func_800C4FE4(u8 bankId) {
                             break;
                         }
                     }
+                    if (voicePlayer < 0) {
+                        for (s32 emitter = 0; emitter < ARRAY_COUNT(D_8018EFD8); ++emitter) {
+                            if (temp_s0->unk00 != &D_8018EFD8[emitter].unk18) continue;
+                            for (s32 player = 0; player < NUM_RACERS; ++player) {
+                                if (D_8018EFD8[emitter].posX == &gPlayers[player].pos[0]) {
+                                    voicePlayer = player;
+                                    break;
+                                }
+                            }
+                            break;
+                        }
+                    }
                 }
-                ExtraRacers_SetVoiceChannel(D_80192C38, voicePlayer);
+                ExtraRacers_SetVoiceChannel(D_80192C38, voicePlayer, temp_s0->soundBits & 0xFF);
                 if (temp_s0->soundBits & 0x80000) {
                     D_800EA1C4 |= 1 << D_80192C38;
                     D_801930D0->unk_012 = 1;
@@ -3205,19 +3217,39 @@ void func_800C9250(u8 arg0) {
 }
 
 void func_800C92CC(u8 playerId, u32 soundBits) {
-    if (playerId >= MAX_HUMAN_PLAYERS) return;
     u8 var_s0;
     struct Unk_8018EFD8* temp_v0;
 
     if (LocalMP_IsActive()) {
-        // Native nearby-racer voices are disabled for 3+ listeners. Expanded
-        // human feedback can use its own slot emitter without multiplying the
-        // spatial request list by eight cameras.
-        if (playerId < LocalMP_Count() && !LocalMP_IsFinished(playerId)) {
-            func_800C90F4(playerId, gPlayers[playerId].characterId * 0x10 + soundBits);
+        if (playerId >= LocalMP_RacerCount() || LocalMP_IsFinished(playerId)) return;
+        Player* racer = &gPlayers[playerId];
+        const u32 voice = racer->characterId * 0x10 + soundBits;
+        if (playerId < LocalMP_Count()) {
+            func_800C90F4(playerId, voice);
+        } else if (D_800EA108 == 0 && ExtraRacers_HasVoice(playerId)) {
+            // One nearby listener per CPU voice keeps large grids from flooding the voice bank.
+            f32 nearest = 450.0f * 450.0f;
+            s32 listener = -1;
+            for (s32 human = 0; human < LocalMP_Count(); ++human) {
+                const f32 x = racer->pos[0] - gPlayers[human].pos[0];
+                const f32 z = racer->pos[2] - gPlayers[human].pos[2];
+                const f32 distance = x * x + z * z;
+                if (distance < nearest) {
+                    nearest = distance;
+                    listener = human;
+                }
+            }
+            if (listener >= 0) {
+                temp_v0 = func_800C1C88(listener, racer->pos, racer->velocity, D_800EA1C8, listener, voice);
+                if (temp_v0) {
+                    temp_v0->unk34 = 170.0f;
+                    play_sound(voice, &temp_v0->unk18, listener, &temp_v0->unk2C, &D_800EA1D4, (s8*)&D_800EA1DC);
+                }
+            }
         }
         return;
     }
+    if (playerId >= MAX_HUMAN_PLAYERS) return;
 
     if ((D_800EA108 == 0) && (D_800EA0F0 == 0) && ((s32) D_800EA1C0 < 2)) {
         for (var_s0 = 0; var_s0 < D_800EA1C0 + 1; var_s0++) {

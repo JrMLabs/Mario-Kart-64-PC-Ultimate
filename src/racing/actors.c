@@ -305,6 +305,7 @@ void actor_init(struct Actor* actor, Vec3f startingPos, Vec3s startingRot, Vec3f
         case ACTOR_HOT_AIR_BALLOON_ITEM_BOX:
             actor->flags |= 0x4000;
             actor->unk_04 = 0;
+            ((struct ItemBox*)actor)->contactPlayers = 0;
             actor->state = 5;
             actor->boundingBoxSize = 5.5f;
             actor->model = D_0D003090;
@@ -312,6 +313,7 @@ void actor_init(struct Actor* actor, Vec3f startingPos, Vec3s startingRot, Vec3f
         case ACTOR_ITEM_BOX:
             actor->flags |= 0x4000;
             actor->unk_04 = 0;
+            ((struct ItemBox*)actor)->contactPlayers = 0;
             actor->state = 0;
             actor->boundingBoxSize = 5.5f;
             actor->model = D_0D003090;
@@ -2145,31 +2147,30 @@ void evaluate_collision_between_player_actor(Player* player, struct Actor* actor
             actor->unk_04 = 0;
             break;
         case ACTOR_HOT_AIR_BALLOON_ITEM_BOX:
-            if (query_collision_player_vs_actor_item(player, actor) == COLLISION) {
+        case ACTOR_ITEM_BOX: {
+            const bool hit = query_collision_player_vs_actor_item(player, actor) == COLLISION;
+            const s32 item = actor->type == ACTOR_HOT_AIR_BALLOON_ITEM_BOX ? ITEM_BLUE_SPINY_SHELL : ITEM_NONE;
+            const s32 playerId = player - gPlayerOne;
+            const bool human = (player->type & PLAYER_HUMAN) && playerId >= 0 && playerId < MAX_HUMAN_PLAYERS;
+            if (ItemRules_Active() && CVarGetInteger(CVAR_ITEM_BOX_INSTANT, 0)) {
+                if (human) {
+                    struct ItemBox* box = (struct ItemBox*)actor;
+                    const u16 mask = (u16)(1u << playerId);
+                    if (hit && !(box->contactPlayers & mask)) func_8007ABFC(playerId, item);
+                    if (hit) box->contactPlayers |= mask;
+                    else box->contactPlayers &= ~mask;
+                }
+            } else if (hit) {
                 actor->state = 3;
                 actor->flags = -0x8000;
                 actor->unk_04 = 0;
-                if (player->type & PLAYER_HUMAN) {
-                    func_8007ABFC(player - gPlayerOne, ITEM_BLUE_SPINY_SHELL);
-                }
+                if (human) func_8007ABFC(playerId, item);
             } else if (actor->state == 0) {
                 actor->state = 1;
                 actor->flags = -0x8000;
             }
             break;
-        case ACTOR_ITEM_BOX:
-            if (query_collision_player_vs_actor_item(player, actor) == COLLISION) {
-                actor->state = 3;
-                actor->flags = -0x8000;
-                actor->unk_04 = 0;
-                if (player->type & PLAYER_HUMAN) {
-                    func_8007ABFC(player - gPlayerOne, ITEM_NONE);
-                }
-            } else if (actor->state == 0) {
-                actor->state = 1;
-                actor->flags = -0x8000;
-            }
-            break;
+        }
         default:
             break;
     }

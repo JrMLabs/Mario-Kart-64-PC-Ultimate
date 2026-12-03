@@ -615,6 +615,10 @@ void PortMenu::AddEnhancements() {
 
     path = { "Enhancements", "Bonus", SECTION_COLUMN_1 };
     AddSidebarEntry("Enhancements", "Bonus", 1);
+    AddWidget(path, "Instant item box respawn", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ITEM_BOX_INSTANT)
+        .Options(CheckboxOptions().DefaultValue(false)
+            .Tooltip("Keep boxes ready for the next kart. Each player gets one pickup per pass."));
     AddWidget(path, "Default item uses: x%d", WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_ITEM_USE_MULTIPLIER)
         .Options(IntSliderOptions().Min(1).Max(ITEM_USE_MULTIPLIER_MAX).Step(1).DefaultValue(1).Tooltip(

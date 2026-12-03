@@ -603,14 +603,26 @@ void seq_channel_layer_process_script(struct SequenceChannelLayer* layer) {
             layer->stopSomething = true;
 
         } else {
+            const s32 voiceNote = cmd + seqPlayer->transposition + seqChannel->transposition + layer->transposition;
+            struct Instrument* voice = (voiceNote >= 0 && voiceNote < 0x80)
+                ? ExtraRacers_VoiceInstrument(seqChannel) : NULL;
             s32 temp = layer->instOrWave;
             if (temp == 0xff) {
-                if (!seqChannel->hasInstrument) {
+                if (!seqChannel->hasInstrument && !voice) {
                     return;
                 }
                 temp = seqChannel->instOrWave;
             }
-            if (temp == 0) { // drum
+            if (voice) {
+                // Voice packs are indexed by the requested SFX, regardless of which
+                // stock instrument the sequence previously selected or cached.
+                layer->adsr.envelope = voice->envelope;
+                layer->adsr.releaseRate = voice->releaseRate;
+                sound = &voice->normalNotesSound;
+                sameSound = sound == layer->sound;
+                layer->sound = sound;
+                layer->freqScale = gNoteFrequencies[voiceNote] * sound->tuning;
+            } else if (temp == 0) { // drum
                 // cmd is reused for the drum semitone
                 cmd += seqChannel->transposition + layer->transposition;
 
@@ -738,10 +750,7 @@ void seq_channel_layer_process_script(struct SequenceChannelLayer* layer) {
 
 u8 get_instrument(struct SequenceChannel* seqChannel, u8 instId, struct Instrument** instOut,
                   struct AdsrSettings* adsr) {
-    struct CtlEntry* bank = ExtraRacers_VoiceBank(seqChannel);
-    if (!bank || !bank->instruments || instId >= bank->numInstruments || !bank->instruments[instId]) {
-        bank = GameEngine_LoadBank(seqChannel->bankId);
-    }
+    struct CtlEntry* bank = GameEngine_LoadBank(seqChannel->bankId);
     if (!bank || instId >= bank->numInstruments) {
         *instOut = NULL;
         return 0;

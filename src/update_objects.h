@@ -190,6 +190,8 @@ void func_8007A910(s32);
 void update_object_lakitu(s32);
 void func_8007AA44(s32);
 void func_8007ABFC(s32, s32);
+#define CVAR_ITEM_BOX_INSTANT "gItemUse.InstantBoxes"
+s32 ItemUse_Reserve(s32 playerId);
 #define CVAR_ITEM_USE_MULTIPLIER "gItemUseMultiplier"
 #define ITEM_USE_MULTIPLIER_MAX 10
 const char* ItemUse_MultiplierCVar(s32 item);
