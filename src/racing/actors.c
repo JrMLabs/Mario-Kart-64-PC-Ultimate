@@ -2494,6 +2494,7 @@ void render_course_actors(ScreenContext* screen) {
     } else if (IsDkJungle()) {
         render_palm_trees(camera, sBillBoardMtx);
     }
+    Kamehameha_Render();
 }
 
 void update_course_actors(void) {

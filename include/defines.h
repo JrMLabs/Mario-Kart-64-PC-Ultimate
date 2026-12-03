@@ -323,7 +323,8 @@ enum ITEMS {
     /* 0x11 */ ITEM_GREEN_SHELL_BURST,
     /* 0x12 */ ITEM_GIANT_BANANA,
     /* 0x13 */ ITEM_GIANT_BANANA_BUNCH,
-    /* 0x14 */ ITEM_MAX,
+    /* 0x14 */ ITEM_KAMEHAMEHA,
+    /* 0x15 */ ITEM_MAX,
 };
 
 enum CPU_BEHAVIOURS {

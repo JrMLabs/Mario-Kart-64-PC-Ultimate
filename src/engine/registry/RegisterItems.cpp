@@ -64,4 +64,7 @@ void RegisterItems(Registry<ItemInfo>& r) {
 
     info = { .ResourceName = "mk:giant_banana_bunch", .Name = "Giant Banana Bunch" };
     r.Add(info, {});
+
+    info = { .ResourceName = "mk:kamehameha", .Name = "Kamehameha" };
+    r.Add(info, {});
 }

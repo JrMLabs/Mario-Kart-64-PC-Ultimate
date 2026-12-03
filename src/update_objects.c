@@ -80,6 +80,7 @@ Vtx D_800E44B0[] = {
 };
 
 #include "special_shell_icons.h"
+#include "kamehameha_icon.h"
 
 const char* gItemWindowTLUTs[] = { common_tlut_item_window_none,
                                    common_tlut_item_window_banana,
@@ -100,7 +101,8 @@ const char* gItemWindowTLUTs[] = { common_tlut_item_window_none,
                                    (const char*)sSpecialShellTLUT,
                                    (const char*)sSpecialShellTLUT,
                                    (const char*)sSpecialShellTLUT,
-                                   (const char*)sSpecialShellTLUT };
+                                   (const char*)sSpecialShellTLUT,
+                                   (const char*)sKamehamehaTLUT };
 
 const char* gItemWindowTextures[] = { common_texture_item_window_none,
                                       common_texture_item_window_banana,
@@ -121,7 +123,8 @@ const char* gItemWindowTextures[] = { common_texture_item_window_none,
                                       (const char*)sScatterShellTexture,
                                       (const char*)sBurstShellTexture,
                                       (const char*)sGiantBananaTexture,
-                                      (const char*)sGiantBananaBunchTexture };
+                                      (const char*)sGiantBananaBunchTexture,
+                                      (const char*)sKamehamehaTexture };
 
 u16* gHudLapTextures[] = { common_texture_hud_lap_1_on_3, common_texture_hud_lap_2_on_3,
                            common_texture_hud_lap_3_on_3 };
@@ -2434,6 +2437,7 @@ const char* ItemUse_MultiplierCVar(s32 item) {
         [ITEM_GREEN_SHELL_BURST] = "gItemUse.BurstGreenShell",
         [ITEM_GIANT_BANANA] = "gItemUse.GiantBanana",
         [ITEM_GIANT_BANANA_BUNCH] = "gItemUse.GiantBananaBunch",
+        [ITEM_KAMEHAMEHA] = "gItemUse.Kamehameha",
     };
     return item > ITEM_NONE && item < ITEM_MAX ? cvars[item] : NULL;
 }

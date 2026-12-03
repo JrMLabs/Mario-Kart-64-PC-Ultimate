@@ -631,6 +631,7 @@ void PortMenu::AddEnhancements() {
         { ITEM_BANANA_BUNCH, "Banana bunch" },
         { ITEM_GIANT_BANANA, "Giant banana" },
         { ITEM_GIANT_BANANA_BUNCH, "Giant banana bunch (5)" },
+        { ITEM_KAMEHAMEHA, "Kamehameha" },
         { ITEM_GREEN_SHELL, "Green shell" },
         { ITEM_TRIPLE_GREEN_SHELL, "Five green shells" },
         { ITEM_GREEN_SHELL_SCATTER, "Green shell scatter (10)" },

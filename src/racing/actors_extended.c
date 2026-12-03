@@ -805,7 +805,10 @@ typedef struct {
 } GreenShellBurst;
 static GreenShellBurst sGreenShellBursts[MAX_HUMAN_PLAYERS];
 
+#include "kamehameha.inc.h"
+
 void SpecialShell_Reset(void) {
+    memset(sKame, 0, sizeof(sKame));
     for (s32 i = 0; i < MAX_HUMAN_PLAYERS; ++i) {
         sGreenShellBursts[i] = (GreenShellBurst){ 0 };
     }
@@ -896,6 +899,9 @@ void player_use_item(Player* player) {
     s32 playerId = player - gPlayerOne;
 
     switch (player->currentItemCopy) {
+        case ITEM_KAMEHAMEHA:
+            start_kamehameha(player);
+            return;
         case ITEM_GREEN_SHELL_SCATTER:
         case ITEM_GREEN_SHELL_BURST:
             if (playerId >= 0 && playerId < MAX_HUMAN_PLAYERS)
@@ -983,6 +989,7 @@ void check_player_use_item(void) {
     for (player = &gPlayers[0], loopController = &gControllers[0], target = &gControllers[humanCount]; loopController != target;
          player++, loopController++) {
         controller = loopController;
+        if (update_kamehameha(player)) continue;
         if (update_green_shell_burst(player)) continue;
         if (prevent_item_use(player) == false) {
             if ((player->type & PLAYER_INVISIBLE_OR_BOMB) != 0) {

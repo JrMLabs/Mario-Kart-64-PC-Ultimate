@@ -33,3 +33,7 @@ The locomotive uses five original atlas crops in native RGBA5551 format on eleve
 ## Modern freight consist (2.0.26)
 
 The Captrain option is latched at track load. Its central body is extended by 48 units without widening the cab, covered grey wagons with dark red frames and a stylized Vittel wordmark replace the passenger cars, and no tender is spawned. Train counts and multiplayer limits remain unchanged. The native path is retained, with 7 waypoints of spacing between engine and nearest wagon and 6 between wagons; collision half-lengths are adjusted. Turning the option off restores the original consist on the next race. In-game testing is still needed.
+
+## Kamehameha (2.0.27)
+
+New human race item, same rank-dependent draw weight as the other special items. Original 40x32 CI8 pixel-art icon. One Z press charges for 30 simulation ticks, then fires for 36 ticks. The 600-unit long, 48-unit diameter straight beam follows the kart's heading and is clipped by sampled terrain collisions. Each unprotected opponent in its path is hit once per cast with full high-tumble physics and maximum vertical launch speed; stars and Boo still protect. Custom audio is pending: the two phase events currently use native placeholder sounds. Not enabled in battle draws. Android build and in-game validation pending.
