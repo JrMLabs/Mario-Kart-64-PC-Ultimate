@@ -42,6 +42,7 @@
 #include "port/Engine.h"
 #include "engine/Matrix.h"
 #include "engine/TrackBrowser.h"
+#include "update_objects.h"
 
 // Declarations (not in this file)
 void func_80091B78(void);
@@ -399,6 +400,9 @@ void read_controllers(void) {
     osContGetReadData(gControllerPads);
     memset(gControllerFive, 0, sizeof(*gControllerFive));
     for (s32 i = 0; i < MAX_HUMAN_PLAYERS; i++) {
+        // L test selection is captured from the mapped N64 pad before
+        // gameplay, AFK and per-tick input consumers can change its edge.
+        ItemUse_PollTestButton(i, gControllerPads[i].button);
         update_controller(i);
         gControllerFive->button |= gControllers[i].button;
         gControllerFive->buttonPressed |= gControllers[i].buttonPressed;

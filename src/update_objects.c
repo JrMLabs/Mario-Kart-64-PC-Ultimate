@@ -2413,6 +2413,32 @@ struct ItemUseRepeats {
 
 static struct ItemUseRepeats sItemUseRepeats[MAX_HUMAN_PLAYERS];
 static u8 sItemTestCursor[MAX_HUMAN_PLAYERS];
+static bool sItemTestLHeld[MAX_HUMAN_PLAYERS];
+static bool sItemTestPending[MAX_HUMAN_PLAYERS];
+
+// Called once per input poll using the actual mapped N64 pad, not a
+// buttonPressed field which gameplay may overwrite or consume.
+void ItemUse_PollTestButton(s32 playerId, u16 buttons) {
+    if (playerId < 0 || playerId >= MAX_HUMAN_PLAYERS) return;
+    const bool held = (buttons & L_TRIG) != 0;
+    const bool pressed = held && !sItemTestLHeld[playerId];
+    sItemTestLHeld[playerId] = held;
+    if (!ItemRules_Active() || gIsGamePaused || !CVarGetInteger(CVAR_ITEM_TEST_CYCLE, 1)) {
+        sItemTestPending[playerId] = false;
+        return;
+    }
+    // Do not steal the original soft-reset or debug camera chords.
+    if ((buttons & (R_TRIG | Z_TRIG)) == (R_TRIG | Z_TRIG) ||
+        (buttons & (A_BUTTON | B_BUTTON)) == (A_BUTTON | B_BUTTON)) return;
+    if (pressed) sItemTestPending[playerId] = true;
+}
+
+bool ItemUse_TakeTestPress(s32 playerId) {
+    if (playerId < 0 || playerId >= MAX_HUMAN_PLAYERS) return false;
+    const bool pending = sItemTestPending[playerId];
+    sItemTestPending[playerId] = false;
+    return pending;
+}
 
 void ItemUse_ResetMultipliers(void) {
     for (s32 player = 0; player < MAX_HUMAN_PLAYERS; ++player) {
@@ -2420,6 +2446,7 @@ void ItemUse_ResetMultipliers(void) {
         sReserveItems[player] = ITEM_NONE;
         sReserveRolling[player] = false;
         sItemTestCursor[player] = ITEM_NONE;
+        sItemTestPending[player] = false;
     }
 }
 
@@ -2432,7 +2459,7 @@ bool ItemUse_TestNext(s32 playerId) {
     if (!(player->type & PLAYER_EXISTS) || !(player->type & PLAYER_HUMAN) ||
         (player->type & (PLAYER_START_SEQUENCE | PLAYER_CINEMATIC_MODE | PLAYER_INVISIBLE_OR_BOMB))) return false;
     const s32 objectIndex = gItemWindowObjectByPlayerId[playerId];
-    if (objectIndex < 0) return false;
+    if (objectIndex < 0 || objectIndex >= OBJECT_LIST_SIZE) return false;
     Object* object = &gObjectList[objectIndex];
     s32 next = player->currentItemCopy;
     if (next <= ITEM_NONE || next >= ITEM_MAX) next = sItemTestCursor[playerId];
@@ -2445,6 +2472,9 @@ bool ItemUse_TestNext(s32 playerId) {
     sReserveRolling[playerId] = false;
     playerHUD[playerId].itemOverride = ITEM_NONE;
 
+    // HUD indices are allocated at race initialization even without a box.
+    // Reinitialize its inventory and graphics before making it visible.
+    init_item_window(objectIndex);
     init_object(objectIndex, 0);
     func_800726CC(objectIndex, 8);
     func_800722CC(objectIndex, 3);
@@ -2469,6 +2499,8 @@ bool ItemUse_TestNext(s32 playerId) {
     object->activeTLUT = gItemWindowTLUTs[next];
     object->activeTexture = gItemWindowTextures[next];
     player->currentItemCopy = next;
+    func_800C9060(playerId, 0x19008406U);
+    printf("[ItemTest] Player %d selected item %d\n", playerId + 1, next);
     return true;
 }
 

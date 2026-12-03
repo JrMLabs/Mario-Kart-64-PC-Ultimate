@@ -195,6 +195,8 @@ s32 ItemUse_Reserve(s32 playerId);
 #define CVAR_ITEM_USE_MULTIPLIER "gItemUseMultiplier"
 #define CVAR_ITEM_TEST_CYCLE "gItemTestCycle"
 bool ItemUse_TestNext(s32 playerId);
+void ItemUse_PollTestButton(s32 playerId, u16 buttons);
+bool ItemUse_TakeTestPress(s32 playerId);
 #define ITEM_USE_MULTIPLIER_MAX 10
 const char* ItemUse_MultiplierCVar(s32 item);
 void ItemUse_ResetMultipliers(void);

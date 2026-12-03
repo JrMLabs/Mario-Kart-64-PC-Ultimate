@@ -997,11 +997,8 @@ void check_player_use_item(void) {
          player++, loopController++) {
         controller = loopController;
         const s32 playerId = player - gPlayerOne;
-        // A new press selects one item; consume the edge so multiple logic
-        // ticks in a rendered frame never advance twice.
-        if ((controller->buttonPressed & L_TRIG) && !(controller->button & R_TRIG) &&
-            (controller->button & (A_BUTTON | B_BUTTON)) != (A_BUTTON | B_BUTTON) &&
-            ItemUse_TestNext(playerId)) {
+        // Consume a latched N64 L press captured during controller polling.
+        if (ItemUse_TakeTestPress(playerId) && ItemUse_TestNext(playerId)) {
             controller->buttonPressed &= ~L_TRIG;
             if (sKame[playerId].phase) {
                 KameAudio_Stop(playerId);
