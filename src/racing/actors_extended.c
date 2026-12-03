@@ -608,10 +608,10 @@ void func_802B2914(struct BananaBunchParent* banana_bunch, Player* player, s16 b
         newBanana = (struct BananaActor*) GET_ACTOR(actorIndex);
         newBanana->boundingBoxSize = banana_bunch->unk_0C;
         if (newBanana->boundingBoxSize >= GIANT_BANANA_RADIUS) {
-            Vec3f offset = {0.0f, 0.0f, -(player->boundingBoxSize + GIANT_BANANA_RADIUS + 4.0f)};
+            Vec3f offset = {0.0f, 0.0f, -(player->boundingBoxSize + GIANT_BANANA_MODEL_RADIUS + 2.0f)};
             if (bananaId > 0) {
                 const struct Actor* elder = GET_ACTOR(banana_bunch->bananaIndices[bananaId - 1]);
-                offset[2] = -(GIANT_BANANA_RADIUS * 2.0f + 2.0f);
+                offset[2] = -(GIANT_BANANA_MODEL_RADIUS * 2.0f + 2.0f);
                 func_802B64C4(offset, player->rotation[1] + player->unk_0C0);
                 newBanana->pos[0] = elder->pos[0] + offset[0];
                 newBanana->pos[1] = elder->pos[1];
@@ -760,7 +760,7 @@ s32 use_banana_item(Player* player) {
     banana->playerId = playerId;
     if (player->currentItemCopy == ITEM_GIANT_BANANA) {
         banana->boundingBoxSize = GIANT_BANANA_RADIUS;
-        Vec3f offset = {0.0f, 0.0f, -(player->boundingBoxSize + GIANT_BANANA_RADIUS + 4.0f)};
+        Vec3f offset = {0.0f, 0.0f, -(player->boundingBoxSize + GIANT_BANANA_MODEL_RADIUS + 2.0f)};
         func_802B64C4(offset, player->rotation[1] + player->unk_0C0);
         banana->pos[0] = player->pos[0] + offset[0];
         banana->pos[2] = player->pos[2] + offset[2];

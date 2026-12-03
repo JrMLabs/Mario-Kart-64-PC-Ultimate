@@ -163,7 +163,9 @@ VehicleStuff gCarList[NUM_RACE_CARS];
 s32 D_80163DD8[NUM_RACERS];
 BombKart gBombKarts[NUM_BOMB_KARTS_MAX];
 struct Collision gBombKartCollision[NUM_BOMB_KARTS_MAX];
-struct unexpiredActors gUnexpiredActorsList[NUM_RACERS];
+// A trail belongs to a fired shell, not to a racer.
+#define SHELL_TRAIL_LIMIT SHELL_LIMIT_MAX
+struct unexpiredActors gUnexpiredActorsList[SHELL_TRAIL_LIMIT];
 CpuItemStrategyData cpu_ItemStrategy[NUM_RACERS];
 s16 D_80164358;
 s16 D_8016435A;
@@ -3263,8 +3265,14 @@ void func_8000DF8C(s32 bombKartId) {
 s32 add_actor_in_unexpired_actor_list(s32 actorIndex, s16 arg1) {
     s32 i;
     s32 a2 = 0;
+    if (actorIndex < 0 || (size_t)actorIndex >= ACTOR_LIST_SIZE) return -1;
+    // Register idempotently; refreshing guidance must not duplicate a trail.
+    for (i = 0; i < SHELL_TRAIL_LIMIT; ++i) {
+        if (gUnexpiredActorsList[i].unkC && gUnexpiredActorsList[i].actorIndex == actorIndex)
+            return 0;
+    }
 
-    for (i = 0; i < LocalMP_RacerCount(); i++) {
+    for (i = 0; i < SHELL_TRAIL_LIMIT; i++) {
 
         if (gUnexpiredActorsList[i].unkC == 0) {
             gUnexpiredActorsList[i].unkC = 1;
@@ -3309,9 +3317,9 @@ void delete_actor_in_unexpired_actor_list(s32 actorIndex) {
     struct unexpiredActors* phi;
     s32 i;
 
-    for (i = 0; i < LocalMP_RacerCount(); i++) {
+    for (i = 0; i < SHELL_TRAIL_LIMIT; i++) {
         phi = &gUnexpiredActorsList[i];
-        if (actorIndex == phi->actorIndex) {
+        if (phi->unkC && actorIndex == phi->actorIndex) {
             phi->unkC = 0;
             phi->actorIndex = 1000; // out of bounds
         }
@@ -3322,7 +3330,7 @@ void func_8000EEDC(void) {
     struct unexpiredActors* phi;
     s32 i;
 
-    for (i = 0; i < LocalMP_RacerCount(); i++) {
+    for (i = 0; i < SHELL_TRAIL_LIMIT; i++) {
         phi = &gUnexpiredActorsList[i];
         phi->unkC = 0;
         phi->actorIndex = 1000; // out of bounds
@@ -3335,10 +3343,22 @@ void generate_player_smoke(void) {
     struct Actor* temp_s1;
     struct unexpiredActors* var_s0;
 
-    for (someIndex = 0; someIndex < LocalMP_RacerCount(); someIndex++) {
+    for (someIndex = 0; someIndex < SHELL_TRAIL_LIMIT; someIndex++) {
         var_s0 = &gUnexpiredActorsList[someIndex];
         if (var_s0->unkC == 1) {
+            if ((size_t)var_s0->actorIndex >= ACTOR_LIST_SIZE) {
+                var_s0->unkC = 0;
+                continue;
+            }
             temp_s1 = GET_ACTOR(var_s0->actorIndex);
+            const s16 expected = var_s0->unk10 == 0 ? ACTOR_RED_SHELL :
+                var_s0->unk10 == 1 ? ACTOR_GREEN_SHELL : ACTOR_BLUE_SPINY_SHELL;
+            if (!temp_s1 || !(temp_s1->flags & 0x8000) || temp_s1->type != expected ||
+                (expected == ACTOR_GREEN_SHELL ? temp_s1->state == GREEN_SHELL_HIT_A_RACER :
+                                                temp_s1->state == DESTROYED_SHELL)) {
+                var_s0->unkC = 0;
+                continue;
+            }
             var_s0->unk14++;
             switch (var_s0->unk10) {
                 case 0:

@@ -20,8 +20,11 @@
 #define SHELL_LIMIT_MAX 128
 #define SHELL_LIMIT_DEFAULT 64
 #define CVAR_DEADLY_RED_SHELLS "gItemPower.DeadlyRedShells"
-#define GIANT_BANANA_RADIUS 20.0f
-#define GIANT_BANANA_SCALE 10.0f
+#define GIANT_BANANA_RADIUS 10.0f
+#define GIANT_BANANA_SCALE 5.0f
+// Original model spans x/z +/-4 and starts at y=-3.
+#define GIANT_BANANA_MODEL_RADIUS (4.0f * GIANT_BANANA_SCALE)
+#define GIANT_BANANA_RENDER_LIFT (3.0f * (GIANT_BANANA_SCALE - 1.0f))
 bool ShellOptions_DeadlyRed(void);
 #define CVAR_BANANA_LIMIT "gItemPower.BananaLimit"
 #define BANANA_LIMIT_MIN 10

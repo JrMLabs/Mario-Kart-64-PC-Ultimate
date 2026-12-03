@@ -2452,6 +2452,7 @@ void draw_simplified_lap_count(s32 playerId) {
 // Small number badges remain in use on the progress map and portrait list.
 static void draw_race_rank_digits(s32 rank, s32 x, s32 y, f32 scale) {
     const s32 number = rank + 1;
+    if (number < 1 || number > 64) return;
     const s32 digits = number >= 10 ? 2 : 1;
     for (s32 digit = 0; digit < digits; ++digit) {
         const s32 value = digits == 2 && digit == 0 ? number / 10 : number % 10;
@@ -2465,13 +2466,21 @@ static void draw_race_rank_digits(s32 rank, s32 x, s32 y, f32 scale) {
     }
 }
 
+#include "rank_place_runtime.h"
+
 static const char* race_place_texture(s32 rank) {
-    return rank < 8 ? common_texture_hud_place[rank] : expanded_texture_hud_place[rank - 8];
+    if (rank < 0 || rank >= RANK_ART_MAX) return NULL;
+    if (rank < 8) return common_texture_hud_place[rank];
+    const char* generated = rank_native_extended_texture(rank);
+    if (generated) return generated;
+    // Keep the existing 9-16 assets as a fallback if a texture pack
+    // prevents reading the native source images.
+    return rank < 16 ? expanded_texture_hud_place[rank - 8] : NULL;
 }
 
 static s32 race_place_green(s32 rank) {
     // The legacy color table has only eight entries. Extra places share 8th's tint.
-    return D_800E55F8[rank < 8 ? rank : 7];
+    return D_800E55F8[CLAMP(rank, 0, 7)];
 }
 
 void func_8004E800(s32 playerId) {
@@ -2482,7 +2491,7 @@ void func_8004E800(s32 playerId) {
         const bool finished = playerHUD[playerId].lapCount == 3;
         s32 displayRank = finished ? rank : D_8018CF98[playerId];
         if (displayRank < 0 || displayRank >= NUM_RACERS) displayRank = rank;
-        if (displayRank >= 16) {
+        if (!race_place_texture(displayRank)) {
             draw_race_rank_digits(displayRank, playerHUD[playerId].rankX + playerHUD[playerId].slideRankX,
                                   playerHUD[playerId].rankY + playerHUD[playerId].slideRankY,
                                   playerHUD[playerId].rankScaling * 4.0f);
@@ -2495,7 +2504,7 @@ void func_8004E800(s32 playerId) {
         } else {
             func_8004A384(playerHUD[playerId].rankX + playerHUD[playerId].slideRankX,
                           playerHUD[playerId].rankY + playerHUD[playerId].slideRankY, 0U,
-                          playerHUD[playerId].rankScaling, 0x000000FF, D_800E55F8[D_80165594], 0, 0x000000FF,
+                          playerHUD[playerId].rankScaling, 0x000000FF, race_place_green(D_80165594), 0, 0x000000FF,
                           (u8*) race_place_texture(rank), D_0D0068F0,
                           0x00000080, 0x00000040, 0x00000080, 0x00000040);
         }
@@ -2540,10 +2549,16 @@ void draw_expanded_race_position(s32 playerId, s32 rank, s32 x, s32 y, f32 scale
     // the middle column's number outside its viewport in widescreen windows.
     const f32 uiLeft = OTRGetDimensionFromLeftEdge(0);
     const f32 uiWidth = OTRGetDimensionFromRightEdge(SCREEN_WIDTH) - uiLeft;
-    func_80042330_unchanged((s32) (uiLeft + x * uiWidth / SCREEN_WIDTH), y, 0U, scale);
-    gSPDisplayList(gDisplayListHead++, D_0D007A60);
-    func_8004B414(255, race_place_green(rank), 0, 255);
-    func_80049970((u8*) race_place_texture(rank), D_0D0068F0, 128, 64, 128, 64);
+    const s32 screenX = (s32)(uiLeft + x * uiWidth / SCREEN_WIDTH);
+    const char* art = race_place_texture(rank);
+    if (art) {
+        func_80042330_unchanged(screenX, y, 0U, scale);
+        gSPDisplayList(gDisplayListHead++, D_0D007A60);
+        func_8004B414(255, race_place_green(rank), 0, 255);
+        func_80049970((u8*)art, D_0D0068F0, 128, 64, 128, 64);
+    } else {
+        draw_race_rank_digits(rank, screenX, y, scale * 4.0f);
+    }
     FrameInterpolation_RecordCloseChild();
 }
 
@@ -2591,7 +2606,7 @@ void func_8004E998(s32 playerId) {
         // The compact multiplayer font/color tables contain only places 1-4.
         // Places 5-16 use the full place assets
         // at the same height instead of indexing past either compact table.
-        if (rank >= 16) {
+        if (!race_place_texture(rank)) {
             FrameInterpolation_RecordOpenChild("Player place HUD2", playerId);
             draw_race_rank_digits(rank, playerHUD[playerId].rankX + playerHUD[playerId].slideRankX,
                                   playerHUD[playerId].rankY + playerHUD[playerId].slideRankY,

@@ -2,6 +2,62 @@
 #include <code_800029B0.h>
 #include <defines.h>
 #include <main.h>
+#include <racing/collision.h>
+
+// The giant has a larger visible footprint than its gameplay hit radius.
+// Use horizontal separation for the drag chain and leave floor collision to
+// a normal-size probe so the model does not float a radius above the road.
+static void giant_banana_follow(struct BananaActor* banana, Player* owner,
+                               f32 x, f32 y, f32 z, f32 distance) {
+    f32 dx = banana->pos[0] - x;
+    f32 dz = banana->pos[2] - z;
+    const f32 length = sqrtf(dx*dx + dz*dz);
+    if (length < 0.1f) {
+        Vec3f offset = {0.0f, 0.0f, -distance};
+        func_802B64C4(offset, owner->rotation[1] + owner->unk_0C0);
+        dx = offset[0];
+        dz = offset[2];
+    } else {
+        dx *= distance / length;
+        dz *= distance / length;
+    }
+    banana->pos[0] = x + dx;
+    banana->pos[1] = y;
+    banana->pos[2] = z + dz;
+}
+
+static void giant_banana_fit_terrain(struct BananaActor* banana) {
+    // Check the visible footprint against walls without applying a giant
+    // floor radius. Keep the terrain correction horizontal.
+    struct Collision walls = banana->unk30;
+    for (s32 pass = 0; pass < 2; ++pass) {
+        check_bounding_collision(&walls, GIANT_BANANA_MODEL_RADIUS,
+                                 banana->pos[0], banana->pos[1] + 6.0f, banana->pos[2]);
+        if (walls.unk30 && walls.surfaceDistance[0] < 0.0f) {
+            banana->pos[0] -= walls.unk48[0] * walls.surfaceDistance[0];
+            banana->pos[2] -= walls.unk48[2] * walls.surfaceDistance[0];
+        }
+        if (walls.unk32 && walls.surfaceDistance[1] < 0.0f) {
+            banana->pos[0] -= walls.unk54[0] * walls.surfaceDistance[1];
+            banana->pos[2] -= walls.unk54[2] * walls.surfaceDistance[1];
+        }
+    }
+    // Query the nearby actual floor, not the owner's current triangle.
+    // Avoid snapping to another level of a bridge or dropping through a gap.
+    if (banana->state != DROPPED_BANANA) {
+        check_bounding_collision(&banana->unk30, 3.0f,
+                                 banana->pos[0], banana->pos[1], banana->pos[2]);
+        if (banana->unk30.unk34 && banana->unk30.surfaceDistance[2] >= -15.0f &&
+            banana->unk30.surfaceDistance[2] <= 12.0f) {
+            const f32 ground = calculate_surface_height(banana->pos[0], banana->pos[1],
+                                                        banana->pos[2], banana->unk30.meshIndexZX);
+            banana->pos[1] = ground + 3.0f;
+        } else if (banana->state == BANANA_ON_GROUND) {
+            banana->state = DROPPED_BANANA;
+            banana->velocity[0] = banana->velocity[1] = banana->velocity[2] = 0.0f;
+        }
+    }
+}
 
 /**
  * @brief Update the banana actor
@@ -35,6 +91,11 @@ void update_actor_banana(struct BananaActor* banana) {
     player = &gPlayers[banana->playerId];
     switch (banana->state) {
         case HELD_BANANA:
+            if (giant) {
+                giant_banana_follow(banana, player, player->pos[0],
+                    player->pos[1] - player->boundingBoxSize + 3.0f, player->pos[2],
+                    player->boundingBoxSize + GIANT_BANANA_MODEL_RADIUS + 2.0f);
+            } else {
             temp_f2 = player->pos[0] - banana->pos[0];
             temp_f14 = player->pos[1] - banana->pos[1];
             temp_f16 = player->pos[2] - banana->pos[2];
@@ -54,6 +115,7 @@ void update_actor_banana(struct BananaActor* banana) {
             check_bounding_collision(&banana->unk30, terrainRadius, banana->pos[0], banana->pos[1],
                                      banana->pos[2]);
             func_802B4E30((struct Actor*) banana);
+            }
             if ((player->type & PLAYER_HUMAN) != 0) {
                 if (gDemoMode) {
                     controller = gControllerOne;
@@ -104,11 +166,13 @@ void update_actor_banana(struct BananaActor* banana) {
             if ((banana->pos[2] < (f32) gTrackMinZ) || ((f32) gTrackMaxZ < banana->pos[2]) ||
                 (banana->pos[0] < (f32) gTrackMinX) || ((f32) gTrackMaxX < banana->pos[0]) ||
                 (banana->pos[1] < (f32) gTrackMinY)) {
-                destroy_destructable_actor((struct Actor*) banana);
+                if (giant) destroy_actor((struct Actor*)banana);
+                else destroy_destructable_actor((struct Actor*) banana);
+                if (giant) return;
             } else {
                 check_bounding_collision(&banana->unk30, terrainRadius, banana->pos[0], banana->pos[1],
                                          banana->pos[2]);
-                banana->unk30.unk34 = 1;
+                if (!giant) banana->unk30.unk34 = 1;
                 if ((banana->unk30.unk34 != 0) && (banana->unk30.surfaceDistance[2] < 0.0f)) {
                     someOtherVelocity[0] = -banana->unk30.orientationVector[0];
                     someOtherVelocity[1] = -banana->unk30.orientationVector[1];
@@ -117,11 +181,18 @@ void update_actor_banana(struct BananaActor* banana) {
                     banana->pos[1] += someOtherVelocity[1] * banana->unk30.surfaceDistance[2];
                     banana->pos[2] += someOtherVelocity[2] * banana->unk30.surfaceDistance[2];
                     banana->flags &= ~0x1000;
-                    banana->state = 4;
+                    banana->state = BANANA_ON_GROUND;
+                    if (giant) banana->velocity[0] = banana->velocity[1] = banana->velocity[2] = 0.0f;
                 }
             }
             break;
         case FIRST_BANANA_BUNCH_BANANA:
+            if (giant) {
+                giant_banana_follow(banana, player, player->pos[0],
+                    player->pos[1] - player->boundingBoxSize + 3.0f, player->pos[2],
+                    player->boundingBoxSize + GIANT_BANANA_MODEL_RADIUS + 2.0f);
+                break;
+            }
             someVelocity[0] = 0.0f;
             someVelocity[1] = 0.0f;
             someVelocity[2] = giant ? -(player->boundingBoxSize + GIANT_BANANA_RADIUS + 4.0f) : -5.0f;
@@ -151,6 +222,11 @@ void update_actor_banana(struct BananaActor* banana) {
             break;
         case BANANA_BUNCH_BANANA:
             elderBanana = (struct BananaActor*) GET_ACTOR(banana->elderIndex);
+            if (giant) {
+                giant_banana_follow(banana, player, elderBanana->pos[0], elderBanana->pos[1],
+                    elderBanana->pos[2], 2.0f * GIANT_BANANA_MODEL_RADIUS + 2.0f);
+                break;
+            }
             temp_f2 = elderBanana->pos[0] - banana->pos[0];
             temp_f14 = elderBanana->pos[1] - banana->pos[1];
             temp_f16 = elderBanana->pos[2] - banana->pos[2];
@@ -193,4 +269,6 @@ void update_actor_banana(struct BananaActor* banana) {
         default:
             break;
     }
+    if (giant && (banana->flags & 0x8000) && banana->state != DESTROYED_BANANA)
+        giant_banana_fit_terrain(banana);
 }

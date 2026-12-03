@@ -50,6 +50,9 @@ static bool start_guided_red_shell(struct ShellActor* shell, const Player* owner
         ? gPlayerPositionLUT[owner->currentRank - 1] : -1;
     shell->shellId = 1200.0f;
     shell->state = RED_SHELL_LOCK_ON;
+    // Ensure newly guided projectiles have a native smoke slot, even if
+    // the initial registration was missed.
+    add_red_shell_in_unexpired_actor_list(CM_FindActorIndex(shell));
     return true;
 }
 
