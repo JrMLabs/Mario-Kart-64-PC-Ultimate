@@ -990,6 +990,20 @@ void check_player_use_item(void) {
     for (player = &gPlayers[0], loopController = &gControllers[0], target = &gControllers[humanCount]; loopController != target;
          player++, loopController++) {
         controller = loopController;
+        const s32 playerId = player - gPlayerOne;
+        // A new press selects one item; consume the edge so multiple logic
+        // ticks in a rendered frame never advance twice.
+        if ((controller->buttonPressed & L_TRIG) && !(controller->button & R_TRIG) &&
+            (controller->button & (A_BUTTON | B_BUTTON)) != (A_BUTTON | B_BUTTON) &&
+            ItemUse_TestNext(playerId)) {
+            controller->buttonPressed &= ~L_TRIG;
+            if (sKame[playerId].phase) {
+                KameAudio_Stop(playerId);
+                memset(&sKame[playerId], 0, sizeof(sKame[playerId]));
+            }
+            sGreenShellBursts[playerId] = (GreenShellBurst){0};
+            continue;
+        }
         if (update_kamehameha(player)) continue;
         if (update_green_shell_burst(player)) continue;
         if (prevent_item_use(player) == false) {

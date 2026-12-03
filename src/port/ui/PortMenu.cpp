@@ -616,6 +616,10 @@ void PortMenu::AddEnhancements() {
 
     path = { "Enhancements", "Bonus", SECTION_COLUMN_1 };
     AddSidebarEntry("Enhancements", "Bonus", 1);
+    AddWidget(path, "Test items with L", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ITEM_TEST_CYCLE)
+        .Options(CheckboxOptions().DefaultValue(true)
+            .Tooltip("Press L once to immediately select the next item without a box. Z uses it normally. Cycles all items in races; no Kamehameha in Battle. Disabled in Time Trials."));
     AddWidget(path, "Instant item box respawn", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ITEM_BOX_INSTANT)
         .Options(CheckboxOptions().DefaultValue(false)

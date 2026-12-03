@@ -126,6 +126,8 @@ const char* gItemWindowTextures[] = { common_texture_item_window_none,
                                       (const char*)sGiantBananaBunchTexture,
                                       (const char*)sKamehamehaTexture };
 
+#include "native_special_item_icons.h"
+
 u16* gHudLapTextures[] = { common_texture_hud_lap_1_on_3, common_texture_hud_lap_2_on_3,
                            common_texture_hud_lap_3_on_3 };
 
@@ -2407,13 +2409,64 @@ struct ItemUseRepeats {
 };
 
 static struct ItemUseRepeats sItemUseRepeats[MAX_HUMAN_PLAYERS];
+static u8 sItemTestCursor[MAX_HUMAN_PLAYERS];
 
 void ItemUse_ResetMultipliers(void) {
     for (s32 player = 0; player < MAX_HUMAN_PLAYERS; ++player) {
         sItemUseRepeats[player] = (struct ItemUseRepeats){ 0 };
         sReserveItems[player] = ITEM_NONE;
         sReserveRolling[player] = false;
+        sItemTestCursor[player] = ITEM_NONE;
     }
+}
+
+// Immediate grant through the same HUD state as a normally awarded item.
+bool ItemUse_TestNext(s32 playerId) {
+    if (!ItemRules_Active() || !CVarGetInteger(CVAR_ITEM_TEST_CYCLE, 1) ||
+        playerId < 0 || playerId >= MAX_HUMAN_PLAYERS ||
+        playerHUD[playerId].raceCompleteBool) return false;
+    Player* player = &gPlayers[playerId];
+    if (!(player->type & PLAYER_EXISTS) || !(player->type & PLAYER_HUMAN) ||
+        (player->type & (PLAYER_START_SEQUENCE | PLAYER_CINEMATIC_MODE | PLAYER_INVISIBLE_OR_BOMB))) return false;
+    const s32 objectIndex = gItemWindowObjectByPlayerId[playerId];
+    if (objectIndex < 0) return false;
+    Object* object = &gObjectList[objectIndex];
+    s32 next = player->currentItemCopy;
+    if (next <= ITEM_NONE || next >= ITEM_MAX) next = sItemTestCursor[playerId];
+    do {
+        if (++next >= ITEM_MAX) next = ITEM_BANANA;
+    } while (next == ITEM_KAMEHAMEHA && gModeSelection == BATTLE);
+    sItemTestCursor[playerId] = next;
+    sItemUseRepeats[playerId] = (struct ItemUseRepeats){0};
+    sReserveItems[playerId] = ITEM_NONE;
+    sReserveRolling[playerId] = false;
+    playerHUD[playerId].itemOverride = ITEM_NONE;
+
+    init_object(objectIndex, 0);
+    func_800726CC(objectIndex, 8);
+    func_800722CC(objectIndex, 3);
+    func_800722A4(objectIndex, 4);
+    set_type_object(objectIndex, next);
+    object->textureListIndex = object->unk_0A2 = next;
+    object->tlutList = (u8*)common_tlut_item_window_none;
+    object->textureList = common_texture_item_window_none;
+    object->textureWidth = 40;
+    object->textureHeight = 32;
+    object->unk_04C = 0;
+    object->unk_0D6 = 3;
+    object->animationTimer = 0;
+    ((ItemWindowObjects*)object)->goldenMushroomTimer = 0;
+    if (gActiveScreenMode == 0) {
+        playerHUD[playerId].slideItemBoxY = 0x40;
+    } else {
+        playerHUD[playerId].slideItemBoxX =
+            (gActiveScreenMode == 3 && (playerId & 1)) ? -0x80 : 0x80;
+    }
+    ItemIcons_InitNative();
+    object->activeTLUT = gItemWindowTLUTs[next];
+    object->activeTexture = gItemWindowTextures[next];
+    player->currentItemCopy = next;
+    return true;
 }
 
 const char* ItemUse_MultiplierCVar(s32 item) {
@@ -2641,6 +2694,7 @@ void func_8007B254(s32 objectIndex, s32 arg1) {
 }
 
 void func_8007B34C(s32 playerId) {
+    ItemIcons_InitNative();
     s32 temp_s0;
     s32 sp40;
     Object* object;
