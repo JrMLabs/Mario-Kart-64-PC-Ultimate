@@ -6,16 +6,16 @@
 #include "kamehameha_mesh.h"
 #include "port/audio/HMAS.h"
 
-#define KAME_CHARGE_TICKS 30
+#define KAME_CHARGE_TICKS 15
 #define KAME_FIRE_TICKS 36
-// Decoded MP3 lengths: 6.19975 s and 5.70244 s, at 60 simulation ticks/s.
-#define KAME_AUDIO_CHARGE_TICKS 372
+// Charge is cut to half of the 6.19975 s MP3; fire keeps its full 5.70244 s.
+#define KAME_AUDIO_CHARGE_TICKS 186
 #define KAME_AUDIO_FIRE_TICKS 342
 #define KAME_RANGE 1200
-#define KAME_RADIUS 8.0f
+#define KAME_RADIUS 10.0f
 #define KAME_STEP 10
 #define KAME_STEPS (KAME_RANGE / KAME_STEP)
-#define KAME_VERTICAL_RADIUS 12.0f
+#define KAME_VERTICAL_RADIUS 15.0f
 #define KAME_MAX_HEIGHT_STEP 18.0f
 typedef struct {
     s16 phase; // idle, charging, firing
@@ -141,9 +141,9 @@ static void kame_apply_beam(KameState* state, Player* player, s32 id) {
         target->triggers &= ~(HIGH_TUMBLE_TRIGGER | LOW_TUMBLE_TRIGGER | VERTICAL_TUMBLE_TRIGGER);
         const f32 previousHop = target->kartHopVelocity;
         func_8008C528(target, (s8)i); // green-shell tumble, amplified
-        target->kartHopVelocity = MAX(previousHop, MAX(16.0f, target->kartHopVelocity * 1.8f));
-        target->velocity[0] += forward[0] * 15.0f;
-        target->velocity[2] += forward[2] * 15.0f;
+        target->kartHopVelocity = MAX(previousHop, MAX(10.0f, target->kartHopVelocity * 1.3f));
+        target->velocity[0] += forward[0] * 5.0f;
+        target->velocity[2] += forward[2] * 5.0f;
     }
 }
 
