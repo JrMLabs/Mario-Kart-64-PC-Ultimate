@@ -11,6 +11,8 @@
 extern "C" {
 #include "racing/render_courses.h"
 #include "racing/math_util.h"
+#include "racing/actors.h"
+#include "effects.h"
 }
 
 RaceManager::RaceManager(World& world) : WorldContext(world) {
@@ -200,7 +202,14 @@ extern "C" int16_t RaceManager_GetRandomHumanItem(uint32_t rank) {
 
     if (LocalMP_IsActive() && LocalMP_RacerCount() > NUM_PLAYERS)
         rank = std::min<uint32_t>(NUM_PLAYERS - 1, rank * NUM_PLAYERS / LocalMP_RacerCount());
-    return RollRaceItem(*table, rank);
+    const auto item = RollRaceItem(*table, rank);
+    // Replace some green-shell awards; keep all other rank probabilities and
+    // CPU item tables intact.
+    if (ItemRules_Active() && CVarGetInteger(CVAR_SPECIAL_GREEN_SHELLS, true)) {
+        if (item == ITEM_GREEN_SHELL && random_int(4) == 0) return ITEM_GREEN_SHELL_BURST;
+        if (item == ITEM_TRIPLE_GREEN_SHELL && random_int(4) == 0) return ITEM_GREEN_SHELL_SCATTER;
+    }
+    return item;
 }
 
 extern "C" int16_t RaceManager_GetRandomCPUItem(uint32_t rank) {

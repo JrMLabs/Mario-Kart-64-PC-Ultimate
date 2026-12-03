@@ -319,7 +319,9 @@ enum ITEMS {
     /* 0x0D */ ITEM_DOUBLE_MUSHROOM,
     /* 0x0E */ ITEM_TRIPLE_MUSHROOM,
     /* 0x0F */ ITEM_SUPER_MUSHROOM,
-    /* 0x0G */ ITEM_MAX,
+    /* 0x10 */ ITEM_GREEN_SHELL_SCATTER,
+    /* 0x11 */ ITEM_GREEN_SHELL_BURST,
+    /* 0x12 */ ITEM_MAX,
 };
 
 enum CPU_BEHAVIOURS {

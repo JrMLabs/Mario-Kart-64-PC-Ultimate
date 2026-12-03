@@ -52,4 +52,10 @@ void RegisterItems(Registry<ItemInfo>& r) {
 
     info = { .ResourceName = "mk:super_mushroom", .Name = "Super Mushroom" };
     r.Add(info, {});
+
+    info = { .ResourceName = "mk:green_shell_scatter", .Name = "Green Shell Scatter" };
+    r.Add(info, {});
+
+    info = { .ResourceName = "mk:green_shell_burst", .Name = "Green Shell Burst" };
+    r.Add(info, {});
 }

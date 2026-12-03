@@ -102,6 +102,27 @@ static bool make_room_for_shell(void) {
     return live < limit;
 }
 
+// Count only bananas resting on the ground, not held or bunch-linked actors.
+void BananaOptions_EnforceLimit(void) {
+    if (!ItemRules_Active()) return;
+    const s32 limit = CLAMP(CVarGetInteger(CVAR_BANANA_LIMIT, BANANA_LIMIT_DEFAULT),
+                            BANANA_LIMIT_MIN, BANANA_LIMIT_MAX);
+    s32 live = 0;
+    for (size_t i = gNumPermanentActors; i < ACTOR_LIST_SIZE; ++i) {
+        const struct Actor* actor = CM_GetActor(i);
+        if (actor->type == ACTOR_BANANA && (actor->flags & 0x8000) &&
+            actor->state == BANANA_ON_GROUND) ++live;
+    }
+    for (size_t i = gNumPermanentActors; live > limit && i < ACTOR_LIST_SIZE; ++i) {
+        struct Actor* actor = CM_GetActor(i);
+        if (actor->type == ACTOR_BANANA && (actor->flags & 0x8000) &&
+            actor->state == BANANA_ON_GROUND) {
+            destroy_destructable_actor(actor);
+            --live;
+        }
+    }
+}
+
 // Sets introductory values for a new actor (ex. Banana).
 void actor_init(struct Actor* actor, Vec3f startingPos, Vec3s startingRot, Vec3f startingVelocity, s16 actorType) {
     vec3f_copy_return(actor->pos, startingPos);
@@ -1112,6 +1133,7 @@ void init_kiwano_fruit(void) {
  * members such as pos and rot should be set to prevent using expired data
  **/
 void destroy_all_actors(void) {
+    SpecialShell_Reset();
     size_t i;
     gNumActors = 0;
     for (i = 0; i < ACTOR_LIST_SIZE; i++) {

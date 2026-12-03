@@ -631,6 +631,8 @@ void PortMenu::AddEnhancements() {
         { ITEM_BANANA_BUNCH, "Banana bunch" },
         { ITEM_GREEN_SHELL, "Green shell" },
         { ITEM_TRIPLE_GREEN_SHELL, "Triple green shells" },
+        { ITEM_GREEN_SHELL_SCATTER, "Green shell scatter" },
+        { ITEM_GREEN_SHELL_BURST, "Green shell burst (10)" },
         { ITEM_RED_SHELL, "Red shell" },
         { ITEM_TRIPLE_RED_SHELL, "Triple red shells" },
         { ITEM_BLUE_SPINY_SHELL, "Blue shell" },
@@ -688,6 +690,14 @@ void PortMenu::AddEnhancements() {
         .CVar(CVAR_SHELL_LIMIT)
         .Options(IntSliderOptions().Min(SHELL_LIMIT_MIN).Max(SHELL_LIMIT_MAX).DefaultValue(SHELL_LIMIT_DEFAULT)
             .Tooltip("Includes fired, held and orbiting shells. At the limit, the oldest fired shells make room."));
+    AddWidget(path, "Special green shell items", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_SPECIAL_GREEN_SHELLS)
+        .Options(CheckboxOptions().DefaultValue(true)
+            .Tooltip("Occasionally replaces normal green shell pickups with a 10-shot burst, or triple shells with a three-direction scatter. Pull the stick down when starting a burst to fire backwards."));
+    AddWidget(path, "Maximum bananas on track: %d", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_BANANA_LIMIT)
+        .Options(IntSliderOptions().Min(BANANA_LIMIT_MIN).Max(BANANA_LIMIT_MAX).DefaultValue(BANANA_LIMIT_DEFAULT)
+            .Tooltip("Limits bananas resting on the track. Oldest ground bananas are removed first; held items and bunches are protected."));
     AddWidget(path, "Full CPU hit physics off-screen", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_CPU_IMPACT_PHYSICS)
         .Options(CheckboxOptions().DefaultValue(true)

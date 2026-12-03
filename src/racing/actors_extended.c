@@ -919,11 +919,114 @@ void use_thunder_item(Player* player) {
     }
 }
 
+// A burst owns one inventory use until its last shot. Direction is latched
+// at activation, but every shot follows the current kart heading.
+#define GREEN_SHELL_BURST_COUNT 10
+#define GREEN_SHELL_BURST_INTERVAL 4
+typedef struct {
+    s16 remaining;
+    s16 delay;
+    s16 direction;
+} GreenShellBurst;
+static GreenShellBurst sGreenShellBursts[MAX_HUMAN_PLAYERS];
+
+void SpecialShell_Reset(void) {
+    for (s32 i = 0; i < MAX_HUMAN_PLAYERS; ++i) {
+        sGreenShellBursts[i] = (GreenShellBurst){ 0 };
+    }
+}
+
+// Use ordinary moving shells: collision, speed, pinball and actor budget
+// are shared with the original green shell.
+static bool fire_special_green_shell(Player* player, s16 offset) {
+    const s32 playerId = player - gPlayerOne;
+    const s16 heading = (s16)(player->rotation[1] + player->unk_0C0 + offset);
+    const f32 speed = player->speed > 8.0f ? player->speed * 1.2f : 8.0f;
+    Vec3f velocity = { 0.0f, 0.0f, speed };
+    Vec3f pos = { 0.0f, 0.0f, player->boundingBoxSize + 6.0f };
+    Vec3s rot = { 0, 0, 0 };
+    func_802B64C4(velocity, heading);
+    func_802B64C4(pos, heading);
+    pos[0] += player->pos[0];
+    pos[1] = player->pos[1] - player->boundingBoxSize + 4.0f;
+    pos[2] += player->pos[2];
+
+    const s16 index = add_actor_to_empty_slot(pos, rot, velocity, ACTOR_GREEN_SHELL);
+    if (index < 0) return false;
+    struct ShellActor* shell = (struct ShellActor*) GET_ACTOR(index);
+    copy_collision(&player->collision, &shell->unk30);
+    actor_terrain_collision(&shell->unk30, shell->boundingBoxSize + 1.0f,
+                            shell->pos[0], shell->pos[1], shell->pos[2],
+                            player->pos[0], player->pos[1], player->pos[2]);
+    func_802B4E30((struct Actor*)shell);
+    shell->state = MOVING_SHELL;
+    shell->playerId = playerId;
+    shell->rotVelocity = 0;
+    shell->rotAngle = 0;
+    shell->someTimer = 0x001E;
+    add_green_shell_in_unexpired_actor_list(index);
+    func_800C9060(playerId, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x04));
+    return true;
+}
+
+static void start_special_green_item(Player* player, const struct Controller* controller) {
+    const s32 playerId = player - gPlayerOne;
+    if (playerId < 0 || playerId >= MAX_HUMAN_PLAYERS) return;
+    if (sGreenShellBursts[playerId].remaining > 0) return;
+    if (player->currentItemCopy == ITEM_GREEN_SHELL_SCATTER) {
+        bool fired = false;
+        // Three evenly spaced directions: front, rear left and rear right.
+        const s16 angles[] = { 0, 0x5555, -0x5555 };
+        for (s32 i = 0; i < 3; ++i) {
+            if (fire_special_green_shell(player, angles[i])) fired = true;
+        }
+        if (fired) ItemUse_Consume(playerId);
+    } else if (player->currentItemCopy == ITEM_GREEN_SHELL_BURST) {
+        const s16 direction = controller->rawStickY < THROW_SHELL_BACKWARDS ? (s16)0x8000 : 0;
+        if (!fire_special_green_shell(player, direction)) return;
+        sGreenShellBursts[playerId] = (GreenShellBurst){
+            GREEN_SHELL_BURST_COUNT - 1, GREEN_SHELL_BURST_INTERVAL, direction
+        };
+    }
+}
+
+// Return true while processing a burst to suppress a second activation in
+// the same frame, including the frame that consumes the completed pickup.
+static bool update_green_shell_burst(Player* player) {
+    const s32 playerId = player - gPlayerOne;
+    if (playerId < 0 || playerId >= MAX_HUMAN_PLAYERS) return false;
+    GreenShellBurst* burst = &sGreenShellBursts[playerId];
+    if (burst->remaining <= 0) return false;
+    if (player->currentItemCopy != ITEM_GREEN_SHELL_BURST ||
+        !(player->type & PLAYER_EXISTS) || (player->type & PLAYER_CINEMATIC_MODE) ||
+        !ItemRules_Active()) {
+        *burst = (GreenShellBurst){ 0 };
+        return false;
+    }
+    if (prevent_item_use(player)) return true;
+    if (--burst->delay <= 0) {
+        // If every slot is occupied by a held shell, wait for a free slot.
+        if (fire_special_green_shell(player, burst->direction)) {
+            if (--burst->remaining == 0) {
+                ItemUse_Consume(playerId);
+                return true;
+            }
+        }
+        burst->delay = GREEN_SHELL_BURST_INTERVAL;
+    }
+    return true;
+}
+
 // Handles item use
 void player_use_item(Player* player) {
     s32 playerId = player - gPlayerOne;
 
     switch (player->currentItemCopy) {
+        case ITEM_GREEN_SHELL_SCATTER:
+        case ITEM_GREEN_SHELL_BURST:
+            if (playerId >= 0 && playerId < MAX_HUMAN_PLAYERS)
+                start_special_green_item(player, &gControllers[playerId]);
+            return;
         case ITEM_GREEN_SHELL:
             if (use_green_shell_item(player) < 0) return;
             break;
@@ -999,10 +1102,12 @@ void check_player_use_item(void) {
     struct Controller* controller;
     struct Controller* loopController;
 
+    BananaOptions_EnforceLimit();
     const s32 humanCount = LocalMP_IsActive() ? LocalMP_Count() : 4;
     for (player = &gPlayers[0], loopController = &gControllers[0], target = &gControllers[humanCount]; loopController != target;
          player++, loopController++) {
         controller = loopController;
+        if (update_green_shell_burst(player)) continue;
         if (prevent_item_use(player) == false) {
             if ((player->type & PLAYER_INVISIBLE_OR_BOMB) != 0) {
                 if ((player - gPlayerTwo) == 0) {
@@ -1020,7 +1125,12 @@ void check_player_use_item(void) {
                 ((player->type & PLAYER_START_SEQUENCE) == 0)) {
                 if ((controller->buttonPressed & Z_TRIG) != 0 && !item_use_waits_for_bundle(player)) {
                     controller->buttonPressed &= ~Z_TRIG;
-                    player_use_item(player);
+                    if (player->currentItemCopy == ITEM_GREEN_SHELL_SCATTER ||
+                        player->currentItemCopy == ITEM_GREEN_SHELL_BURST) {
+                        start_special_green_item(player, controller);
+                    } else {
+                        player_use_item(player);
+                    }
                 }
             }
         }

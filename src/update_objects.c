@@ -79,6 +79,8 @@ Vtx D_800E44B0[] = {
     { { { -24, 20, 0 }, 0, { 3008, 2496 }, { 0xFF, 0xFF, 0xFF, 0xFF } } },
 };
 
+#include "special_shell_icons.h"
+
 const char* gItemWindowTLUTs[] = { common_tlut_item_window_none,
                                    common_tlut_item_window_banana,
                                    common_tlut_item_window_banana_bunch,
@@ -94,7 +96,9 @@ const char* gItemWindowTLUTs[] = { common_tlut_item_window_none,
                                    common_tlut_item_window_mushroom,
                                    common_tlut_item_window_double_mushroom,
                                    common_tlut_item_window_triple_mushroom,
-                                   common_tlut_item_window_super_mushroom };
+                                   common_tlut_item_window_super_mushroom,
+                                   (const char*)sSpecialShellTLUT,
+                                   (const char*)sSpecialShellTLUT };
 
 const char* gItemWindowTextures[] = { common_texture_item_window_none,
                                       common_texture_item_window_banana,
@@ -111,7 +115,9 @@ const char* gItemWindowTextures[] = { common_texture_item_window_none,
                                       common_texture_item_window_mushroom,
                                       common_texture_item_window_double_mushroom,
                                       common_texture_item_window_triple_mushroom,
-                                      common_texture_item_window_super_mushroom };
+                                      common_texture_item_window_super_mushroom,
+                                      (const char*)sScatterShellTexture,
+                                      (const char*)sBurstShellTexture };
 
 u16* gHudLapTextures[] = { common_texture_hud_lap_1_on_3, common_texture_hud_lap_2_on_3,
                            common_texture_hud_lap_3_on_3 };
@@ -2400,6 +2406,8 @@ const char* ItemUse_MultiplierCVar(s32 item) {
         [ITEM_DOUBLE_MUSHROOM] = "gItemUse.DoubleMushroom",
         [ITEM_TRIPLE_MUSHROOM] = "gItemUse.TripleMushroom",
         [ITEM_SUPER_MUSHROOM] = "gItemUse.GoldenMushroom",
+        [ITEM_GREEN_SHELL_SCATTER] = "gItemUse.ScatterGreenShell",
+        [ITEM_GREEN_SHELL_BURST] = "gItemUse.BurstGreenShell",
     };
     return item > ITEM_NONE && item < ITEM_MAX ? cvars[item] : NULL;
 }

@@ -19,6 +19,12 @@
 #define SHELL_LIMIT_MIN 8
 #define SHELL_LIMIT_MAX 128
 #define SHELL_LIMIT_DEFAULT 21
+#define CVAR_SPECIAL_GREEN_SHELLS "gItemPower.SpecialGreenShells"
+#define CVAR_BANANA_LIMIT "gItemPower.BananaLimit"
+#define BANANA_LIMIT_MIN 10
+#define BANANA_LIMIT_MAX 128
+#define BANANA_LIMIT_DEFAULT 64
+void BananaOptions_EnforceLimit(void);
 f32 ShellOptions_Speed(s16 type);
 void actor_init(struct Actor*, Vec3f, Vec3s, Vec3f, s16);
 void actor_not_rendered(Camera*, struct Actor*);
