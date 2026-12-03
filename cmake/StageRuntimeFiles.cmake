@@ -5,3 +5,7 @@ endif()
 file(MAKE_DIRECTORY "${DESTINATION_DIR}")
 file(COPY "${SOURCE_DIR}/config.yml" "${SOURCE_DIR}/yamls"
           "${SOURCE_DIR}/meta" DESTINATION "${DESTINATION_DIR}")
+
+# Desktop audio loader resolves this directory relative to the application.
+file(COPY "${SOURCE_DIR}/android/app/src/main/assets/kamehameha"
+          DESTINATION "${DESTINATION_DIR}")

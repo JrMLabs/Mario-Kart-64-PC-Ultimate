@@ -3,26 +3,88 @@ name: Windows Validation
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-dev-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-2022
-    strategy:
-      matrix:
-        config: [Release, Debug]
-        arch: [x64, Win32]
+    timeout-minutes: 90
+    env:
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/.vcpkg-cache,readwrite
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          fetch-tags: true
           submodules: recursive
-      - name: Build
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/cache/restore@v4
+        id: dependency-cache
+        with:
+          path: .vcpkg-cache
+          key: windows-dev-deps-${{ hashFiles('vcpkg.json', 'cmake/TorchExternalFixes.cmake') }}
+
+      - name: Configure Windows x64 Release
+        shell: pwsh
         run: |
-          cmake -S . -B "build/x64" -G "Visual Studio 17 2022" -T v143 -A ${{ matrix.arch }} -DCMAKE_BUILD_TYPE=${{ matrix.config }}
-          cmake --build ./build/x64 --config ${{ matrix.config }} --parallel 10
-      - name: Upload build
+          New-Item -ItemType Directory -Force .vcpkg-cache | Out-Null
+          cmake -S . -B build -G "Visual Studio 17 2022" -T v143 -A x64 -DCMAKE_BUILD_TYPE=Release -DENABLE_VCPKG=ON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/cache/save@v4
+        if: steps.dependency-cache.outputs.cache-hit != 'true'
+        with:
+          path: .vcpkg-cache
+          key: ${{ steps.dependency-cache.outputs.cache-primary-key }}
+
+      - name: Generate port resources
+        run: cmake --build build --config Release --target GenerateO2R --parallel 3
+
+      - name: Build Windows game
+        run: cmake --build build --config Release --parallel 3
+
+      - name: Stage Windows package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build/Release/Spaghettify.exe,build/spaghetti.o2r,config.yml -Destination dist
+          Copy-Item yamls,meta,android/app/src/main/assets/kamehameha -Destination dist -Recurse
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/mdqinc/SDL_GameControllerDB/master/gamecontrollerdb.txt" -OutFile dist/gamecontrollerdb.txt
+          $releaseZip = Join-Path $env:RUNNER_TEMP "ultimate-v097.zip"
+          curl.exe --fail --location --retry 3 "https://github.com/Ricky69Gameplays69Caballo/Mario-Kart-64-PC-Ultimate/releases/download/v0.97/Mario-Kart-64-PC-Ultimate-v0.97-windows-x64.zip" --output $releaseZip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python android/scripts/stage-ultimate-mods.py $releaseZip dist/mods
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item docs/WINDOWS-DEV.md -Destination dist/README-Windows.md
+          git rev-parse HEAD | Set-Content -Encoding utf8 dist/build-commit.txt
+
+      - name: Verify package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $required = @('Spaghettify.exe','spaghetti.o2r','config.yml','meta/mods.toml','gamecontrollerdb.txt','kamehameha/kame_charge.mp3','kamehameha/basicbeam_fire.mp3','mods/AmpedUpExtras.o2r','mods/revision.txt')
+          foreach ($file in $required) {
+            $p = Join-Path dist $file
+            if (!(Test-Path -LiteralPath $p -PathType Leaf) -or (Get-Item -LiteralPath $p).Length -eq 0) { throw "Missing or empty file: $p" }
+          }
+          if (@(Get-ChildItem dist/mods -File -Filter *.o2r).Count -ne 19) { throw 'Expected 19 Ultimate packs' }
+          if (@(Get-ChildItem dist/yamls/us -Recurse -File -Filter *.yml).Count -eq 0) { throw 'Missing US asset definitions' }
+          if (@(Get-ChildItem dist -Recurse -File | Where-Object { $_.Name -ieq 'mk64.o2r' -or $_.Extension -in '.z64','.n64','.v64','.sav' }).Count -ne 0) { throw 'Original game or personal data found in package' }
+
+      - name: Upload Windows x64 package
         uses: actions/upload-artifact@v4
         with:
-          name: spaghetti-windows-${{ matrix.arch }}-${{ matrix.config }}
-          path: ./build/x64/${{ matrix.config }}
-          retention-days: 1
+          name: Mario-Kart-64-Ultimate-Windows-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
