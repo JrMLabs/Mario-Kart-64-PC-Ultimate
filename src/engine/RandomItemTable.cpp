@@ -78,6 +78,17 @@ uint8_t RandomItemTable::Roll(uint32_t rank, bool excludeLightning, bool special
             }
         }
     }
+    if (specialItems && gModeSelection != BATTLE) {
+        uint32_t blueWeight = 0;
+        bool present = false;
+        for (const auto& entry : itemList) {
+            if (entry.Id == ITEM_BLUE_SPINY_SHELL && !IsBlacklisted(entry.Id))
+                blueWeight += entry.Weight;
+            if (entry.Id == ITEM_BONUS_TRAIN) present = true;
+        }
+        if (blueWeight && !present)
+            itemList.push_back(ItemEntry{(uint32_t)ITEM_BONUS_TRAIN, blueWeight, 0.0f});
+    }
     if (itemList.empty()) {
         printf("[ItemTables] [Roll] itemList empty. Giving player a none item\n");
         return ITEM_NONE;

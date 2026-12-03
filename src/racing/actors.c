@@ -2495,6 +2495,7 @@ void render_course_actors(ScreenContext* screen) {
         render_palm_trees(camera, sBillBoardMtx);
     }
     Kamehameha_Render();
+    BonusTrain_Render(camera);
 }
 
 void update_course_actors(void) {

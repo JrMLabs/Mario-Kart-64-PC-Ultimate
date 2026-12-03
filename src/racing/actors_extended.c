@@ -806,10 +806,12 @@ typedef struct {
 static GreenShellBurst sGreenShellBursts[MAX_HUMAN_PLAYERS];
 
 #include "kamehameha.inc.h"
+#include "bonus_train.inc.h"
 
 void SpecialShell_Reset(void) {
     KameAudio_StopAll();
     memset(sKame, 0, sizeof(sKame));
+    memset(sBonusTrain, 0, sizeof(sBonusTrain));
     for (s32 i = 0; i < MAX_HUMAN_PLAYERS; ++i) {
         sGreenShellBursts[i] = (GreenShellBurst){ 0 };
     }
@@ -900,6 +902,9 @@ void player_use_item(Player* player) {
     s32 playerId = player - gPlayerOne;
 
     switch (player->currentItemCopy) {
+        case ITEM_BONUS_TRAIN:
+            if (start_bonus_train(player)) ItemUse_Consume(playerId);
+            return;
         case ITEM_KAMEHAMEHA:
             start_kamehameha(player);
             return;
@@ -986,6 +991,7 @@ void check_player_use_item(void) {
     struct Controller* loopController;
 
     BananaOptions_EnforceLimit();
+    update_bonus_trains();
     const s32 humanCount = LocalMP_IsActive() ? LocalMP_Count() : 4;
     for (player = &gPlayers[0], loopController = &gControllers[0], target = &gControllers[humanCount]; loopController != target;
          player++, loopController++) {

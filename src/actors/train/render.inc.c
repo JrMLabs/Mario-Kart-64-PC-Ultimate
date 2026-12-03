@@ -450,3 +450,35 @@ void render_actor_train_passenger_car(Camera* camera, struct TrainCar* actor) {
     gSPPopMatrix(gDisplayListHead++, G_MTX_MODELVIEW);
     gSPSetGeometryMode(gDisplayListHead++, G_CULL_BACK);
 }
+
+/* Shared custom mesh, usable on any course without Kalimari track assets. */
+void RenderBonusTrainCar(Camera* camera, Vec3f pos, s16 yaw, s16 pitch, bool engine, f32 scale) {
+    const f32 distance = is_within_render_distance(camera->pos, pos, camera->rot[1], 2500.0f,
+                                                    camera->fieldOfView, 2250000.0f);
+    if (distance < 0.0f && !CVarGetInteger("gNoCulling", 0)) return;
+    Mat4 matrix;
+    Vec3s rotation = {pitch, yaw, 0};
+    mtxf_pos_rotation_xyz(matrix, pos, rotation);
+    for (s32 i=0;i<3;++i) for(s32 j=0;j<3;++j) matrix[i][j]*=scale;
+    if (!render_set_position(matrix, 0)) return;
+    gDPPipeSync(gDisplayListHead++);
+    gSPTexture(gDisplayListHead++, 0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_OFF);
+    gSPSetGeometryMode(gDisplayListHead++, G_ZBUFFER | G_SHADE | G_SHADING_SMOOTH);
+    gSPClearGeometryMode(gDisplayListHead++, G_LIGHTING | G_CULL_BACK | G_CULL_FRONT);
+    gDPSetOtherMode(gDisplayListHead++,
+        G_AD_NOTPATTERN | G_CD_MAGICSQ | G_CK_NONE | G_TC_FILT | G_TF_BILERP | G_TT_NONE |
+        G_TL_TILE | G_TD_CLAMP | G_TP_PERSP | G_CYC_1CYCLE | G_PM_NPRIMITIVE,
+        G_AC_NONE | G_ZS_PIXEL | G_RM_AA_ZB_OPA_SURF | G_RM_AA_ZB_OPA_SURF2);
+    gDPSetCombineMode(gDisplayListHead++, G_CC_SHADE, G_CC_SHADE);
+    if (engine) {
+        draw_captrain_euro4001();
+        draw_captrain_euro4001_textures();
+    } else {
+        draw_captrain_freight_wagon();
+        draw_freight_vittel_mark();
+    }
+    gDPPipeSync(gDisplayListHead++);
+    gSPSetGeometryMode(gDisplayListHead++, G_CULL_BACK);
+    gSPTexture(gDisplayListHead++, 0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_ON);
+    gDPSetCombineMode(gDisplayListHead++, G_CC_MODULATEIA, G_CC_MODULATEIA);
+}

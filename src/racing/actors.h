@@ -9,6 +9,7 @@
 
 // Latched when Kalimari Desert starts, so rendering and train spacing agree.
 extern bool gCaptrainFreightActive;
+void RenderBonusTrainCar(Camera* camera, Vec3f pos, s16 yaw, s16 pitch, bool engine, f32 scale);
 
 /** @cond */
 

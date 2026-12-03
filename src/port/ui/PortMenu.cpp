@@ -619,7 +619,7 @@ void PortMenu::AddEnhancements() {
     AddWidget(path, "Test items with L", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ITEM_TEST_CYCLE)
         .Options(CheckboxOptions().DefaultValue(true)
-            .Tooltip("Press L once to immediately select the next item without a box. Z uses it normally. Cycles all items in races; no Kamehameha in Battle. Disabled in Time Trials."));
+            .Tooltip("Press L once to immediately select the next item without a box. Z uses it normally. Cycles all items in races; no Kamehameha or freight train in Battle. Disabled in Time Trials."));
     AddWidget(path, "Instant item box respawn", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ITEM_BOX_INSTANT)
         .Options(CheckboxOptions().DefaultValue(false)
@@ -636,6 +636,7 @@ void PortMenu::AddEnhancements() {
         { ITEM_GIANT_BANANA, "Giant banana" },
         { ITEM_GIANT_BANANA_BUNCH, "Giant banana bunch (5)" },
         { ITEM_KAMEHAMEHA, "Kamehameha" },
+        { ITEM_BONUS_TRAIN, "Freight train" },
         { ITEM_GREEN_SHELL, "Green shell" },
         { ITEM_TRIPLE_GREEN_SHELL, "Five green shells" },
         { ITEM_GREEN_SHELL_SCATTER, "Green shell scatter (10)" },
