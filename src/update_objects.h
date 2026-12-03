@@ -192,6 +192,7 @@ void func_8007AA44(s32);
 void func_8007ABFC(s32, s32);
 #define CVAR_ITEM_USE_MULTIPLIER "gItemUseMultiplier"
 #define ITEM_USE_MULTIPLIER_MAX 10
+const char* ItemUse_MultiplierCVar(s32 item);
 void ItemUse_ResetMultipliers(void);
 bool ItemUse_IsRepeating(s32 playerId, s32 item);
 void ItemUse_Consume(s32 playerId);

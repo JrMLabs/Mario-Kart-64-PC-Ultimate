@@ -2359,6 +2359,7 @@ void func_8007ABFC(s32 playerId, s32 itemId) {
 
 struct ItemUseRepeats {
     s16 item;
+    s16 mushroomBundle;
     s32 remaining;
     s32 queuedBoos;
 };
@@ -2371,9 +2372,32 @@ void ItemUse_ResetMultipliers(void) {
     }
 }
 
-static s32 item_use_multiplier(void) {
-    if (gGamestate != RACING || gDemoMode || gModeSelection == TIME_TRIALS) return 1;
-    const s32 multiplier = CVarGetInteger(CVAR_ITEM_USE_MULTIPLIER, 1);
+const char* ItemUse_MultiplierCVar(s32 item) {
+    static const char* const cvars[ITEM_MAX] = {
+        [ITEM_BANANA] = "gItemUse.Banana",
+        [ITEM_BANANA_BUNCH] = "gItemUse.BananaBunch",
+        [ITEM_GREEN_SHELL] = "gItemUse.GreenShell",
+        [ITEM_TRIPLE_GREEN_SHELL] = "gItemUse.TripleGreenShell",
+        [ITEM_RED_SHELL] = "gItemUse.RedShell",
+        [ITEM_TRIPLE_RED_SHELL] = "gItemUse.TripleRedShell",
+        [ITEM_BLUE_SPINY_SHELL] = "gItemUse.BlueShell",
+        [ITEM_THUNDERBOLT] = "gItemUse.Lightning",
+        [ITEM_FAKE_ITEM_BOX] = "gItemUse.FakeItemBox",
+        [ITEM_STAR] = "gItemUse.Star",
+        [ITEM_BOO] = "gItemUse.Boo",
+        [ITEM_MUSHROOM] = "gItemUse.Mushroom",
+        [ITEM_DOUBLE_MUSHROOM] = "gItemUse.DoubleMushroom",
+        [ITEM_TRIPLE_MUSHROOM] = "gItemUse.TripleMushroom",
+        [ITEM_SUPER_MUSHROOM] = "gItemUse.GoldenMushroom",
+    };
+    return item > ITEM_NONE && item < ITEM_MAX ? cvars[item] : NULL;
+}
+
+static s32 item_use_multiplier(s32 item) {
+    if (!ItemRules_Active()) return 1;
+    const char* cvar = ItemUse_MultiplierCVar(item);
+    const s32 override = cvar ? CVarGetInteger(cvar, 0) : 0;
+    const s32 multiplier = override > 0 ? override : CVarGetInteger(CVAR_ITEM_USE_MULTIPLIER, 1);
     return MAX(1, MIN(ITEM_USE_MULTIPLIER_MAX, multiplier));
 }
 
@@ -2394,7 +2418,7 @@ static void consume_item(s32 playerId) {
     if (itemWindow->currentItem == ITEM_SUPER_MUSHROOM) {
         if (func_80072354(objectIndex, 2) != 0) {
             func_800722A4(objectIndex, 2);
-            itemWindow->goldenMushroomTimer = 0x0258 * item_use_multiplier();
+            itemWindow->goldenMushroomTimer = 0x0258 * item_use_multiplier(ITEM_SUPER_MUSHROOM);
             func_800726CC(objectIndex, 0x00000032);
         }
         if (itemWindow->goldenMushroomTimer == 0) {
@@ -2418,7 +2442,13 @@ void ItemUse_Consume(s32 playerId) {
     struct ItemUseRepeats* repeats = &sItemUseRepeats[playerId];
     if (item != ITEM_NONE && item != ITEM_SUPER_MUSHROOM && window->currentItem == item) {
         if (repeats->item != item) {
-            const s32 multiplier = item_use_multiplier();
+            const bool mushroom = item >= ITEM_MUSHROOM && item <= ITEM_TRIPLE_MUSHROOM;
+            if (item == ITEM_DOUBLE_MUSHROOM || item == ITEM_TRIPLE_MUSHROOM) {
+                if (repeats->mushroomBundle == ITEM_NONE) repeats->mushroomBundle = item;
+            }
+            // Keep the pickup's multiplier as the bundle counts down to one mushroom.
+            const s32 original = mushroom && repeats->mushroomBundle != ITEM_NONE ? repeats->mushroomBundle : item;
+            const s32 multiplier = item_use_multiplier(original);
             if (multiplier > 1) {
                 repeats->item = item;
                 repeats->remaining = multiplier - 1;
@@ -2436,6 +2466,7 @@ void ItemUse_Consume(s32 playerId) {
     }
     repeats->item = ITEM_NONE;
     repeats->remaining = 0;
+    if (item != ITEM_DOUBLE_MUSHROOM && item != ITEM_TRIPLE_MUSHROOM) repeats->mushroomBundle = ITEM_NONE;
     consume_item(playerId);
 }
 
@@ -2517,6 +2548,7 @@ s32 func_8007B040(s32 objectIndex, s32 playerId) {
             gObjectList[temp_a0].type = 0;
             sp38->currentItemCopy = 0;
             sItemUseRepeats[temp_v1].item = ITEM_NONE;
+            sItemUseRepeats[temp_v1].mushroomBundle = ITEM_NONE;
             sItemUseRepeats[temp_v1].remaining = 0;
             if (func_80072320(temp_a0, 2) != 0) {
                 func_800722CC(temp_a0, 2);
@@ -2532,6 +2564,7 @@ void func_8007B254(s32 objectIndex, s32 arg1) {
     s8 test; // why?
 
     sItemUseRepeats[arg1].item = ITEM_NONE;
+    sItemUseRepeats[arg1].mushroomBundle = ITEM_NONE;
     sItemUseRepeats[arg1].remaining = 0;
     func_80072428(objectIndex);
     gObjectList[objectIndex].state = 2;

@@ -509,12 +509,16 @@ void func_8008D3B0(Player* player, UNUSED s8 arg1) {
     player->kartProps &= ~DRIVING_SPINOUT;
 }
 
+bool ItemRules_Active(void) {
+    return gGamestate == RACING && !gDemoMode && gModeSelection != TIME_TRIALS;
+}
+
 /**
  * Reads an item power option. Only applies during a real race (not demos or time trials, so records
  * stay comparable) and is clamped so a hand-edited config cannot push physics out of range.
  */
 static f32 item_power(const char* cvar, f32 max) {
-    if (gGamestate != RACING || gDemoMode || gModeSelection == TIME_TRIALS) {
+    if (!ItemRules_Active()) {
         return 1.0f;
     }
     const f32 value = CVarGetFloat(cvar, 1.0f);
@@ -946,9 +950,11 @@ void apply_lightning_effect(Player* player, s8 arg1) {
             func_800C90F4(arg1, (player->characterId * 0x10) + 0x29008005);
         }
         if ((player->unk_0B0 >= 0) && (player->unk_0B0 < 0x1CC)) {
-            move_f32_towards(&player->size, 0.7f, 0.1f);
+            const bool mini = ItemRules_Active() && CVarGetInteger(CVAR_ITEM_LIGHTNING_MINI, 0);
+            move_f32_towards(&player->size, mini ? 0.35f : 0.7f, 0.1f);
             move_f32_towards(&player->boundingBoxSize,
-                             (f32) ((f64) gKartBoundingBoxSizeTable[player->characterId] * 0.9), 0.1f);
+                             (f32) ((f64) gKartBoundingBoxSizeTable[player->characterId] * (mini ? 0.75 : 0.9)),
+                             0.1f);
         } else {
             remove_lightning_effect(player, arg1);
             if (player->type & PLAYER_HUMAN) {
@@ -1479,7 +1485,8 @@ void func_8008F86C(Player* player, s8 arg1) {
 void apply_boo_effect(Player* player, s8 playerIndex) {
     s32 time_elapsed;
     time_elapsed = ((s32) gCourseTimer) - gPlayerBooEffectStartTime[playerIndex];
-    if (time_elapsed < BOO_EFFECT_DURATION) {
+    const s32 duration = (s32)(BOO_EFFECT_DURATION * item_power(CVAR_ITEM_POWER_BOO_TIME, ITEM_POWER_BOO_TIME_MAX));
+    if (time_elapsed < duration) {
         player->alpha -= ALPHA_CHANGE_SMALL;
 
         if (player->alpha <= ALPHA_BOO_EFFECT) {

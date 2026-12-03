@@ -12,7 +12,6 @@
 #include "ResolutionEditor.h"
 #include "port/LocalMultiplayer.h"
 #include "port/MultiplayerDisplays.h"
-#include "update_objects.h"
 
 #include "engine/tracks/Track.h"
 #include "engine/tracks/KalimariDesert.h"
@@ -28,6 +27,7 @@ extern s32 gMenuSelection;
 #include "audio/external.h"
 #include "defines.h"
 #include "effects.h"
+#include "update_objects.h"
 #include "save.h"
 }
 
@@ -603,13 +603,36 @@ void PortMenu::AddEnhancements() {
 
     AddRulesets();
 
-    path = { "Enhancements", "Cheats", SECTION_COLUMN_1 };
-    AddSidebarEntry("Enhancements", "Cheats", 3);
-    AddWidget(path, "Item uses: x%d", WIDGET_CVAR_SLIDER_INT)
+    path = { "Enhancements", "Bonus", SECTION_COLUMN_1 };
+    AddSidebarEntry("Enhancements", "Bonus", 1);
+    AddWidget(path, "Default item uses: x%d", WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_ITEM_USE_MULTIPLIER)
         .Options(IntSliderOptions().Min(1).Max(ITEM_USE_MULTIPLIER_MAX).Step(1).DefaultValue(1).Tooltip(
             "Use each human player's pickup multiple times. Bundles refill after use. "
             "Golden mushrooms last longer. Applies in local Grand Prix, VS and Battle."));
+    AddWidget(path, "Uses per pickup. Set 0 to use the default. Golden mushroom scales its duration.", WIDGET_TEXT);
+    constexpr std::pair<ITEMS, const char*> items[] = {
+        { ITEM_BANANA, "Banana" },
+        { ITEM_BANANA_BUNCH, "Banana bunch" },
+        { ITEM_GREEN_SHELL, "Green shell" },
+        { ITEM_TRIPLE_GREEN_SHELL, "Triple green shells" },
+        { ITEM_RED_SHELL, "Red shell" },
+        { ITEM_TRIPLE_RED_SHELL, "Triple red shells" },
+        { ITEM_BLUE_SPINY_SHELL, "Blue shell" },
+        { ITEM_THUNDERBOLT, "Lightning" },
+        { ITEM_FAKE_ITEM_BOX, "Fake item box" },
+        { ITEM_STAR, "Star" },
+        { ITEM_BOO, "Boo" },
+        { ITEM_MUSHROOM, "Mushroom" },
+        { ITEM_DOUBLE_MUSHROOM, "Double mushrooms" },
+        { ITEM_TRIPLE_MUSHROOM, "Triple mushrooms" },
+        { ITEM_SUPER_MUSHROOM, "Golden mushroom duration" },
+    };
+    for (const auto& [item, label] : items) {
+        AddWidget(path, label, WIDGET_CVAR_SLIDER_INT)
+            .CVar(ItemUse_MultiplierCVar(item))
+            .Options(IntSliderOptions().Min(0).Max(ITEM_USE_MULTIPLIER_MAX).DefaultValue(0));
+    }
     AddWidget(path, "Mushroom boost power: x%.1f", WIDGET_CVAR_SLIDER_FLOAT)
         .CVar(CVAR_ITEM_POWER_BOOST)
         .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_BOOST_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f").Tooltip(
@@ -628,6 +651,19 @@ void PortMenu::AddEnhancements() {
         .CVar(CVAR_ITEM_POWER_STAR_TIME)
         .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_STAR_TIME_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f").Tooltip(
             "Multiplies how long the star lasts."));
+    AddWidget(path, "Boo invisibility: x%.1f", WIDGET_CVAR_SLIDER_FLOAT)
+        .CVar(CVAR_ITEM_POWER_BOO_TIME)
+        .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_BOO_TIME_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f")
+            .Tooltip("Stay invisible longer after using Boo."));
+    AddWidget(path, "Pinball green shells", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ITEM_GREEN_SHELL_PINBALL)
+        .Options(CheckboxOptions().DefaultValue(false).Tooltip("Green shells speed up when they bounce off walls."));
+    AddWidget(path, "Lightning: miniature karts", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_ITEM_LIGHTNING_MINI)
+        .Options(CheckboxOptions().DefaultValue(false).Tooltip("Lightning makes affected karts shrink to about a third of their size."));
+
+    path = { "Enhancements", "Cheats", SECTION_COLUMN_1 };
+    AddSidebarEntry("Enhancements", "Cheats", 3);
     AddWidget(path, "Skip to Grand Prix finale", WIDGET_BUTTON)
         .PreFunc([](WidgetInfo& info) {
             info.options->disabled = !LocalMP_CanSkipGrandPrixFinale();

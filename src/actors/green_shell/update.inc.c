@@ -2,6 +2,8 @@
 #include <main.h>
 #include <code_800029B0.h>
 #include <defines.h>
+#include <math.h>
+#include "effects.h"
 #include "racing/collision.h"
 #include "port/Game.h"
 
@@ -155,6 +157,16 @@ void update_actor_green_shell(struct ShellActor* shell) {
             func_802B4E30((struct Actor*) shell);
             if ((shell->unk30.surfaceDistance[0] < 0.0f) || (shell->unk30.surfaceDistance[1] < 0.0f)) {
                 shell_collision(&shell->unk30, shell->velocity);
+                if (ItemRules_Active() && CVarGetInteger(CVAR_ITEM_GREEN_SHELL_PINBALL, 0)) {
+                    const f32 x = shell->velocity[0];
+                    const f32 z = shell->velocity[2];
+                    const f32 speedSquared = x * x + z * z;
+                    if (speedSquared > 0.0f && speedSquared < 14.0f * 14.0f) {
+                        const f32 scale = MIN(1.15f, 14.0f / sqrtf(speedSquared));
+                        shell->velocity[0] *= scale;
+                        shell->velocity[2] *= scale;
+                    }
+                }
                 func_800C98B8(shell->pos, shell->velocity, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x54));
                 shell->flags |= 0x80;
             }
