@@ -103,7 +103,6 @@ extern s16 D_8015F6F6;
 extern u16 D_8015F6F8;
 extern s16 D_8015F6FA;
 extern s16 D_8015F6FC;
-extern u16 gNumSpawnedShells;
 
 extern u16 D_8015F700;
 extern u16 D_8015F702;

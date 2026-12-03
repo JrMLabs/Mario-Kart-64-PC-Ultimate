@@ -28,6 +28,7 @@ extern s32 gMenuSelection;
 #include "audio/external.h"
 #include "defines.h"
 #include "effects.h"
+#include "racing/actors.h"
 #include "update_objects.h"
 #include "save.h"
 }
@@ -669,6 +670,28 @@ void PortMenu::AddEnhancements() {
         .CVar(CVAR_ITEM_POWER_BOO_TIME)
         .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_BOO_TIME_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f")
             .Tooltip("Stay invisible longer after using Boo."));
+    constexpr std::pair<const char*, const char*> shellSpeeds[] = {
+        { "Green shell speed: x%.1f", CVAR_GREEN_SHELL_SPEED },
+        { "Red shell speed: x%.1f", CVAR_RED_SHELL_SPEED },
+        { "Blue shell speed: x%.1f", CVAR_BLUE_SHELL_SPEED },
+    };
+    for (const auto& [label, cvar] : shellSpeeds) {
+        AddWidget(path, label, WIDGET_CVAR_SLIDER_FLOAT).CVar(cvar)
+            .Options(FloatSliderOptions().Min(SHELL_SPEED_MIN).Max(SHELL_SPEED_MAX).Step(0.1f)
+                .DefaultValue(1.0f).Format("%.1f"));
+    }
+    AddWidget(path, "Red shells follow the track", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_RED_SHELL_GUIDANCE)
+        .Options(CheckboxOptions().DefaultValue(false)
+            .Tooltip("Follow track waypoints in races and aim directly only when close to the target."));
+    AddWidget(path, "Maximum live shells: %d", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_SHELL_LIMIT)
+        .Options(IntSliderOptions().Min(SHELL_LIMIT_MIN).Max(SHELL_LIMIT_MAX).DefaultValue(SHELL_LIMIT_DEFAULT)
+            .Tooltip("Includes fired, held and orbiting shells. At the limit, the oldest fired shells make room."));
+    AddWidget(path, "Full CPU hit physics off-screen", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_CPU_IMPACT_PHYSICS)
+        .Options(CheckboxOptions().DefaultValue(true)
+            .Tooltip("CPU karts tumble and get knocked into the air even when no camera is looking at them."));
     AddWidget(path, "Pinball green shells", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ITEM_GREEN_SHELL_PINBALL)
         .Options(CheckboxOptions().DefaultValue(false).Tooltip("Green shells speed up when they bounce off walls."));

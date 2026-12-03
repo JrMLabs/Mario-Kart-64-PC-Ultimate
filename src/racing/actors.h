@@ -9,7 +9,17 @@
 
 /** @cond */
 
-void cleanup_red_and_green_shells(struct ShellActor*);
+#define CVAR_GREEN_SHELL_SPEED "gItemPower.GreenShellSpeed"
+#define CVAR_RED_SHELL_SPEED "gItemPower.RedShellSpeed"
+#define CVAR_BLUE_SHELL_SPEED "gItemPower.BlueShellSpeed"
+#define CVAR_RED_SHELL_GUIDANCE "gItemPower.RedShellGuidance"
+#define CVAR_SHELL_LIMIT "gItemPower.ShellLimit"
+#define SHELL_SPEED_MIN 0.5f
+#define SHELL_SPEED_MAX 2.0f
+#define SHELL_LIMIT_MIN 8
+#define SHELL_LIMIT_MAX 128
+#define SHELL_LIMIT_DEFAULT 21
+f32 ShellOptions_Speed(s16 type);
 void actor_init(struct Actor*, Vec3f, Vec3s, Vec3f, s16);
 void actor_not_rendered(Camera*, struct Actor*);
 void actor_rendered(Camera*, struct Actor*);

@@ -11,6 +11,7 @@
 #define CVAR_ITEM_POWER_STAR_TIME "gItemPower.StarTime"
 #define CVAR_ITEM_POWER_BOO_TIME "gItemPower.BooTime"
 #define CVAR_ITEM_LIGHTNING_MINI "gItemPower.LightningMini"
+#define CVAR_CPU_IMPACT_PHYSICS "gItemPower.CpuImpactPhysics"
 #define CVAR_ITEM_GREEN_SHELL_PINBALL "gItemPower.GreenShellPinball"
 #define ITEM_POWER_BOO_TIME_MAX 5.0f
 #define ITEM_POWER_BOOST_MAX 5.0f

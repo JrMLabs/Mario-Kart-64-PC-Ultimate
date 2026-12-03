@@ -11,6 +11,7 @@
 #include <defines.h>
 #include <macros.h>
 #include <stdio.h>
+#include <math.h>
 
 #include "code_800029B0.h"
 #include "main.h"
@@ -60,83 +61,45 @@ struct Actor* gActorHotAirBalloonItemBox;
 s8 gTLUTRedShell[512]; // tlut 256
 u16 D_802BA260;
 
-/**
- * Once the amount of spawned player red and green shell count has reached 21 or higher
- * the game will cleanup any dead red or green shells by deleting their actors.
- */
-void cleanup_red_and_green_shells(struct ShellActor* shell) {
-    size_t actorIndex;
-    struct ShellActor* compare;
+static bool is_shell_type(s16 type) {
+    return type == ACTOR_GREEN_SHELL || type == ACTOR_RED_SHELL || type == ACTOR_BLUE_SPINY_SHELL;
+}
 
-    // try finding the dead green shell
-    for (actorIndex = gNumPermanentActors; actorIndex < ACTOR_LIST_SIZE; actorIndex++) {
-        compare = (struct ShellActor*) CM_GetActor(actorIndex);
-        if ((shell != compare) && !(compare->flags & ACTOR_IS_NOT_EXPIRED) && (compare->type == ACTOR_GREEN_SHELL)) {
-            if (compare->state == MOVING_SHELL) {
-                delete_actor_in_unexpired_actor_list(actorIndex);
-            }
-            gNumSpawnedShells--;
-            destroy_actor((struct Actor*) compare);
-            return;
+f32 ShellOptions_Speed(s16 type) {
+    if (!ItemRules_Active()) return 1.0f;
+    const char* cvar = type == ACTOR_GREEN_SHELL ? CVAR_GREEN_SHELL_SPEED
+        : type == ACTOR_RED_SHELL ? CVAR_RED_SHELL_SPEED : CVAR_BLUE_SHELL_SPEED;
+    const f32 speed = CVarGetFloat(cvar, 1.0f);
+    return isfinite(speed) ? CLAMP(speed, SHELL_SPEED_MIN, SHELL_SPEED_MAX) : 1.0f;
+}
+
+static bool shell_has_been_fired(const struct Actor* actor) {
+    if (actor->type == ACTOR_GREEN_SHELL) return actor->state == MOVING_SHELL;
+    return actor->state == MOVING_SHELL || actor->state == RED_SHELL_LOCK_ON ||
+           actor->state == TRIPLE_GREEN_SHELL || actor->state == GREEN_SHELL_HIT_A_RACER ||
+           actor->state == BLUE_SHELL_LOCK_ON || actor->state == BLUE_SHELL_TARGET_ELIMINATED;
+}
+
+static bool make_room_for_shell(void) {
+    const s32 limit = ItemRules_Active() ? CLAMP(CVarGetInteger(CVAR_SHELL_LIMIT, SHELL_LIMIT_DEFAULT),
+        SHELL_LIMIT_MIN, SHELL_LIMIT_MAX) : SHELL_LIMIT_DEFAULT;
+    s32 live = 0;
+    for (size_t i = 0; i < ACTOR_LIST_SIZE; ++i) {
+        const struct Actor* actor = CM_GetActor(i);
+        if (!is_shell_type(actor->type) || !(actor->flags & 0x8000)) continue;
+        const s16 destroyed = actor->type == ACTOR_GREEN_SHELL ? GREEN_SHELL_HIT_A_RACER : DESTROYED_SHELL;
+        if (actor->state != destroyed) ++live;
+    }
+    // Actor slots are appended in spawn order. Keep held and orbiting shells
+    // intact, since they still belong to an inventory or to a triple parent.
+    for (size_t i = 0; live >= limit && i < ACTOR_LIST_SIZE; ++i) {
+        struct Actor* actor = CM_GetActor(i);
+        if (is_shell_type(actor->type) && (actor->flags & 0x8000) && shell_has_been_fired(actor)) {
+            destroy_destructable_actor(actor);
+            --live;
         }
     }
-
-    // try finding the dead red shell
-    for (actorIndex = gNumPermanentActors; actorIndex < ACTOR_LIST_SIZE; actorIndex++) {
-        compare = (struct ShellActor*) CM_GetActor(actorIndex);
-        if ((shell != compare) && !(compare->flags & ACTOR_IS_NOT_EXPIRED) && (compare->type == ACTOR_RED_SHELL)) {
-            switch (compare->state) {
-                case MOVING_SHELL:
-                case RED_SHELL_LOCK_ON:
-                case TRIPLE_GREEN_SHELL:
-                case GREEN_SHELL_HIT_A_RACER:
-                case BLUE_SHELL_LOCK_ON:
-                case BLUE_SHELL_TARGET_ELIMINATED:
-                    delete_actor_in_unexpired_actor_list(actorIndex);
-                case DESTROYED_SHELL:
-                    gNumSpawnedShells -= 1;
-                    destroy_actor((struct Actor*) compare);
-                    return;
-                default:
-                    break;
-            }
-        }
-    }
-
-    // try finding the green shell
-    for (actorIndex = gNumPermanentActors; actorIndex < ACTOR_LIST_SIZE; actorIndex++) {
-        compare = (struct ShellActor*) CM_GetActor(actorIndex);
-        if ((shell != compare) && (compare->type == ACTOR_GREEN_SHELL)) {
-            switch (compare->state) {
-                case MOVING_SHELL:
-                    delete_actor_in_unexpired_actor_list(actorIndex);
-                case DESTROYED_SHELL:
-                    gNumSpawnedShells -= 1;
-                    destroy_actor((struct Actor*) compare);
-                    return;
-            }
-        }
-    }
-
-    // try finding the red or blue shell
-    for (actorIndex = gNumPermanentActors; actorIndex < ACTOR_LIST_SIZE; actorIndex++) {
-        compare = (struct ShellActor*) CM_GetActor(actorIndex);
-        if ((shell != compare) && (compare->type == ACTOR_RED_SHELL)) {
-            switch (compare->state) {
-                case MOVING_SHELL:
-                case RED_SHELL_LOCK_ON:
-                case TRIPLE_GREEN_SHELL:
-                case GREEN_SHELL_HIT_A_RACER:
-                case BLUE_SHELL_LOCK_ON:
-                case BLUE_SHELL_TARGET_ELIMINATED:
-                    delete_actor_in_unexpired_actor_list(actorIndex);
-                case DESTROYED_SHELL:
-                    gNumSpawnedShells -= 1;
-                    destroy_actor((struct Actor*) compare);
-                    return;
-            }
-        }
-    }
+    return live < limit;
 }
 
 // Sets introductory values for a new actor (ex. Banana).
@@ -191,25 +154,14 @@ void actor_init(struct Actor* actor, Vec3f startingPos, Vec3s startingRot, Vec3f
             actor->model = common_model_flat_banana;
             break;
         case ACTOR_GREEN_SHELL:
-            gNumSpawnedShells += 1;
-            actor->unk_04 = 0;
-            actor->boundingBoxSize = 4.0f;
-            actor->flags = actor->flags | 0x4000 | 0x2000 | 0x1000;
-            if ((s32) gNumSpawnedShells >= 0x15) {
-                cleanup_red_and_green_shells((struct ShellActor*) actor);
-            }
-            break;
         case ACTOR_RED_SHELL:
-            gNumSpawnedShells += 1;
+        case ACTOR_BLUE_SPINY_SHELL:
             actor->unk_04 = 0;
             actor->boundingBoxSize = 4.0f;
-            actor->flags = actor->flags | 0x4000 | 0x2000 | 0x1000;
-            if ((s32) gNumSpawnedShells >= 0x15) {
-                cleanup_red_and_green_shells((struct ShellActor*) actor);
-            }
+            actor->flags |= 0x4000 | 0x2000 | 0x1000;
+            ((struct ShellActor*)actor)->guidedPath = -1;
             break;
         case ACTOR_TREE_MARIO_RACEWAY:
-            gNumSpawnedShells += 1;
             actor->flags |= 0x4000;
             actor->state = 0x0043;
             actor->boundingBoxSize = 3.0f;
@@ -1344,20 +1296,8 @@ s16 try_remove_destructable_item(Vec3f pos, Vec3s rot, Vec3f velocity, s16 actor
 
 // returns actor index if any available actor type is -1
 s16 add_actor_to_empty_slot(Vec3f pos, Vec3s rot, Vec3f velocity, s16 actorType) {
-    size_t index;
+    if (is_shell_type(actorType) && !make_room_for_shell()) return -1;
 
-    // if (gNumActors >= CM_GetActorSize()) {
-    //     return try_remove_destructable_item(pos, rot, velocity, actorType);
-    // }
-
-    // Cleanup unused actors
-    for (index = 0; index < CM_GetActorSize(); index++) {
-        // if (CM_GetActor(index)->flags == 0) {
-        //! @todo Commented out because deletes too soon.
-        // CM_DeleteActor(index);
-        // gNumActors--;
-        //}
-    }
     gNumActors++;
     struct Actor* actor = CM_AddBaseActor();
     actor_init(actor, pos, rot, velocity, actorType);

@@ -5,6 +5,81 @@
 #include <racing/actors_extended.h>
 #include <code_800029B0.h>
 #include "port/Game.h"
+#include "effects.h"
+
+// Keep each step on the collision mesh, even when a target is on the other
+// side of a wall. A rejected shortcut leaves the shell on its route.
+static bool shell_try_step(struct ShellActor* shell, f32 x, f32 y, f32 z, f32 speed) {
+    Vec3f delta = {x - shell->pos[0], y - shell->pos[1], z - shell->pos[2]};
+    const f32 length = sqrtf(delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]);
+    const f32 fraction = length > speed ? speed / length : 1.0f;
+    const f32 nextX = shell->pos[0] + delta[0] * fraction;
+    const f32 nextY = shell->pos[1] + delta[1] * fraction;
+    const f32 nextZ = shell->pos[2] + delta[2] * fraction;
+    struct Collision collision = shell->unk30;
+    actor_terrain_collision(&collision, shell->boundingBoxSize, nextX, nextY, nextZ,
+                            shell->pos[0], shell->pos[1], shell->pos[2]);
+    if (collision.surfaceDistance[0] < 0.0f || collision.surfaceDistance[1] < 0.0f) return false;
+
+    shell->velocity[0] = nextX - shell->pos[0];
+    shell->velocity[1] = nextY - shell->pos[1];
+    shell->velocity[2] = nextZ - shell->pos[2];
+    shell->pos[0] = nextX;
+    shell->pos[1] = nextY;
+    shell->pos[2] = nextZ;
+    shell->unk30 = collision;
+    func_802B4E30((struct Actor*)shell);
+    return true;
+}
+
+static void shell_advance_waypoint(struct ShellActor* shell, const TrackPathPoint* path, u16 count) {
+    shell->pathIndex %= count;
+    const TrackPathPoint* point = &path[shell->pathIndex];
+    const f32 x = point->x - shell->pos[0];
+    const f32 z = point->z - shell->pos[2];
+    if (x * x + z * z <= 36.0f) shell->pathIndex = (shell->pathIndex + 1) % count;
+}
+
+static bool start_guided_red_shell(struct ShellActor* shell, const Player* owner) {
+    const s32 path = gPathIndexByPlayerId[shell->playerId];
+    if (path >= 4 || gPathCountByPathIndex[path] < 2 || !gTrackPaths[path]) return false;
+    const u16 count = gPathCountByPathIndex[path];
+    shell->guidedPath = path;
+    shell->pathIndex = (gNearestPathPointByPlayerId[shell->playerId] + 1) % count;
+    shell->targetPlayer = owner->currentRank > 0 && owner->currentRank < LocalMP_RacerCount()
+        ? gPlayerPositionLUT[owner->currentRank - 1] : -1;
+    shell->shellId = 1200.0f;
+    shell->state = RED_SHELL_LOCK_ON;
+    return true;
+}
+
+static void update_guided_red_shell(struct ShellActor* shell) {
+    const u16 count = gPathCountByPathIndex[shell->guidedPath];
+    const TrackPathPoint* path = gTrackPaths[shell->guidedPath];
+    if (count < 2 || !path || --shell->shellId <= 0.0f) {
+        destroy_destructable_actor((struct Actor*)shell);
+        return;
+    }
+    if (shell->shellId <= 1170.0f) shell->flags &= ~0x1000;
+    const f32 speed = 8.0f * ShellOptions_Speed(ACTOR_RED_SHELL);
+    shell_advance_waypoint(shell, path, count);
+
+    const s32 targetId = shell->targetPlayer;
+    if (targetId >= 0 && targetId < LocalMP_RacerCount() && gPathIndexByPlayerId[targetId] == shell->guidedPath) {
+        const Player* target = &gPlayers[targetId];
+        const s32 gap = (gNearestPathPointByPlayerId[targetId] % count + count - shell->pathIndex) % count;
+        const f32 x = target->pos[0] - shell->pos[0];
+        const f32 z = target->pos[2] - shell->pos[2];
+        if ((target->type & PLAYER_EXISTS) && !(target->effects & BOO_EFFECT) &&
+            (gap < 4 || gap == count - 1) && x * x + z * z <= 80.0f * 80.0f &&
+            shell_try_step(shell, target->pos[0], target->pos[1], target->pos[2], speed)) {
+            return;
+        }
+    }
+
+    const TrackPathPoint* point = &path[shell->pathIndex];
+    shell_try_step(shell, point->x, point->y + shell->boundingBoxSize, point->z, speed);
+}
 
 void func_802B3B44(struct ShellActor* shell) {
     u16 currentWaypoint;
@@ -29,7 +104,21 @@ void func_802B3B44(struct ShellActor* shell) {
     f32 temp_f26;
     Vec3f origPos;
 
-    currentWaypoint = shell->pathIndex;
+    if (!gCurrentTrackPath || gSelectedPathCount < 2) {
+        destroy_destructable_actor((struct Actor*)shell);
+        return;
+    }
+    const f32 speed = ShellOptions_Speed(shell->type);
+    if (speed != 1.0f) {
+        shell_advance_waypoint(shell, gCurrentTrackPath, gSelectedPathCount);
+        const TrackPathPoint* point = &gCurrentTrackPath[shell->pathIndex];
+        if (!shell_try_step(shell, point->x, point->y + shell->boundingBoxSize, point->z, 6.0f * speed)) {
+            destroy_destructable_actor((struct Actor*)shell);
+        }
+        return;
+    }
+    currentWaypoint = shell->pathIndex % gSelectedPathCount;
+    shell->pathIndex = currentWaypoint;
     temp_f2 = gCurrentTrackPath[currentWaypoint].x;
     temp_f12 = gCurrentTrackPath[currentWaypoint].y;
     temp_f28 = gCurrentTrackPath[currentWaypoint].z;
@@ -122,7 +211,8 @@ void func_802B3E7C(struct ShellActor* shell, Player* player) {
     x_velocity -= shell->pos[0];
     z_velocity = player->pos[2];
     z_velocity -= shell->pos[2];
-    xz_dist = sqrtf((x_velocity * x_velocity) + (z_velocity * z_velocity)) / 8;
+    xz_dist = sqrtf((x_velocity * x_velocity) + (z_velocity * z_velocity)) /
+        (8.0f * ShellOptions_Speed(shell->type));
     if (xz_dist == 0.0f) {
         x_velocity = 0.0f;
         z_velocity = 0.0f;
@@ -348,6 +438,12 @@ void update_actor_red_blue_shell(struct ShellActor* shell) {
             break;
         case MOVING_SHELL:
             player = &gPlayers[shell->playerId];
+            if (shell->type == ACTOR_RED_SHELL && gModeSelection != BATTLE &&
+                ItemRules_Active() && CVarGetInteger(CVAR_RED_SHELL_GUIDANCE, 0) &&
+                start_guided_red_shell(shell, player)) {
+                update_guided_red_shell(shell);
+                break;
+            }
             shell->someTimer -= 1;
             if (shell->someTimer == 0) {
                 shell->flags &= 0xEFFF;
@@ -404,16 +500,21 @@ void update_actor_red_blue_shell(struct ShellActor* shell) {
             origPos[0] = shell->pos[0];
             origPos[1] = shell->pos[1];
             origPos[2] = shell->pos[2];
-            shell->pos[0] += shell->velocity[0];
+            const f32 speed = ShellOptions_Speed(shell->type);
+            shell->pos[0] += shell->velocity[0] * speed;
             shell->pos[1] += shell->velocity[1];
-            shell->pos[2] += shell->velocity[2];
+            shell->pos[2] += shell->velocity[2] * speed;
             actor_terrain_collision(&shell->unk30, 4.0f, shell->pos[0], shell->pos[1], shell->pos[2], origPos[0],
                                     origPos[1], origPos[2]);
             func_802B4E30((struct Actor*) shell);
             func_802B4104(shell);
             break;
         case RED_SHELL_LOCK_ON:
-            func_802B3E7C(shell, &gPlayers[shell->targetPlayer]);
+            if (shell->guidedPath >= 0) {
+                update_guided_red_shell(shell);
+            } else {
+                func_802B3E7C(shell, &gPlayers[shell->targetPlayer]);
+            }
             break;
         case TRIPLE_GREEN_SHELL:
             func_802B3B44(shell);

@@ -281,6 +281,19 @@ void func_80028864(Player* player, Camera* camera, s8 playerId, s8 screenId) {
     u16 sp1E;
 
     if (!(player->type & PLAYER_START_SEQUENCE)) {
+        const u32 reactionEffects = EARLY_SPINOUT_RIGHT | EARLY_SPINOUT_LEFT | 0x400 | DRIVING_SPINOUT |
+            0x80000 | 0x800000 | 0x01000000 | HIT_BY_ITEM_EFFECT | HIT_EFFECT | 0x20000;
+        const u32 reactionTriggers = HIT_TRIGGERS | RACING_SPINOUT_TRIGGERS |
+            LIGHTNING_STRIKE_TRIGGER | THWOMP_SQUISH_TRIGGER;
+        const bool reacting = (player->effects & reactionEffects) || (player->triggers & reactionTriggers) ||
+                              (player->kartProps & UNUSED_0x800);
+        // Keep the full physics active until the kart has landed after the hit.
+        const bool alreadyAirborne = (player->effects & (0x1000 | 8)) == 8;
+        if (ItemRules_Active() && CVarGetInteger(CVAR_CPU_IMPACT_PHYSICS, 1) && (reacting || alreadyAirborne)) {
+            player->effects &= ~0x1000;
+            func_8002E594(player, camera, screenId, playerId);
+            return;
+        }
         if (LocalMP_IsActive()) {
             sp1E = 0;
             for (s32 view = 0; view < LocalMP_Count(); view++) {

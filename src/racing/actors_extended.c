@@ -720,7 +720,7 @@ s32 use_blue_shell_item(Player* player) {
     // Fix the CPU strategy not properly releasing the blue shell. This function originally doesnt have a return value, so it returns UB.
     // The actor index range check on the cpu strategy fails because the actual actor index of blue shell was never returned by this function!
     s16 actorIndex = use_red_shell_item(player);
-    GET_ACTOR(actorIndex)->type = ACTOR_BLUE_SPINY_SHELL;
+    if (actorIndex >= 0) GET_ACTOR(actorIndex)->type = ACTOR_BLUE_SPINY_SHELL;
 
     return actorIndex;
 }
@@ -925,13 +925,13 @@ void player_use_item(Player* player) {
 
     switch (player->currentItemCopy) {
         case ITEM_GREEN_SHELL:
-            use_green_shell_item(player);
+            if (use_green_shell_item(player) < 0) return;
             break;
         case ITEM_RED_SHELL:
-            use_red_shell_item(player);
+            if (use_red_shell_item(player) < 0) return;
             break;
         case ITEM_BLUE_SPINY_SHELL:
-            use_blue_shell_item(player);
+            if (use_blue_shell_item(player) < 0) return;
             break;
         case ITEM_BANANA:
             use_banana_item(player);

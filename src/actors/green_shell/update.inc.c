@@ -149,9 +149,10 @@ void update_actor_green_shell(struct ShellActor* shell) {
             somePos2[0] = shell->pos[0];
             somePos2[1] = shell->pos[1];
             somePos2[2] = shell->pos[2];
-            shell->pos[0] += shell->velocity[0];
+            const f32 speed = ShellOptions_Speed(ACTOR_GREEN_SHELL);
+            shell->pos[0] += shell->velocity[0] * speed;
             shell->pos[1] += shell->velocity[1];
-            shell->pos[2] += shell->velocity[2];
+            shell->pos[2] += shell->velocity[2] * speed;
             actor_terrain_collision(&shell->unk30, 4.0f, shell->pos[0], shell->pos[1], shell->pos[2], somePos2[0],
                                     somePos2[1], somePos2[2]);
             func_802B4E30((struct Actor*) shell);

@@ -346,7 +346,7 @@ struct ShellActor {
                                   // be GP mode exclusive)
     };
     /* 0x14 */ s16 playerId; // Id of the player that "owns" the shell
-    /* 0x16 */ s16 unk_16;
+    /* 0x16 */ s16 guidedPath; // Red shell path number, or -1 for legacy guidance.
     /* 0x18 */ Vec3f pos;
     /* 0x24 */ Vec3f velocity; // All 0 until the shell is fired
     /* 0x30 */ struct Collision unk30;

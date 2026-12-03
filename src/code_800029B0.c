@@ -114,7 +114,6 @@ s16 D_8015F6FC;
  * Incremented by one every time the player spawns a new shell actor.
  * A cleaning routine runs once twenty-one shells have spawned.
  */
-u16 gNumSpawnedShells;
 
 u16 D_8015F700;
 u16 D_8015F702;
@@ -235,7 +234,6 @@ void setup_race(void) {
     load_kart_textures();
     init_hud();
     gRaceState = RACE_INIT;
-    gNumSpawnedShells = 0;
     D_800DC5B8 = 0;
     D_80152308 = 0;
     D_802BA038 = -1;
@@ -313,7 +311,6 @@ void setup_editor(void) {
     load_kart_textures();
     init_hud();
     gRaceState = RACE_INIT;
-    gNumSpawnedShells = 0;
     D_800DC5B8 = 0;
     D_80152308 = 0;
     D_802BA038 = -1;
