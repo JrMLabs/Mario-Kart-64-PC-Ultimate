@@ -139,8 +139,8 @@ jobs:
         import sys
         from zipfile import ZipFile
         with ZipFile(sys.argv[1]) as apk:
-            if any(name.rsplit("/", 1)[-1].lower() == "mk64.o2r" for name in apk.namelist()):
-                raise SystemExit("Refusing to publish an APK containing the original game archive.")
+            if any(name.rsplit("/", 1)[-1].lower() in ("mk64.o2r", "baserom.us.z64") for name in apk.namelist()):
+                raise SystemExit("Refusing to publish an APK containing original game data.")
         PY
         filename="Mario-Kart-64-PC-Ultimate-Android-arm64.apk"
         cp "$apk" "$RUNNER_TEMP/$filename"

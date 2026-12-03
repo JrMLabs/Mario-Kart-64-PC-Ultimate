@@ -69,9 +69,14 @@ object GameAssets {
         return try {
             stageBundledMods(context, target)
             // Optional personal offline build: no original assets are bundled by CI.
-            val hasPersonalArchive = context.assets.list("").orEmpty().contains(GAME_ARCHIVE)
+            val packaged = context.assets.list("").orEmpty()
+            val hasPersonalArchive = packaged.contains(GAME_ARCHIVE)
+            val hasPersonalRom = packaged.contains(ROM_NAME)
             if (stamp.takeIf { it.isFile }?.readText() == expected) {
-                if (hasPersonalArchive && !isExtracted(context)) stagePersonalGameArchive(context)
+                if (!isExtracted(context)) {
+                    if (hasPersonalArchive) stagePersonalGameArchive(context)
+                    else if (hasPersonalRom && !romFile(context).isFile) stagePersonalRom(context)
+                }
                 return null
             }
 
@@ -99,6 +104,7 @@ object GameAssets {
             if (hasPersonalArchive) {
                 stagePersonalGameArchive(context)
             } else {
+                if (hasPersonalRom) stagePersonalRom(context)
                 gameArchive(context).delete()
             }
             File(target, TORCH_HASHES).delete()
@@ -175,6 +181,19 @@ object GameAssets {
 
     // The local archive must have been generated from the supported USA ROM
     // using compatible extraction recipes. Do not put it into public builds.
+    private fun stagePersonalRom(context: Context) {
+        val target = romFile(context)
+        if (target.isFile && sha1Of(target) == ROM_SHA1) return
+        val partial = File(target.parentFile, "$ROM_NAME.part")
+        try {
+            copyAsset(context, ROM_NAME, partial)
+            if (sha1Of(partial) != ROM_SHA1) throw IOException("The bundled personal ROM has an invalid SHA-1.")
+            if (!partial.renameTo(target)) throw IOException("Could not install the personal ROM.")
+        } finally {
+            partial.delete()
+        }
+    }
+
     private fun stagePersonalGameArchive(context: Context) {
         val target = gameArchive(context)
         val partial = File(target.parentFile, "$GAME_ARCHIVE.part")
