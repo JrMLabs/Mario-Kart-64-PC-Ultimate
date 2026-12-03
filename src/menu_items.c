@@ -339,6 +339,11 @@ char* gCupNames[] = {
     "special cup",
 };
 
+static char* menu_cup_name(s32 cup) {
+    if (AmpedUp_IsActive() && cup >= 0 && cup < 4) return (char*)AmpedUp_GetCupName(cup);
+    return gCupNames[cup];
+}
+
 // @todo Increase this array for more than eight players
 const s8 D_800EFD64[] = { 0, 1, 4, 3, 5, 6, 2, 7 };
 
@@ -4933,6 +4938,32 @@ void draw_expanded_battle_results(const s32* characters, const s32* wins, s32 co
     func_80099AEC();
 }
 
+static void draw_amped_course_names(s32 cup, s32 x, s32 y) {
+    set_text_color(TEXT_YELLOW);
+    for (s32 row = 0; row < 4; ++row) {
+        char* name = (char*)AmpedUp_GetCourseName(cup, row);
+        const s32 left = D_800E7208[row][0].column + x;
+        const s32 right = D_800E7208[row][1].column + x;
+        const f32 scale = MIN(0.61f, (right - left - 6) / (f32)MAX(1, get_string_width(name)));
+        print_text1_center_mode_1((left + right) / 2, D_800E7208[row][1].row + y - 4, name, 0, scale, 0.65f);
+    }
+}
+
+static void draw_amped_cup_label(s32 cup, s32 x, s32 y) {
+    set_text_color(TEXT_BLUE);
+    print_text1_center_mode_1(x + 32, y + 23, (char*)AmpedUp_GetCupName(cup), 0, 0.48f, 0.55f);
+}
+
+static void draw_amped_preview(s32 cup, s32 course) {
+    const s32 x = 86;
+    gDisplayListHead = draw_box_fill(gDisplayListHead, 22, 111, 151, 190, 12, 21, 33, 255);
+    draw_amped_cup_label(cup, x - 32, 116);
+    set_text_color(TEXT_YELLOW);
+    char* name = (char*)AmpedUp_GetCourseName(cup, course);
+    const f32 scale = MIN(0.65f, 118.0f / (f32)MAX(1, get_string_width(name)));
+    print_text1_center_mode_1(x, 164, name, 0, scale, 0.65f);
+}
+
 void draw_expanded_course_select(s32 cup, s32 previewTrack, s32 mode, s32 stage, s32 engineClass) {
     // Use the native descriptor offsets, artwork, and virtual 320x240 layout.
     if (cup < 0 || cup >= NUM_CUPS || previewTrack < 0 || previewTrack >= 4) return;
@@ -4945,6 +4976,7 @@ void draw_expanded_course_select(s32 cup, s32 previewTrack, s32 mode, s32 stage,
     gDisplayListHead = render_menu_textures(gDisplayListHead, gMenuTexturesTrackSelection[0], 0, 0);
 
     const bool confirming = stage == (mode == 1 ? 2 : 1);
+    const bool amped = mode == 0 && AmpedUp_IsEnabled();
     if (mode != 2) {
         for (s32 i = 0; i < 4; ++i) {
             if (stage > 0 && i != cup) continue;
@@ -4956,8 +4988,12 @@ void draw_expanded_course_select(s32 cup, s32 previewTrack, s32 mode, s32 stage,
                 gDisplayListHead = draw_box_fill(gDisplayListHead, x, y, x + 64, y + 39,
                                                 i == cup ? 255 : 1, i == cup ? 249 : 1, i == cup ? 220 : 1, 255);
             }
-            load_menu_img_comp_type(gMenuTexturesTrackSelection[i + 1], LOAD_MENU_IMG_TKMK00_ONCE);
-            gDisplayListHead = render_menu_textures(gDisplayListHead, gMenuTexturesTrackSelection[i + 1], x, y);
+            if (amped) {
+                draw_amped_cup_label(i, x, y);
+            } else {
+                load_menu_img_comp_type(gMenuTexturesTrackSelection[i + 1], LOAD_MENU_IMG_TKMK00_ONCE);
+                gDisplayListHead = render_menu_textures(gDisplayListHead, gMenuTexturesTrackSelection[i + 1], x, y);
+            }
         }
     } else {
         render_battle_introduction(NULL);
@@ -4971,9 +5007,13 @@ void draw_expanded_course_select(s32 cup, s32 previewTrack, s32 mode, s32 stage,
             else gDisplayListHead = draw_box_fill(gDisplayListHead, left, top, right, bottom, 255, 249, 220, 255);
         } else gDisplayListHead = draw_box_fill(gDisplayListHead, left, top, right, bottom, 1, 1, 1, 255);
     }
-    MenuTexture* names = gMenuTexturesTrackSelection[mode == 2 ? 10 : cup + 6];
-    load_menu_img_comp_type(names, LOAD_MENU_IMG_TKMK00_ONCE);
-    gDisplayListHead = render_menu_textures(gDisplayListHead, names, 0, 0);
+    if (amped) {
+        draw_amped_course_names(cup, 0, 0);
+    } else {
+        MenuTexture* names = gMenuTexturesTrackSelection[mode == 2 ? 10 : cup + 6];
+        load_menu_img_comp_type(names, LOAD_MENU_IMG_TKMK00_ONCE);
+        gDisplayListHead = render_menu_textures(gDisplayListHead, names, 0, 0);
+    }
     if (mode == 0 && !confirming) {
         for (s32 row = 0; row < 4; ++row) {
             if (row != previewTrack) {
@@ -4984,7 +5024,9 @@ void draw_expanded_course_select(s32 cup, s32 previewTrack, s32 mode, s32 stage,
     }
 
     gDisplayListHead = draw_box_fill(gDisplayListHead, 22, 111, 151, 190, 0, 0, 0, 255);
-    if (mode == 1 && stage == 0) {
+    if (amped) {
+        draw_amped_preview(cup, previewTrack);
+    } else if (mode == 1 && stage == 0) {
         // VS shows all four previews until a cup is selected, as in the native menu.
         for (s32 i = 0; i < 4; ++i) {
             MenuTexture* image = D_800E7E34[gCupCourseOrder[cup][i]][0].mk64Texture;
@@ -7212,10 +7254,14 @@ void render_menus(MenuItem* arg0) {
             case MENU_ITEM_TYPE_05B:
             case COURSE_SELECT_BATTLE_NAMES:
                 func_800A8A98(arg0);
-                gDisplayListHead = render_menu_textures(
-                    gDisplayListHead,
-                    gMenuTexturesTrackSelection[arg0->type - COURSE_SELECT_MAP_SELECT],
-                    arg0->column, arg0->row);
+                if (AmpedUp_IsActive() && arg0->type != COURSE_SELECT_BATTLE_NAMES) {
+                    draw_amped_course_names(GetCupIndex(), arg0->column, arg0->row);
+                } else {
+                    gDisplayListHead = render_menu_textures(
+                        gDisplayListHead,
+                        gMenuTexturesTrackSelection[arg0->type - COURSE_SELECT_MAP_SELECT],
+                        arg0->column, arg0->row);
+                }
                 func_800A8CA4(arg0);
                 break;
             case COURSE_SELECT_MAP_SELECT:
@@ -7228,7 +7274,14 @@ void render_menus(MenuItem* arg0) {
             case MENU_ITEM_TYPE_060:
             case MENU_ITEM_TYPE_061:
             case MENU_ITEM_TYPE_062:
-                func_800A1500(arg0);
+                if (AmpedUp_IsActive()) {
+                    if (arg0->type == MENU_ITEM_TYPE_05F) {
+                        MenuItem* preview = find_menu_items_dupe(MENU_ITEM_TYPE_064);
+                        draw_amped_preview(GetCupIndex(), preview ? (u32)preview->param1 % 4 : 0);
+                    }
+                } else {
+                    func_800A1500(arg0);
+                }
                 break;
             case COURSE_SELECT_MUSHROOM_CUP:
             case COURSE_SELECT_FLOWER_CUP:
@@ -7236,7 +7289,11 @@ void render_menus(MenuItem* arg0) {
             case COURSE_SELECT_SPECIAL_CUP:
                 var_a1 = arg0->type - COURSE_SELECT_MUSHROOM_CUP;
                 func_800A890C(var_a1, arg0);
-                func_800A143C(arg0, var_a1);
+                if (AmpedUp_IsActive()) {
+                    draw_amped_cup_label(var_a1, arg0->column, arg0->row);
+                } else {
+                    func_800A143C(arg0, var_a1);
+                }
                 break;
             case COURSE_SELECT_OK:
                 func_800A8564(arg0);
@@ -7274,7 +7331,7 @@ void render_menus(MenuItem* arg0) {
                      gDisplayListHead, D_800E8294[gCCSelection], arg0->column, arg0->row);
                 break;
             case MENU_ITEM_TYPE_069:
-                func_800A8F48(arg0);
+                if (!AmpedUp_IsActive()) func_800A8F48(arg0);
                 break;
             case MENU_ITEM_TYPE_078:
             case MENU_ITEM_TYPE_079:
@@ -7325,7 +7382,7 @@ void render_menus(MenuItem* arg0) {
                 break;
             case MENU_ITEM_TYPE_096:
                 set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_1);
-                print_text1_left(arg0->column, arg0->row, gCupNames[D_800DC540], arg0->param1, arg0->paramf, 1.0f);
+                print_text1_left(arg0->column, arg0->row, menu_cup_name(D_800DC540), arg0->param1, arg0->paramf, 1.0f);
                 break;
             case MENU_ITEM_TYPE_097:
                 set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_2);
@@ -8269,10 +8326,10 @@ void func_800A2EB8(MenuItem* arg0) {
     }
     set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_2);
     temp_s0 = (s32) (((f32) (get_string_width(GetCupName()) + 8) * 0.6f) /
-                     2); //  gCupNames[GetCupIndex()]) + 8) * 0.6f) / 2);
+                     2); //  menu_cup_name(GetCupIndex())) + 8) * 0.6f) / 2);
     print_text1_center_mode_1(
         (-(s32) (((f32) (get_string_width(D_800E76CC[gCCSelection]) + 8) * 0.6f) / 2) - arg0->column) + 0xF5,
-        arg0->row + 0xE1, gCupNames[D_800DC540], 0, 0.6f, 0.6f);
+        arg0->row + 0xE1, menu_cup_name(D_800DC540), 0, 0.6f, 0.6f);
     print_text1_center_mode_1(
         (temp_s0 - arg0->column) + 0xF5, arg0->row + 0xE1,
         D_800E76CC[gGameModeSubMenuColumn[gPlayerCount - 1][gGameModeMenuColumn[gPlayerCount - 1]]], 0, 0.6f, 0.6f);
@@ -8387,10 +8444,10 @@ void func_800A34A8(MenuItem* arg0) {
             }
         }
         set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_2);
-        temp_s0_3 = ((get_string_width(gCupNames[GetCupIndex()]) + 8) * 0.6f) / 2;
+        temp_s0_3 = ((get_string_width(menu_cup_name(GetCupIndex())) + 8) * 0.6f) / 2;
         print_text1_center_mode_1(
             (-(s32) (((get_string_width(D_800E76CC[gCCSelection]) + 8) * 0.6f) / 2) - arg0->column) + 0xE6,
-            arg0->row + 0xE1, gCupNames[D_800DC540], 0, 0.6f, 0.6f);
+            arg0->row + 0xE1, menu_cup_name(D_800DC540), 0, 0.6f, 0.6f);
         print_text1_center_mode_1(
             (temp_s0_3 - arg0->column) + 0xE6, arg0->row + 0xE1,
             D_800E76CC[gGameModeSubMenuColumn[gPlayerCount - 1][gGameModeMenuColumn[gPlayerCount - 1]]], 0, 0.6f, 0.6f);
@@ -8948,10 +9005,10 @@ void render_pause_grand_prix(MenuItem* arg0) {
     }
 
     temp_s3 = &D_800E85C0[(gScreenModeSelection * 4) + (gIsGamePaused - 1)];
-    temp_s0 = ((get_string_width(gCupNames[GetCupIndex()]) * one) + 10.0f) / 2;
+    temp_s0 = ((get_string_width(menu_cup_name(GetCupIndex())) * one) + 10.0f) / 2;
     temp_s1 = ((get_string_width(D_800E76CC[gCCSelection]) * one) + 10.0f) / 2;
     set_text_color(TEXT_YELLOW);
-    print_text1_center_mode_1(titleCenterX - temp_s1, temp_s3->row - 50, gCupNames[GetCupIndex()], 0, one, one);
+    print_text1_center_mode_1(titleCenterX - temp_s1, temp_s3->row - 50, menu_cup_name(GetCupIndex()), 0, one, one);
     set_text_color(TEXT_YELLOW);
     print_text1_center_mode_1(titleCenterX + temp_s0, temp_s3->row - 50, D_800E76CC[gCCSelection], 0, one, one);
     set_text_color(TEXT_YELLOW);
@@ -9237,7 +9294,7 @@ void func_800A6034(MenuItem* arg0) {
 
     if (D_801657E8 != true) {
         gDPSetPrimColor(gDisplayListHead++, 0, 0, 0x00, 0x00, 0x00, arg0->param1);
-        text = gCupNames[D_800DC540];
+        text = menu_cup_name(D_800DC540);
         set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_2);
         print_text1_center_mode_2(arg0->column + 0x41, arg0->row + 0xA0, text, 0, 0.85f, 1.0f);
         text = CM_GetProps()->Name;
@@ -11808,7 +11865,7 @@ void func_800ABCF4(MenuItem* arg0) {
         case 0:
             arg0->column = 0;
             arg0->state = 1;
-            arg0->param2 = (get_string_width(gCupNames[D_800DC540]) / 2) + 0xA0;
+            arg0->param2 = (get_string_width(menu_cup_name(D_800DC540)) / 2) + 0xA0;
             /* fallthrough */
         case 1:
             func_800A9208(arg0, arg0->param2);

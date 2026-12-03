@@ -189,6 +189,12 @@ public:
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
+#define CVAR_AMPED_UP_GP "gAmpedUpChampionship"
+bool AmpedUp_IsAvailable(void);
+bool AmpedUp_IsEnabled(void);
+bool AmpedUp_IsActive(void);
+const char* AmpedUp_GetCupName(size_t cup);
+const char* AmpedUp_GetCourseName(size_t cup, size_t course);
 void TrackBrowser_SetTrack(const char* name);
 void TrackBrowser_SetTrackFromCup(void); // <-- Not in TrackBrowser class
 void TrackBrowser_ResetSelectedTrack(void);

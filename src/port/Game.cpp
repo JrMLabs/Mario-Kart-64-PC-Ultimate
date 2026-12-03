@@ -375,6 +375,7 @@ void CM_SetCupIndex(size_t index) {
 }
 
 const char* GetCupName(void) {
+    if (AmpedUp_IsActive() && GetCupIndex() < 4) return AmpedUp_GetCupName(GetCupIndex());
     return GetWorld()->GetCurrentCup()->Name;
 }
 

@@ -11,6 +11,7 @@
 #include "replays.h"
 #include "code_80057C60.h"
 #include "port/Game.h"
+#include "engine/TrackBrowser.h"
 #include "buffers.h"
 
 /*** macros ***/
@@ -366,7 +367,7 @@ void func_800B536C(s32 arg0) {
     u8 tmp;
     s32 tmp2;
 
-    if (arg0 >= 0) {
+    if (arg0 >= 0 && !AmpedUp_IsActive()) {
         points = &gSaveData.main.saveInfo.grandPrixPoints[gCCSelection];
         tmp = func_800B54EC(GetCupIndex(), *points);
         tmp2 = 3 - arg0;

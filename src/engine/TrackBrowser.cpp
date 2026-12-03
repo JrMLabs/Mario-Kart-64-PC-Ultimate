@@ -2,11 +2,52 @@
 #include "port/Engine.h"
 #include "engine/editor/SceneManager.h"
 #include "engine/tracks/CustomTrack.h"
+#include "code_800029B0.h"
+#include "defines.h"
+#include "main.h"
 #include <imgui.h>
 
 TrackBrowser* TrackBrowser::Instance;
 
+namespace {
+constexpr const char* ampedCourses[][4] = {
+    { "amped:course_01", "amped:course_02", "amped:course_03", "amped:course_04" },
+    { "amped:course_05", "amped:course_06", "amped:course_07", "amped:course_08" },
+    { "amped:course_09", "amped:course_10", "amped:course_11", "amped:course_12" },
+    { "amped:course_13", "amped:course_14", "amped:course_15", "amped:course_16" },
+};
+constexpr const char* ampedCupNames[] = { "AMPED UP 1", "AMPED UP 2", "AMPED UP 3", "AMPED UP 4" };
+bool ampedAvailable = false;
+
+const char* AmpedCourseId(size_t cup, size_t course) {
+    return cup < std::size(ampedCourses) && course < std::size(ampedCourses[cup]) ? ampedCourses[cup][course] : nullptr;
+}
+}
+
+extern "C" bool AmpedUp_IsAvailable(void) {
+    return ampedAvailable;
+}
+
+extern "C" bool AmpedUp_IsEnabled(void) {
+    return ampedAvailable && CVarGetInteger(CVAR_AMPED_UP_GP, 0) != 0;
+}
+
+extern "C" bool AmpedUp_IsActive(void) {
+    return gModeSelection == GRAND_PRIX && !gDemoMode && AmpedUp_IsEnabled();
+}
+
+extern "C" const char* AmpedUp_GetCupName(size_t cup) {
+    return cup < std::size(ampedCupNames) ? ampedCupNames[cup] : "";
+}
+
+extern "C" const char* AmpedUp_GetCourseName(size_t cup, size_t course) {
+    const char* id = AmpedCourseId(cup, course);
+    const auto* info = id ? gTrackRegistry.GetInfo(id) : nullptr;
+    return info ? info->Name.c_str() : "";
+}
+
 void TrackBrowser::FindCustomTracks() {
+    ampedAvailable = false;
     auto manager = GameEngine::Instance->context->GetResourceManager()->GetArchiveManager();
 
     auto ptr2 = manager->ListDirectories("tracks/*");
@@ -74,6 +115,15 @@ void TrackBrowser::FindCustomTracks() {
             }
         }
     }
+
+    // Require all courses and their actual geometry before replacing the native cups.
+    for (const auto& cup : ampedCourses) {
+        for (const char* id : cup) {
+            const auto* track = gTrackRegistry.GetInfo(id);
+            if (!track || !manager->HasFile(track->Path + "/data_track_sections")) return;
+        }
+    }
+    ampedAvailable = true;
 }
 
 extern "C" void TrackBrowser_SetTrack(const char* name) {
@@ -82,11 +132,18 @@ extern "C" void TrackBrowser_SetTrack(const char* name) {
 
 static std::string sCurrentlySelectedTrack = "";
 extern "C" void TrackBrowser_SetTrackFromCup(void) {
-    const std::string& track = GetWorld()->GetCurrentCup()->GetTrack();
+    auto* world = GetWorld();
+    auto* cup = world->GetCurrentCup();
+    const auto cupIndex = world->GetCupIndex();
+    const char* amped = AmpedUp_IsActive() && cupIndex < world->Cups.size() && world->Cups[cupIndex] == cup
+        ? AmpedCourseId(cupIndex, cup->CursorPosition) : nullptr;
+    const std::string track = amped ? amped : cup->GetTrack();
     // Prevent repeated invoke spams
-    if (track != sCurrentlySelectedTrack) {
+    if (track != sCurrentlySelectedTrack ||
+        (amped && (!world->GetTrack() || world->GetTrack()->ResourceName != track))) {
         sCurrentlySelectedTrack = track;
         TrackBrowser::Instance->SetTrack(track);
+        if (amped) gCurrentlyLoadedTrackAddr = 0;
     }
 }
 
