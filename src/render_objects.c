@@ -4040,7 +4040,7 @@ void func_8005477C(s32 objectIndex, u8 arg1, Vec3f arg2) {
     if (gMatrixHudCount <= MTX_HUD_POOL_SIZE_MAX) {
         switch (arg1) { /* irregular */
             case 0:
-                set_color_render(0xFF, 0xDA, 0xC0, 0xFF, 0x10, 0x10, (s32) gObjectList[objectIndex].primAlpha);
+                set_color_render(0xE6, 0xFF, 0xFF, 0x00, 0x00, 0xFF, (s32) gObjectList[objectIndex].primAlpha);
                 break;
             case 1:
                 set_color_render(0xFF, 0xFF, 0x96, 0xFF, 0x00, 0x00, (s32) gObjectList[objectIndex].primAlpha);

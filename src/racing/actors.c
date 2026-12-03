@@ -23,6 +23,8 @@
 #include "macros.h"
 #include "code_80005FD0.h"
 #include "update_objects.h"
+#include "render_objects.h"
+#include <assets/textures/common_data.h>
 #include "effects.h"
 #include "collision.h"
 #include "audio/external.h"
@@ -2341,6 +2343,103 @@ void render_item_boxes(ScreenContext* arg0) {
     }
 }
 
+// Keep red shell trails out of the original shared 64-particle pool.
+// Positions are sampled during simulation, not once per split-screen viewport.
+#define RED_TRAIL_SAMPLES 6
+typedef struct {
+    bool active;
+    size_t actorIndex;
+    s32 count;
+    Vec3f points[RED_TRAIL_SAMPLES];
+} RedShellTrail;
+static RedShellTrail sRedShellTrails[SHELL_LIMIT_MAX];
+
+static bool red_trail_is_flying(const struct Actor* actor) {
+    return actor && actor->flags && actor->type == ACTOR_RED_SHELL &&
+        (actor->state == MOVING_SHELL || actor->state == RED_SHELL_LOCK_ON ||
+         actor->state == TRIPLE_GREEN_SHELL || actor->state == GREEN_SHELL_HIT_A_RACER);
+}
+
+static void red_trails_tick(void) {
+    const size_t actorCount = ACTOR_LIST_SIZE;
+    for (s32 j = 0; j < SHELL_LIMIT_MAX; ++j) {
+        RedShellTrail* t = &sRedShellTrails[j];
+        if (t->active && (t->actorIndex >= actorCount || !red_trail_is_flying(GET_ACTOR(t->actorIndex)))) {
+            t->active = false;
+            t->count = 0;
+        }
+    }
+    for (size_t i = 0; i < actorCount; ++i) {
+        const struct Actor* actor = GET_ACTOR(i);
+        if (!red_trail_is_flying(actor)) continue;
+        RedShellTrail* t = NULL;
+        RedShellTrail* freeTrail = NULL;
+        for (s32 j = 0; j < SHELL_LIMIT_MAX; ++j) {
+            RedShellTrail* entry = &sRedShellTrails[j];
+            if (entry->active && entry->actorIndex == i) { t = entry; break; }
+            if (!entry->active && !freeTrail) freeTrail = entry;
+        }
+        if (!t) {
+            t = freeTrail;
+            if (!t) continue;
+            t->active = true;
+            t->actorIndex = i;
+            t->count = 0;
+        }
+        if (t->count > 0) {
+            const f32 dx = actor->pos[0] - t->points[0][0];
+            const f32 dy = actor->pos[1] + 2.0f - t->points[0][1];
+            const f32 dz = actor->pos[2] - t->points[0][2];
+            const f32 distanceSq = dx*dx + dy*dy + dz*dz;
+            if (distanceSq > 10000.0f) t->count = 0;
+            else if (distanceSq < 16.0f) continue;
+        }
+        for (s32 k = MIN(t->count, RED_TRAIL_SAMPLES - 1); k > 0; --k) {
+            for (s32 axis = 0; axis < 3; ++axis) t->points[k][axis] = t->points[k-1][axis];
+        }
+        t->points[0][0] = actor->pos[0];
+        t->points[0][1] = actor->pos[1] + 2.0f;
+        t->points[0][2] = actor->pos[2];
+        if (t->count < RED_TRAIL_SAMPLES) ++t->count;
+    }
+}
+
+static void red_trails_render(Camera* camera, Mat4 billboard) {
+    const size_t actorCount = ACTOR_LIST_SIZE;
+    gSPDisplayList(gDisplayListHead++, D_0D007AE0);
+    load_texture_block_i8_nomirror((u8*) common_texture_particle_smoke[0], 32, 32);
+    func_8004B72C(255, 255, 255, 255, 255, 255, 255);
+    for (s32 j = 0; j < SHELL_LIMIT_MAX; ++j) {
+        RedShellTrail* t = &sRedShellTrails[j];
+        if (!t->active || t->actorIndex >= actorCount || t->count < 2) continue;
+        struct Actor* actor = GET_ACTOR(t->actorIndex);
+        if (!red_trail_is_flying(actor)) continue;
+        if (is_within_render_distance(camera->pos, actor->pos, camera->rot[1], 0,
+                                      camera->fieldOfView, 490000.0f) < 0.0f) continue;
+        // Oldest to newest; the newest historical position sits behind the shell.
+        for (s32 k = t->count - 1; k >= 1; --k) {
+            if (gMatrixObjectCount >= MTX_OBJECT_POOL_SIZE) return;
+            Mat4 matrix;
+            const f32 scale = 0.38f + 0.035f * k;
+            for (s32 row = 0; row < 3; ++row) {
+                for (s32 col = 0; col < 3; ++col) matrix[row][col] = billboard[row][col] * scale;
+                matrix[row][3] = 0.0f;
+                matrix[3][row] = t->points[k][row];
+            }
+            matrix[3][3] = 1.0f;
+            FrameInterpolation_RecordOpenChild("red_shell_trail",
+                (uintptr_t)((t->actorIndex << 8) | ((camera - cameras) << 3) | k));
+            if (render_set_position(matrix, 0) != 0) {
+                // Original N64 red-shell smoke colors, with fading alpha.
+                set_color_render(0xE6, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 240 - k * 32);
+                gSPVertex(gDisplayListHead++, (uintptr_t) D_0D005AE0, 4, 0);
+                gSPDisplayList(gDisplayListHead++, common_rectangle_display);
+            }
+            FrameInterpolation_RecordCloseChild();
+        }
+    }
+}
+
 void render_course_actors(ScreenContext* screen) {
     Camera* camera = screen->camera;
     u16 pathCounter = screen->pathCounter;
@@ -2499,6 +2598,7 @@ void render_course_actors(ScreenContext* screen) {
     Kamehameha_Render();
     BonusTrain_Render(camera);
     BonusThwomp_Render(camera);
+    red_trails_render(camera, sBillBoardMtx);
 }
 
 void update_course_actors(void) {
@@ -2594,6 +2694,7 @@ void update_course_actors(void) {
     }
     evaluate_collision_for_destructible_actors();
     check_player_use_item();
+    red_trails_tick();
 }
 
 const char* get_actor_display_name(s32 id) {
