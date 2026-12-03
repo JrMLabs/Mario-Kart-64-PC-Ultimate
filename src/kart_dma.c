@@ -632,8 +632,6 @@ void load_kart_texture(Player* player, s8 playerId, s8 screenId, s8 screenId2, s
             (const char*) gKartTextureTable0[player->characterId][player->animGroupSelector[screenId]]
                                             [player->animFrameSelector[screenId]][wheelid];
     }
-    struct_D_802DFB80* texture = &gEncodedKartTexture[index][screenId2][playerId];
-    texture->unk_00 = ExtraRacers_KartAsset(playerId, texture->unk_00);
 }
 
 void load_kart_texture_non_blocking(Player* player, s8 arg1, s8 arg2, s8 arg3, s8 arg4) {
@@ -667,32 +665,20 @@ void load_kart_texture_non_blocking(Player* player, s8 arg1, s8 arg2, s8 arg3, s
             (const char*) gKartTextureTable0[player->characterId][player->animGroupSelector[arg2]]
                                             [player->animFrameSelector[arg2]][wheelid];
     }
-    struct_D_802DFB80* texture = &gEncodedKartTexture[arg4][arg3][arg1];
-    texture->unk_00 = ExtraRacers_KartAsset(arg1, texture->unk_00);
 }
 
 void load_kart_palette(Player* player, s8 playerId, s8 screenId, s8 buffer) {
-    const char* palette = ExtraRacers_KartAsset(playerId, (const char*)gKartPalettes[player->characterId]);
-    u8* asset;
-    size_t size;
-    struct_D_802F1F80* temp_s0 = &gPlayerPalettesList[buffer][screenId][playerId];
-    switch (gActiveScreenMode) {
-        case SCREEN_MODE_1P:
-        case SCREEN_MODE_2P_SPLITSCREEN_HORIZONTAL:
-        case SCREEN_MODE_2P_SPLITSCREEN_VERTICAL:
-            osInvalDCache(temp_s0, sizeof(struct_D_802F1F80));
+    const char* palette = (const char*)gKartPalettes[player->characterId];
+    struct_D_802F1F80* destination = &gPlayerPalettesList[buffer][screenId][playerId];
+    const size_t size = sizeof(destination->kart_palette);
+    osInvalDCache(destination, sizeof(*destination));
 
-            size = ResourceGetTexSizeByName(palette);
-            asset = (u8*) LOAD_ASSET(palette);
-            memcpy(&temp_s0->kart_palette[0], asset, size);
-            break;
-        case SCREEN_MODE_3P_4P_SPLITSCREEN: // Code identical to above
-            osInvalDCache(temp_s0, sizeof(struct_D_802F1F80));
-
-            size = ResourceGetTexSizeByName(palette);
-            asset = (u8*) LOAD_ASSET(palette);
-            memcpy(&temp_s0->kart_palette[0], asset, size);
-            break;
+    const char* pixels = ExtraRacers_KartPalette(playerId, palette, size);
+    if (!pixels && ResourceGetSizeByName(palette) >= size) {
+        pixels = (const char*) LOAD_ASSET(palette);
+    }
+    if (pixels) {
+        memcpy(destination->kart_palette, pixels, size);
     }
 }
 
@@ -711,19 +697,24 @@ void load_player_data(UNUSED Player* player, UNUSED s32 arg1, void* vAddr, u16 s
  * @brief read data from ROM and write it to the given virtual address
  *
  * @param player Player struct
- * @param arg1 ROM offset
+ * @param playerId Racer index
+ * @param texture Palette asset
  * @param vAddr Virtual address
  * @param size Size of data to read
  */
-void load_wheel_palette_non_blocking(UNUSED Player* player, const char* texture, void* vAddr, u16 size) {
+void load_wheel_palette_non_blocking(UNUSED Player* player, s8 playerId, const char* texture, void* vAddr, u16 size) {
     osInvalDCache(vAddr, size);
 
 #ifdef TARGET_N64
     osPiStartDma(&gDmaIoMesg, OS_MESG_PRI_NORMAL, OS_READ,
                  (uintptr_t) &_kart_texturesSegmentRomStart[SEGMENT_OFFSET(arg1)], vAddr, size, &gDmaMesgQueue);
 #else
-    u16* tex = (u16*) LOAD_ASSET(texture);
-    // size_t textureSize = ResourceGetTexSizeByName(texture);
-    memcpy(vAddr, tex, size);
+    const char* pixels = ExtraRacers_KartPalette(playerId, texture, size);
+    if (!pixels && texture && ResourceGetSizeByName(texture) >= size) {
+        pixels = (const char*) LOAD_ASSET(texture);
+    }
+    if (pixels) {
+        memcpy(vAddr, pixels, size);
+    }
 #endif
 }

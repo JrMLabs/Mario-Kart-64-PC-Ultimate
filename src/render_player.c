@@ -1393,7 +1393,8 @@ void render_kart(Player* player, s8 playerId, s8 screenId, s8 flipOffset) {
     load_kart_palette(player, playerId, screenId, D_801651D0[screenId][playerId]);
     gPlayerPalette = &gPlayerPalettesList[D_801651D0[screenId][playerId]][screenId][playerId];
     load_kart_texture(player, playerId, screenId, screenId, D_801651D0[screenId][playerId]);
-    sKartTexture = gEncodedKartTexture[D_801651D0[screenId][playerId]][screenId][playerId].unk_00;
+    sKartTexture = ExtraRacers_KartFrame(
+        playerId, gEncodedKartTexture[D_801651D0[screenId][playerId]][screenId][playerId].unk_00);
     mtxf_translate_rotate(mtx, sp154, sp14C);
     mtxf_scale(mtx, gCharacterSize[player->characterId] * player->size);
     convert_to_fixed_point_matrix(GetKartMatrix(playerId + (screenId * NUM_RACERS)), mtx);
@@ -1502,7 +1503,8 @@ void render_ghost(Player* player, s8 playerId, s8 screenId, s8 flipOffset) {
     gPlayerPalette =
         (struct_D_802F1F80*) &gPlayerPalettesList[D_801651D0[screenId][playerId]][screenId][playerId * 0x100];
 #endif
-    sKartTexture = gEncodedKartTexture[D_801651D0[screenId][playerId]][screenId][playerId].unk_00;
+    sKartTexture = ExtraRacers_KartFrame(
+        playerId, gEncodedKartTexture[D_801651D0[screenId][playerId]][screenId][playerId].unk_00);
 
     mtxf_translate_rotate(mtx, spDC, spD4);
     mtxf_scale(mtx, gCharacterSize[player->characterId] * player->size);
@@ -1735,7 +1737,7 @@ void update_wheel_palette(Player* player, s8 playerId, s8 screenId, s8 arg3) {
     // Preserve the previous palette rather than passing an out-of-range
     // pointer to the resource loader if an invalid animation state occurs.
     if (paletteIndex >= paletteCounts[character]) return;
-    load_wheel_palette_non_blocking(player, ExtraRacers_KartAsset(playerId, wheelPtr[character][paletteIndex]),
+    load_wheel_palette_non_blocking(player, playerId, wheelPtr[character][paletteIndex],
                                     PLAYER_WHEEL_MACRO(arg3, screenId, playerId), 0x80);
 }
 

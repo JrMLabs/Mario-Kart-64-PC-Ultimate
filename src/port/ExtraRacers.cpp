@@ -19,9 +19,11 @@ extern "C" {
 #include <atomic>
 #include <imgui.h>
 #include <nlohmann/json.hpp>
+#include <spdlog/spdlog.h>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace {
@@ -36,6 +38,7 @@ constexpr std::array<const char*, 8> baseLabels = {
 };
 constexpr std::array<int, 8> baseOrder = { 0, 1, 6, 3, 2, 4, 5, 7 };
 constexpr size_t nativePlayers = 4;
+constexpr size_t kartFrameSize = 64 * 64;
 
 struct Racer {
     int base;
@@ -43,7 +46,7 @@ struct Racer {
     std::string prefix;
     std::string portrait;
     CtlEntry* voiceBank;
-    std::unordered_map<std::string, std::string> kartPaths;
+    std::unordered_map<std::string, std::shared_ptr<Fast::Texture>> kartTextures;
 };
 
 struct Pick {
@@ -52,6 +55,7 @@ struct Pick {
 };
 
 std::vector<Racer> racers;
+std::unordered_set<std::string> unavailablePortraits;
 std::array<Pick, MAX_HUMAN_PLAYERS> pending;
 std::array<Racer*, MAX_HUMAN_PLAYERS> selected{};
 std::array<Racer*, NUM_RACERS> raceRacers{};
@@ -112,21 +116,57 @@ void LoadManifest(const std::shared_ptr<Ship::Archive>& archive) {
     }
 }
 
-ImTextureID Portrait(const std::string& path, Fast::Fast3dGui& gui) {
-    auto id = gui.GetTextureByName(path);
-    if (id || !ArchiveManager()->HasFile(path)) return id;
+std::shared_ptr<Fast::Texture> LoadTexture(const std::string& path) {
+    auto manager = GameEngine::Instance->context->GetResourceManager();
+    if (!manager->GetArchiveManager()->HasFile(path)) return nullptr;
+    return std::dynamic_pointer_cast<Fast::Texture>(manager->LoadResource(path, true));
+}
 
-    auto resource = GameEngine::Instance->context->GetResourceManager()->LoadResource(path);
-    auto texture = std::dynamic_pointer_cast<Fast::Texture>(resource);
-    if (texture && texture->ImageData && texture->Width > 0 && texture->Height > 0) {
-        gui.LoadGuiTexture(path, *texture);
+ImTextureID Portrait(const std::string& path, Fast::Fast3dGui& gui) {
+    if (gui.HasTextureByName(path)) return gui.GetTextureByName(path);
+    if (unavailablePortraits.contains(path)) return {};
+
+    const auto texture = LoadTexture(path);
+    if (texture && texture->ImageData && texture->Width && texture->Height) {
+        const size_t pixels = static_cast<size_t>(texture->Width) * texture->Height;
+        const bool rgba32 = texture->Type == Fast::TextureType::RGBA32bpp ||
+                            (texture->Flags & TEX_FLAG_LOAD_AS_RAW) != 0;
+        const bool rgba16 = texture->Type == Fast::TextureType::RGBA16bpp;
+        if ((rgba32 || rgba16) && pixels <= texture->ImageDataSize / (rgba32 ? 4 : 2)) {
+            gui.LoadGuiTexture(path, *texture);
+            if (const auto id = gui.GetTextureByName(path)) return id;
+        }
     }
-    return gui.GetTextureByName(path);
+
+    unavailablePortraits.insert(path);
+    SPDLOG_WARN("Could not load racer portrait: {}", path);
+    return {};
+}
+
+const char* KartPixels(int player, const char* original, Fast::TextureType type, size_t size) {
+    if (gGamestate != RACING || player < 0 || player >= NUM_RACERS || !raceRacers[player] || !original ||
+        !std::string_view(original).starts_with("__OTR__textures/karts/")) return nullptr;
+
+    auto* racer = raceRacers[player];
+    auto [asset, added] = racer->kartTextures.try_emplace(original);
+    if (added) {
+        const auto path = racer->prefix + (original + assetTag.size());
+        auto texture = LoadTexture(path);
+        if (texture && texture->ImageData && texture->ImageDataSize == size && texture->Type == type &&
+            texture->Flags == 0 &&
+            (type != Fast::TextureType::Palette8bpp || (texture->Width == 64 && texture->Height == 64))) {
+            asset->second = std::move(texture);
+        } else {
+            SPDLOG_WARN("Could not load racer kart texture: {}", path);
+        }
+    }
+    return asset->second ? reinterpret_cast<const char*>(asset->second->ImageData) : nullptr;
 }
 }
 
 void ExtraRacers::Load() {
     racers.clear();
+    unavailablePortraits.clear();
     pending.fill({});
     selected.fill(nullptr);
     raceRacers.fill(nullptr);
@@ -231,17 +271,15 @@ extern "C" int ExtraRacers_SpawnCharacter(int player, int normalCharacter, int p
     return racer ? racer->base : normalCharacter;
 }
 
-extern "C" const char* ExtraRacers_KartAsset(int player, const char* original) {
-    if (gGamestate != RACING || player < 0 || player >= NUM_RACERS || !raceRacers[player] || !original ||
-        !std::string_view(original).starts_with("__OTR__textures/karts/")) return original;
+extern "C" const char* ExtraRacers_KartFrame(int player, const char* original) {
+    // Fast3D's OTR signature check can reject tagged heap string pointers on Android ARM64.
+    // Send it the validated CI8 pixels directly and keep the owning resource alive.
+    const auto* pixels = KartPixels(player, original, Fast::TextureType::Palette8bpp, kartFrameSize);
+    return pixels ? pixels : original;
+}
 
-    auto* racer = raceRacers[player];
-    auto [asset, added] = racer->kartPaths.try_emplace(original);
-    if (added) {
-        const auto path = racer->prefix + (original + assetTag.size());
-        if (ArchiveManager()->HasFile(path)) asset->second = std::string(assetTag) + path;
-    }
-    return asset->second.empty() ? original : asset->second.c_str();
+extern "C" const char* ExtraRacers_KartPalette(int player, const char* original, size_t size) {
+    return KartPixels(player, original, Fast::TextureType::RGBA16bpp, size);
 }
 
 extern "C" const char* ExtraRacers_Name(int player, const char* original) {
