@@ -57,3 +57,7 @@ Capture the mapped N64 L button directly when controller pads are read, latch ri
 ## Freight train second pass and thinner beam (2.0.32)
 
 Train speed reduced from 22 to 18 world units per simulation tick (18% reduction). After the first leader interception, the engine and all wagons remain active; the engine completes at least one additional circuit before intercepting the then-current leader again and despawning the consist sequentially. Physical leader impacts use the existing green-shell collision effect; course-progress fallback is retained for wide or branching tracks. The safety timeout is doubled to 7200 ticks. Owner immunity and configured wagon count are unchanged. Kamehameha radius decreases from 24 to 16 world units for both rendering and hit detection; maximum range remains 600 and audio timings and impact strength are unchanged. Runtime verification pending.
+
+## Terrain-following Kamehameha (2.0.33)
+
+The beam still follows kart yaw, without lateral homing. Its height follows nearby continuous drivable terrain sampled every 10 world units; sudden height jumps, missing surfaces and walls stop it. A segmented visual mesh follows the same profile, merging nearly straight portions. The visual diameter remains 32 and horizontal hit radius 16; the vertical hit radius is 24 plus the kart radius. Range is still 600 units, and audio and impact power are unchanged. Terrain detection and rendering need real-device testing, especially bridges and crests.
