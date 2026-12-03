@@ -1,4 +1,5 @@
 #include "UIWidgets.h"
+#include "MenuLanguage.h"
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include <imgui_internal.h>
 #include <sstream>
@@ -14,7 +15,7 @@ namespace UIWidgets {
 // Manually included newlines will still be respected and reset the line length
 // If line is midword when it hits the limit, text should break at the last encountered space
 std::string WrappedText(const char* text, unsigned int charactersPerLine) {
-    std::string newText(text);
+    std::string newText(MenuLanguage::Tr(text));
     const size_t tipLength = newText.length();
     int lastSpace = -1;
     int currentLineLength = 0;
@@ -70,7 +71,7 @@ bool BeginMenu(const char* label, Colors color) {
     bool dirty = false;
     PushStyleMenu(color);
     ImGui::SetNextWindowSizeConstraints(ImVec2(200.0f, 0.0f), ImVec2(FLT_MAX, FLT_MAX));
-    if (ImGui::BeginMenu(label)) {
+    if (ImGui::BeginMenu(MenuLanguage::Tr(label))) {
         dirty = true;
     }
     PopStyleMenu();
@@ -94,7 +95,7 @@ void PopStyleMenuItem() {
 bool MenuItem(const char* label, const char* shortcut, Colors color) {
     bool dirty = false;
     PushStyleMenuItem(color);
-    if (ImGui::MenuItem(label, shortcut)) {
+    if (ImGui::MenuItem(MenuLanguage::Tr(label), shortcut)) {
         dirty = true;
     }
     PopStyleMenuItem();

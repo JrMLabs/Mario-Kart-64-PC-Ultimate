@@ -1,4 +1,5 @@
 #include "PortMenu.h"
+#include "MenuLanguage.h"
 #include "UIWidgets.h"
 #include "port/Game.h"
 #include "port/CrashMonitor.h"
@@ -102,6 +103,49 @@ void PortMenu::AddSettings() {
     AddMenuEntry("Settings", "gSettings.Menu.SettingsSidebarSection");
     // General Settings
     AddSidebarEntry("Settings", "General", 3);
+    AddSidebarEntry("Settings", "Language", 1);
+    WidgetPath languagePath = { "Settings", "Language", SECTION_COLUMN_1 };
+    AddWidget(languagePath, "Select the menu language. Changes apply immediately.", WIDGET_TEXT);
+    AddWidget(languagePath, "Language", WIDGET_CUSTOM)
+        .CustomFunction([](WidgetInfo&) {
+            const auto drawFlag = [](bool french, const char* label, int value) {
+                const bool selected = CVarGetInteger("gSettings.Menu.Language", 0) == value;
+                ImGui::PushID(value);
+                if (selected) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+                const float h = ImGui::GetFrameHeight() * 1.6f;
+                const float w = h * 1.2f;
+                const std::string buttonLabel = std::string("       ") + label + "###language";
+                if (ImGui::Button(buttonLabel.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, h))) {
+                    CVarSetInteger("gSettings.Menu.Language", value);
+                    Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+                }
+                if (selected) ImGui::PopStyleColor();
+                const ImVec2 p = ImGui::GetItemRectMin();
+                const float x=p.x+8, y=p.y+h*0.2f, fw=w*0.8f, fh=h*0.6f;
+                auto* d=ImGui::GetWindowDrawList();
+                const ImU32 white=IM_COL32(255,255,255,255), red=IM_COL32(200,20,45,255), blue=IM_COL32(20,45,120,255);
+                d->AddRectFilled(ImVec2(x,y),ImVec2(x+fw,y+fh),blue);
+                if(french) {
+                    d->AddRectFilled(ImVec2(x+fw/3,y),ImVec2(x+fw*2/3,y+fh),white);
+                    d->AddRectFilled(ImVec2(x+fw*2/3,y),ImVec2(x+fw,y+fh),red);
+                } else {
+                    d->PushClipRect(ImVec2(x,y),ImVec2(x+fw,y+fh),true);
+                    d->AddLine(ImVec2(x,y),ImVec2(x+fw,y+fh),white,fh*0.25f);
+                    d->AddLine(ImVec2(x,y+fh),ImVec2(x+fw,y),white,fh*0.25f);
+                    d->AddLine(ImVec2(x,y),ImVec2(x+fw,y+fh),red,fh*0.09f);
+                    d->AddLine(ImVec2(x,y+fh),ImVec2(x+fw,y),red,fh*0.09f);
+                    d->AddRectFilled(ImVec2(x+fw*0.38f,y),ImVec2(x+fw*0.62f,y+fh),white);
+                    d->AddRectFilled(ImVec2(x,y+fh*0.32f),ImVec2(x+fw,y+fh*0.68f),white);
+                    d->AddRectFilled(ImVec2(x+fw*0.43f,y),ImVec2(x+fw*0.57f,y+fh),red);
+                    d->AddRectFilled(ImVec2(x,y+fh*0.40f),ImVec2(x+fw,y+fh*0.60f),red);
+                    d->PopClipRect();
+                }
+                d->AddRect(ImVec2(x,y),ImVec2(x+fw,y+fh),IM_COL32(100,100,100,255));
+                ImGui::PopID();
+            };
+            drawFlag(true, "Français", 1);
+            drawFlag(false, "English", 0);
+        });
     WidgetPath path = { "Settings", "General", SECTION_COLUMN_1 };
 
     static bool isFullscreen = false;
@@ -458,7 +502,7 @@ void PortMenu::AddMultiplayer() {
             static bool editing = false;
             if (!editing) seconds = std::clamp(CVarGetInteger(CVAR_AFK_SECONDS, 5), 1, 86400);
             ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.f);
-            ImGui::InputInt("AFK timeout (seconds)", &seconds, 0, 0);
+            ImGui::InputInt(MenuLanguage::Tr("AFK timeout (seconds)"), &seconds, 0, 0);
             const bool active = ImGui::IsItemActive();
             if (ImGui::IsItemDeactivatedAfterEdit()) {
                 seconds = std::clamp(seconds, 1, 86400);
@@ -489,7 +533,7 @@ void PortMenu::AddMultiplayer() {
         if (!state.editing) state.value = CVarGetInteger(info.cVar, options->defaultValue);
         ImGui::PushID(info.cVar);
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.f);
-        ImGui::InputInt("Numeric value (%)", &state.value, 0, 0);
+        ImGui::InputInt(MenuLanguage::Tr("Numeric value (%)"), &state.value, 0, 0);
         const bool active = ImGui::IsItemActive();
         if (ImGui::IsItemDeactivatedAfterEdit()) {
             state.value = std::clamp(state.value, options->min, options->max);

@@ -10,6 +10,7 @@
 #include <libultraship/libultraship.h>
 #include <unordered_map>
 #include "port/ShipUtils.h"
+#include "MenuLanguage.h"
 
 namespace UIWidgets {
 
@@ -370,7 +371,7 @@ namespace UIWidgets {
             } else if (options.labelPosition == LabelPosition::Near) {
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(label).x - ImGui::GetStyle().ItemSpacing.x * 2);
             } else if (options.labelPosition == LabelPosition::Far || options.labelPosition == LabelPosition::None) {
-                ImGui::SetNextItemWidth(ImGui::CalcTextSize(comboMap.at(*value)).x + ImGui::GetStyle().FramePadding.x * 4 + ImGui::GetStyle().ItemSpacing.x);
+                ImGui::SetNextItemWidth(ImGui::CalcTextSize(MenuLanguage::Tr(comboMap.at(*value))).x + ImGui::GetStyle().FramePadding.x * 4 + ImGui::GetStyle().ItemSpacing.x);
             }
         } else if (options.alignment == ComponentAlignment::Right) {
             if (options.labelPosition == LabelPosition::Above) {
@@ -382,16 +383,16 @@ namespace UIWidgets {
                 ImGui::SameLine(ImGui::CalcTextSize(label).x + ImGui::GetStyle().ItemSpacing.x * 2);
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
             } else if (options.labelPosition == LabelPosition::Far || options.labelPosition == LabelPosition::None) {
-                float width = ImGui::CalcTextSize(comboMap.at(*value)).x + ImGui::GetStyle().FramePadding.x * 4;
+                float width = ImGui::CalcTextSize(MenuLanguage::Tr(comboMap.at(*value))).x + ImGui::GetStyle().FramePadding.x * 4;
                 ImGui::SameLine(ImGui::GetContentRegionAvail().x - width);
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
             }
         }
-        if (ImGui::BeginCombo(invisibleLabel, comboMap.at(*value), options.flags)) {
+        if (ImGui::BeginCombo(invisibleLabel, MenuLanguage::Tr(comboMap.at(*value)), options.flags)) {
             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f, 10.0f));
             for (const auto& pair : comboMap) {
                 if (strlen(pair.second) > 1) {
-                    if (ImGui::Selectable(pair.second, pair.first == *value)) {
+                    if (ImGui::Selectable(MenuLanguage::Tr(pair.second), pair.first == *value)) {
                         *value = pair.first;
                         dirty = true;
                     }
@@ -455,7 +456,7 @@ namespace UIWidgets {
             } else if (options.labelPosition == LabelPosition::Near) {
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(label).x - ImGui::GetStyle().ItemSpacing.x * 2);
             } else if (options.labelPosition == LabelPosition::Far || options.labelPosition == LabelPosition::None) {
-                ImGui::SetNextItemWidth(ImGui::CalcTextSize(comboMap.at(*value)).x + ImGui::GetStyle().FramePadding.x * 4 + ImGui::GetStyle().ItemSpacing.x);
+                ImGui::SetNextItemWidth(ImGui::CalcTextSize(MenuLanguage::Tr(comboMap.at(*value))).x + ImGui::GetStyle().FramePadding.x * 4 + ImGui::GetStyle().ItemSpacing.x);
             }
         } else if (options.alignment == ComponentAlignment::Right) {
             if (options.labelPosition == LabelPosition::Above) {
@@ -467,16 +468,16 @@ namespace UIWidgets {
                 ImGui::SameLine(ImGui::CalcTextSize(label).x + ImGui::GetStyle().ItemSpacing.x * 2);
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
             } else if (options.labelPosition == LabelPosition::Far || options.labelPosition == LabelPosition::None) {
-                float width = ImGui::CalcTextSize(comboMap.at(*value)).x + ImGui::GetStyle().FramePadding.x * 4;
+                float width = ImGui::CalcTextSize(MenuLanguage::Tr(comboMap.at(*value))).x + ImGui::GetStyle().FramePadding.x * 4;
                 ImGui::SameLine(ImGui::GetContentRegionAvail().x - width);
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
             }
         }
-        if (ImGui::BeginCombo(invisibleLabel, comboMap.at(*value), options.flags)) {
+        if (ImGui::BeginCombo(invisibleLabel, MenuLanguage::Tr(comboMap.at(*value)), options.flags)) {
             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f, 10.0f));
             for (const auto& pair : comboMap) {
                 if (strlen(pair.second) > 1) {
-                    if (ImGui::Selectable(pair.second, pair.first == *value)) {
+                    if (ImGui::Selectable(MenuLanguage::Tr(pair.second), pair.first == *value)) {
                         *value = pair.first;
                         dirty = true;
                     }
@@ -529,7 +530,7 @@ namespace UIWidgets {
             } else if (options.labelPosition == LabelPosition::Near) {
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(label).x - ImGui::GetStyle().ItemSpacing.x * 2);
             } else if (options.labelPosition == LabelPosition::Far || options.labelPosition == LabelPosition::None) {
-                ImGui::SetNextItemWidth(ImGui::CalcTextSize(comboVector.at(currentValueIndex)).x + ImGui::GetStyle().FramePadding.x * 4 + ImGui::GetStyle().ItemSpacing.x);
+                ImGui::SetNextItemWidth(ImGui::CalcTextSize(MenuLanguage::Tr(comboVector.at(currentValueIndex))).x + ImGui::GetStyle().FramePadding.x * 4 + ImGui::GetStyle().ItemSpacing.x);
             }
         } else if (options.alignment == ComponentAlignment::Right) {
             if (options.labelPosition == LabelPosition::Above) {
@@ -541,17 +542,17 @@ namespace UIWidgets {
                 ImGui::SameLine(ImGui::CalcTextSize(label).x + ImGui::GetStyle().ItemSpacing.x * 2);
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
             } else if (options.labelPosition == LabelPosition::Far || options.labelPosition == LabelPosition::None) {
-                float width = ImGui::CalcTextSize(comboVector.at(currentValueIndex)).x + ImGui::GetStyle().FramePadding.x * 4;
+                float width = ImGui::CalcTextSize(MenuLanguage::Tr(comboVector.at(currentValueIndex))).x + ImGui::GetStyle().FramePadding.x * 4;
                 ImGui::SameLine(ImGui::GetContentRegionAvail().x - width);
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
             }
         }
-        if (ImGui::BeginCombo(invisibleLabel, comboVector.at(currentValueIndex), options.flags)) {
+        if (ImGui::BeginCombo(invisibleLabel, MenuLanguage::Tr(comboVector.at(currentValueIndex)), options.flags)) {
             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f, 10.0f));
             for (size_t i = 0; i < comboVector.size(); ++i) {
                 auto newValue = static_cast<T>(i);
                 if (strlen(comboVector.at(i)) > 1) {
-                    if (ImGui::Selectable(comboVector.at(i), newValue == *value)) {
+                    if (ImGui::Selectable(MenuLanguage::Tr(comboVector.at(i)), newValue == *value)) {
                         *value = newValue;
                         dirty = true;
                     }
@@ -607,7 +608,7 @@ namespace UIWidgets {
             } else if (options.labelPosition == LabelPosition::Near) {
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(label).x - ImGui::GetStyle().ItemSpacing.x * 2);
             } else if (options.labelPosition == LabelPosition::Far || options.labelPosition == LabelPosition::None) {
-                ImGui::SetNextItemWidth(ImGui::CalcTextSize(comboArray[currentValueIndex]).x + ImGui::GetStyle().FramePadding.x * 4 + ImGui::GetStyle().ItemSpacing.x);
+                ImGui::SetNextItemWidth(ImGui::CalcTextSize(MenuLanguage::Tr(comboArray[currentValueIndex])).x + ImGui::GetStyle().FramePadding.x * 4 + ImGui::GetStyle().ItemSpacing.x);
             }
         } else if (options.alignment == ComponentAlignment::Right) {
             if (options.labelPosition == LabelPosition::Above) {
@@ -619,17 +620,17 @@ namespace UIWidgets {
                 ImGui::SameLine(ImGui::CalcTextSize(label).x + ImGui::GetStyle().ItemSpacing.x * 2);
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
             } else if (options.labelPosition == LabelPosition::Far || options.labelPosition == LabelPosition::None) {
-                float width = ImGui::CalcTextSize(comboArray[currentValueIndex]).x + ImGui::GetStyle().FramePadding.x * 4;
+                float width = ImGui::CalcTextSize(MenuLanguage::Tr(comboArray[currentValueIndex])).x + ImGui::GetStyle().FramePadding.x * 4;
                 ImGui::SameLine(ImGui::GetContentRegionAvail().x - width);
                 ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
             }
         }
-        if (ImGui::BeginCombo(invisibleLabel, comboArray[currentValueIndex], options.flags)) {
+        if (ImGui::BeginCombo(invisibleLabel, MenuLanguage::Tr(comboArray[currentValueIndex]), options.flags)) {
             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f, 10.0f));
             for (size_t i = 0; i < N; ++i) {
                 auto newValue = static_cast<T>(i);
                 if (strlen(comboArray[i]) > 1) {
-                    if (ImGui::Selectable(comboArray[i], newValue == *value)) {
+                    if (ImGui::Selectable(MenuLanguage::Tr(comboArray[i]), newValue == *value)) {
                         *value = newValue;
                         dirty = true;
                     }
