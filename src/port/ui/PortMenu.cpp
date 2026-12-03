@@ -798,7 +798,7 @@ void PortMenu::AddRulesets() {
     AddWidget(path, "Captrain EURO 4001", WIDGET_CVAR_CHECKBOX)
         .CVar("gCaptrainEuro4001")
         .Options(CheckboxOptions().DefaultValue(true)
-            .Tooltip("Replace the Kalimari Desert locomotive with the textured Captrain EURO 4001. Switch off to restore the original steam locomotive."));
+            .Tooltip("Use the extended Captrain EURO 4001 with covered Vittel freight wagons and no tender. Switch off to restore the original train. Applies on the next race."));
     AddWidget(path, "Trains", WIDGET_CVAR_SLIDER_INT)
         .CVar("gNumTrains")
         .Options(UIWidgets::IntSliderOptions().Min(0).Max(19).Step(1).DefaultValue(2));

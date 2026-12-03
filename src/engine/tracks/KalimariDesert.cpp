@@ -111,6 +111,7 @@ KalimariDesert::KalimariDesert() {
 
 void KalimariDesert::Load() {
     Track::Load();
+    gCaptrainFreightActive = CVarGetInteger("gCaptrainEuro4001", 1) != 0;
 
     if (gIsMirrorMode != 0) {
         for (size_t i = 0; i < ARRAY_COUNT(kalimari_desert_dls); i++) {
@@ -199,6 +200,7 @@ void KalimariDesert::BeginPlay() {
                 }
             }
 
+            if (gCaptrainFreightActive) _tender = ATrain::TenderStatus::NO_TENDER;
             SpawnActor<ATrain>(_tender, _numCarriages, 5.0f, 0, waypoint, ATrain::SpawnMode::POINT);
         }
 
@@ -274,4 +276,4 @@ void KalimariDesert::DrawCredits() {
     gSPDisplayList(gDisplayListHead++, (Gfx*)(d_course_kalimari_desert_dl_22E00));
 }
 
-void KalimariDesert::Destroy() { }
+void KalimariDesert::Destroy() { gCaptrainFreightActive = false; }

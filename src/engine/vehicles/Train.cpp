@@ -73,22 +73,31 @@ ATrain::ATrain(const SpawnParams& params) : AActor(params) {
 
     // 120.0f is about the maximum usable value
     for (size_t i = 0; i < PassengerCars.size(); i++) {
-        pathPoint += 4;
+        pathPoint = (pathPoint + (gCaptrainFreightActive ? 6 : 4)) % gVehiclePathSize;
         ptr1 = &PassengerCars[i];
         pos = &gVehicle2DPathPoint[pathPoint];
         set_vehicle_pos_path_point(ptr1, pos, pathPoint);
     }
-    // Smaller offset for the tender
-    pathPoint += 3;
-    pos = &gVehicle2DPathPoint[pathPoint];
-    set_vehicle_pos_path_point(&this->Tender, pos, pathPoint);
-    pathPoint += 4;
+    // Modern freight has no tender; seven 20-unit waypoints between
+    // the front wagon and the extended locomotive (72 + 54 half-lengths).
+    if (!gCaptrainFreightActive) {
+        pathPoint = (pathPoint + 3) % gVehiclePathSize;
+        pos = &gVehicle2DPathPoint[pathPoint];
+        set_vehicle_pos_path_point(&this->Tender, pos, pathPoint);
+        pathPoint = (pathPoint + 4) % gVehiclePathSize;
+    } else {
+        // Initialize even inactive stock, so no uninitialized flags/index.
+        set_vehicle_pos_path_point(&this->Tender, &gVehicle2DPathPoint[pathPoint], pathPoint);
+        pathPoint = (pathPoint + 7) % gVehiclePathSize;
+    }
     pos = &gVehicle2DPathPoint[pathPoint];
     set_vehicle_pos_path_point(&Locomotive, pos, pathPoint);
 
     // Only use locomotive unless overwritten below.
     // Fall back in-case someone tries to spawn a train with carriages but no tender; not allowed.
-    if (PassengerCarsCount > 0) {
+    if (gCaptrainFreightActive) {
+        tender = false;
+    } else if (PassengerCarsCount > 0) {
         tender = HAS_TENDER;
     }
 
@@ -217,8 +226,8 @@ void ATrain::Tick60fps() {
     // Renders locomotive smoke on all screens if any player is within range.
     if ((((s16) AnotherSmokeTimer % 5) == 0) && (SomeFlags != 0)) {
         smokePos[0] = Locomotive.position[0];
-        smokePos[1] = (f32) ((f64) Locomotive.position[1] + 65.0);
-        smokePos[2] = (f32) ((f64) Locomotive.position[2] + 25.0);
+        smokePos[1] = Locomotive.position[1] + (gCaptrainFreightActive ? 49.0f : 65.0f);
+        smokePos[2] = Locomotive.position[2] + (gCaptrainFreightActive ? 0.0f : 25.0f);
         adjust_position_by_angle(smokePos, Locomotive.position, orientationYUpdate);
         // spawn_train_smoke(Index, smokePos, 1.1f);
         AddSmoke(Index, smokePos, 1.1f);
@@ -271,7 +280,7 @@ void ATrain::VehicleCollision(s32 playerId, Player* player) {
             if ((x_dist > -100.0) && (x_dist < 100.0)) {
                 if ((z_dist > -100.0) && (z_dist < 100.0)) {
                     if (is_collide_with_vehicle(trainCar->position[0], trainCar->position[2], trainCar->velocity[0],
-                                                trainCar->velocity[2], 60.0f, 20.0f, playerPosX, playerPosZ) == 1) {
+                                                trainCar->velocity[2], gCaptrainFreightActive ? 74.0f : 60.0f, 20.0f, playerPosX, playerPosZ) == 1) {
                         player->triggers |= VERTICAL_TUMBLE_TRIGGER;
                     }
                     trainCar = &Tender;
@@ -292,7 +301,7 @@ void ATrain::VehicleCollision(s32 playerId, Player* player) {
                     if ((x_dist > -100.0) && (x_dist < 100.0)) {
                         if ((z_dist > -100.0) && (z_dist < 100.0)) {
                             if (is_collide_with_vehicle(trainCar->position[0], trainCar->position[2],
-                                                        trainCar->velocity[0], trainCar->velocity[2], 30.0f, 20.0f,
+                                                        trainCar->velocity[0], trainCar->velocity[2], gCaptrainFreightActive ? 54.0f : 30.0f, 20.0f,
                                                         playerPosX, playerPosZ) == 1) {
                                 player->triggers |= VERTICAL_TUMBLE_TRIGGER;
                             }

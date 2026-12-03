@@ -7,6 +7,9 @@
 
 #define END_OF_SPAWN_DATA -0x8000
 
+// Latched when Kalimari Desert starts, so rendering and train spacing agree.
+extern bool gCaptrainFreightActive;
+
 /** @cond */
 
 #define CVAR_GREEN_SHELL_SPEED "gItemPower.GreenShellSpeed"

@@ -29,3 +29,7 @@ The Kalimari Desert locomotive uses an original vertex-colored low-poly approxim
 ## Textured Captrain
 
 The locomotive uses five original atlas crops in native RGBA5551 format on eleven mapped surfaces. The Enhancements > Rulesets menu option Captrain EURO 4001 is enabled by default and can be switched off to restore the original locomotive. No wagon changes. The launcher uses the normal user-supplied USA ROM extraction flow; personal APK bundling experiments have been reverted.
+
+## Modern freight consist (2.0.26)
+
+The Captrain option is latched at track load. Its central body is extended by 48 units without widening the cab, covered grey wagons with dark red frames and a stylized Vittel wordmark replace the passenger cars, and no tender is spawned. Train counts and multiplayer limits remain unchanged. The native path is retained, with 7 waypoints of spacing between engine and nearest wagon and 6 between wagons; collision half-lengths are adjusted. Turning the option off restores the original consist on the next race. In-game testing is still needed.
