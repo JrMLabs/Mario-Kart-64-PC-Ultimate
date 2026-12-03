@@ -30,6 +30,7 @@
 #include "update_objects.h"
 #include "menu_items.h"
 #include "racing/collision.h"
+#include "racing/actors_extended.h"
 #include "main.h"
 #include "menus.h"
 #include "code_80086E70.h"
@@ -2868,6 +2869,22 @@ static void draw_minimap_marker(s32 x, s32 y, u16 rotation, f32 scale, u8* textu
     func_80045D0C(texture, (Vtx*) LOAD_ASSET(common_vtx_player_minimap_icon), 8, 8, 8);
 }
 
+static void draw_bonus_train_map(s32 viewer, f32 left, f32 top, f32 scale, f32 markerScale) {
+    const MinimapProps* map = &CM_GetProps()->Minimap;
+    for (s32 owner = 0; owner < MAX_HUMAN_PLAYERS; ++owner) {
+        Vec3f pos;
+        if (!BonusTrain_GetMapPosition(owner, pos)) continue;
+        const s32 x = (s32)(left + (map->PlayerX + pos[0] * map->PlayerScaleFactor) * scale);
+        const s32 y = (s32)(top + (map->PlayerY + pos[2] * map->PlayerScaleFactor) * scale);
+        FrameInterpolation_RecordOpenChild("Bonus train minimap", viewer * MAX_HUMAN_PLAYERS + owner);
+        func_80042330_unchanged(x, y, 0U, markerScale * 0.32f);
+        gSPDisplayList(gDisplayListHead++, D_0D007CD8);
+        draw_rectangle_texture_overlap((u8*)gItemWindowTLUTs[ITEM_BONUS_TRAIN],
+            (u8*)gItemWindowTextures[ITEM_BONUS_TRAIN], (Vtx*)LOAD_ASSET(D_0D005C30), 40, 32, 40, 32);
+        FrameInterpolation_RecordCloseChild();
+    }
+}
+
 static void draw_scaled_minimap(s32 viewer, s32 count, const s32* order, s32 x, s32 y,
                                 s32 maxWidth, s32 maxHeight, bool nativePosition) {
     if (viewer < 0 || viewer >= MAX_HUMAN_PLAYERS || count < 1 || count > NUM_RACERS || CM_GetProps() == NULL) return;
@@ -2926,6 +2943,7 @@ static void draw_scaled_minimap(s32 viewer, s32 count, const s32* order, s32 x, 
                             (s32) (top + (map->PlayerY + map->FinishlineY) * scale),
                             0U, markerScale, (u8*) common_texture_minimap_finish_line, false, alpha);
     }
+    draw_bonus_train_map(viewer, left, top, scale, markerScale);
     // Draw the viewing player last, so their marker stays visible in a pack.
     for (s32 pass = 0; pass < 2; ++pass) {
         for (s32 rank = count - 1; rank >= 0; --rank) {
@@ -3021,6 +3039,13 @@ void draw_expanded_race_progress(s32 viewer, s32 count, const s32* order, s32 x,
 // WTF is up with the gPlayerOne access in this function?
 void func_8004F3E4(s32 arg0) {
     if (native_minimap_customized()) return; // Markers were drawn with the customized map.
+    if (CM_GetProps() != NULL && gModeSelection != BATTLE) {
+        const MinimapProps* map = &CM_GetProps()->Minimap;
+        const s32 center = gPlayerCount == 3 ?
+            ((OTRGetDimensionFromRightEdge(SCREEN_WIDTH) - SCREEN_WIDTH) / 2) + 240 :
+            OTRGetDimensionFromRightEdge(map->Pos[arg0].X);
+        draw_bonus_train_map(arg0, center - map->Width / 2, map->Pos[arg0].Y - map->Height / 2, 1.0f, 1.0f);
+    }
     if (LocalMP_IsActive() && LocalMP_RacerCount() > NUM_PLAYERS) {
         if (LocalMP_Count() > 1) return;
         // Reuse the ordinary 1P map coordinates, with every CPU marker.
@@ -4015,7 +4040,7 @@ void func_8005477C(s32 objectIndex, u8 arg1, Vec3f arg2) {
     if (gMatrixHudCount <= MTX_HUD_POOL_SIZE_MAX) {
         switch (arg1) { /* irregular */
             case 0:
-                set_color_render(0xE6, 0xFF, 0xFF, 0x00, 0x00, 0xFF, (s32) gObjectList[objectIndex].primAlpha);
+                set_color_render(0xFF, 0xDA, 0xC0, 0xFF, 0x10, 0x10, (s32) gObjectList[objectIndex].primAlpha);
                 break;
             case 1:
                 set_color_render(0xFF, 0xFF, 0x96, 0xFF, 0x00, 0x00, (s32) gObjectList[objectIndex].primAlpha);

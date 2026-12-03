@@ -1957,6 +1957,8 @@ void evaluate_collision_between_player_actor(Player* player, struct Actor* actor
                 break;
             }
             temp_v1 = actor->rot[0];
+            if (temp_lo == temp_v1 && (actor->state == HELD_BANANA ||
+                actor->state == FIRST_BANANA_BUNCH_BANANA || actor->state == BANANA_BUNCH_BANANA)) break;
             if (((temp_lo == temp_v1) && (actor->flags & 0x1000)) ||
                 (query_collision_player_vs_actor_item(player, actor) != COLLISION)) {
                 break;

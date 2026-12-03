@@ -87,6 +87,26 @@ void func_802B04E8(UNUSED struct BananaActor* arg0, s16 bananaIndex) {
 void destroy_banana_in_banana_bunch(struct BananaActor* banana) {
     struct BananaBunchParent* temp_v0_2;
 
+    if (banana->boundingBoxSize >= GIANT_BANANA_RADIUS) {
+        // A hit consumes only the struck giant banana, not the whole bunch.
+        struct BananaBunchParent* parent = (struct BananaBunchParent*) GET_ACTOR(banana->parentIndex);
+        if (banana->elderIndex != -1)
+            ((struct BananaActor*) GET_ACTOR(banana->elderIndex))->youngerIndex = banana->youngerIndex;
+        if (banana->youngerIndex != -1) {
+            struct BananaActor* next = (struct BananaActor*) GET_ACTOR(banana->youngerIndex);
+            next->elderIndex = banana->elderIndex;
+            if (next->elderIndex == -1) next->state = FIRST_BANANA_BUNCH_BANANA;
+        }
+        if (parent && parent->type == ACTOR_BANANA_BUNCH && banana->bananaId >= 0 && banana->bananaId < 5) {
+            parent->bananaIndices[banana->bananaId] = -1;
+            if (parent->bananasAvailable > 0) --parent->bananasAvailable;
+        }
+        banana->flags = -0x8000;
+        banana->unk_04 = 0x003C;
+        banana->state = DESTROYED_BANANA;
+        banana->velocity[1] = 3.0f;
+        return;
+    }
     func_802B0464(banana->youngerIndex);
     func_802B04E8(banana, banana->elderIndex);
     if ((gPlayers[banana->playerId].type & PLAYER_HUMAN) != 0) {
@@ -183,6 +203,15 @@ void func_802B0788(s16 rawStickY, struct BananaBunchParent* banana_bunch, Player
     }
     vec3f_set(velocity, 0.0f, var_f0, var_f12);
     func_802B64C4(velocity, player->rotation[1] + player->unk_0C0);
+    if (banana->boundingBoxSize >= GIANT_BANANA_RADIUS) {
+        // Throw from the front instead of crossing the kart and remaining bunch.
+        Vec3f offset = {0.0f, 0.0f, player->boundingBoxSize + GIANT_BANANA_MODEL_RADIUS + 3.0f};
+        func_802B64C4(offset, player->rotation[1] + player->unk_0C0);
+        banana->pos[0] = player->pos[0] + offset[0];
+        banana->pos[1] = player->pos[1] + 4.0f;
+        banana->pos[2] = player->pos[2] + offset[2];
+        banana->flags |= 0x1000;
+    }
     banana->velocity[0] = velocity[0];
     banana->velocity[1] = velocity[1];
     banana->velocity[2] = velocity[2];
@@ -411,6 +440,23 @@ s32 use_banana_bunch_item(Player* player) {
     bananaBunch->state = 0;
     bananaBunch->unk_0C = player->currentItemCopy == ITEM_GIANT_BANANA_BUNCH ? GIANT_BANANA_RADIUS : 2.0f;
     bananaBunch->playerId = player - gPlayerOne;
+    for (s32 i = 0; i < 5; ++i) bananaBunch->bananaIndices[i] = -1;
+    bananaBunch->bananasAvailable = 0;
+    if (bananaBunch->unk_0C >= GIANT_BANANA_RADIUS) {
+        // Assemble the large bunch in one operation before enabling collision.
+        for (s32 i = 0; i < 5; ++i) {
+            func_802B2914(bananaBunch, player, i);
+            if (bananaBunch->bananaIndices[i] < 0) break;
+            ++bananaBunch->bananasAvailable;
+        }
+        if (bananaBunch->bananasAvailable == 0) {
+            destroy_actor((struct Actor*) bananaBunch);
+            return -1;
+        }
+        for (s32 i = 0; i < bananaBunch->bananasAvailable; ++i)
+            ((struct BananaActor*) GET_ACTOR(bananaBunch->bananaIndices[i]))->flags |= 0x5000;
+        bananaBunch->state = 6;
+    }
     player->triggers |= DRAG_ITEM_EFFECT;
     return actorIndex;
 }
@@ -812,6 +858,8 @@ static GreenShellBurst sGreenShellBursts[MAX_HUMAN_PLAYERS];
 void SpecialShell_Reset(void) {
     KameAudio_StopAll();
     memset(sKame, 0, sizeof(sKame));
+    for (s32 i = 0; i < MAX_HUMAN_PLAYERS; ++i)
+        if (sBonusTrain[i].active) bonus_train_stop_audio(&sBonusTrain[i]);
     memset(sBonusTrain, 0, sizeof(sBonusTrain));
     memset(sBonusThwomps, 0, sizeof(sBonusThwomps));
     for (s32 i = 0; i < MAX_HUMAN_PLAYERS; ++i) {

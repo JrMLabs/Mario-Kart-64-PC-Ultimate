@@ -294,7 +294,10 @@ void func_80028864(Player* player, Camera* camera, s8 playerId, s8 screenId) {
             func_8002E594(player, camera, screenId, playerId);
             return;
         }
-        if (LocalMP_IsActive()) {
+        if (ItemRules_Active() && CVarGetInteger(CVAR_CPU_IMPACT_PHYSICS, 1)) {
+            // Use the ordinary on-camera CPU driving physics everywhere.
+            sp1E = 1;
+        } else if (LocalMP_IsActive()) {
             sp1E = 0;
             for (s32 view = 0; view < LocalMP_Count(); view++) {
                 if (check_player_camera_collision_rubberbanding(player, &cameras[view], (f32) D_8016557C, 0.0f)) {

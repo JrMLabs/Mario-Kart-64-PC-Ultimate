@@ -7,6 +7,8 @@
 #define BONUS_TRAIN_FIRST_GAP 90.0f
 #define BONUS_TRAIN_CAR_GAP 75.0f
 #define BONUS_TRAIN_LIFE 7200
+#define BONUS_TRAIN_WHISTLE SOUND_ARG_LOAD(0x19, 0x01, 0x80, 0x0D)
+#define BONUS_TRAIN_ROLL SOUND_ARG_LOAD(0x51, 0x01, 0x80, 0x01)
 typedef struct {
     s32 node;
     s32 lap;
@@ -30,6 +32,9 @@ typedef struct {
     BonusTrainCursor cursor[BONUS_TRAIN_MAX_CARS];
     bool visible[BONUS_TRAIN_MAX_CARS];
     u8 cooldown[NUM_RACERS];
+    Vec3f audioPos;
+    Vec3f audioVelocity;
+    bool rollingAudio;
 } BonusTrain;
 static BonusTrain sBonusTrain[MAX_HUMAN_PLAYERS];
 
@@ -70,6 +75,51 @@ static void bonus_train_advance(BonusTrainCursor* p,s32 pathId,f32 distance) {
 static f32 bonus_train_offset(s32 car) {
     return car==0?0.0f:BONUS_TRAIN_FIRST_GAP+(car-1)*BONUS_TRAIN_CAR_GAP;
 }
+static void bonus_train_stop_audio(BonusTrain* t) {
+    if (t->rollingAudio) func_800C9EF4(t->audioPos, BONUS_TRAIN_ROLL);
+    func_800C99E0(t->audioPos, BONUS_TRAIN_WHISTLE);
+    t->rollingAudio = false;
+}
+
+static void bonus_train_update_audio(BonusTrain* t) {
+    s32 car = 0;
+    while (car < t->cars && !t->visible[car]) ++car;
+    if (car == t->cars) {
+        if (t->rollingAudio) bonus_train_stop_audio(t);
+        return;
+    }
+    const BonusTrainCursor* cursor = &t->cursor[car];
+    for (s32 axis = 0; axis < 3; ++axis) {
+        t->audioVelocity[axis] = cursor->pos[axis] - t->audioPos[axis];
+        t->audioPos[axis] = cursor->pos[axis];
+    }
+    bool near = false;
+    for (s32 i = 0; i < LocalMP_Count(); ++i) {
+        const f32 dx = gPlayers[i].pos[0] - t->audioPos[0];
+        const f32 dz = gPlayers[i].pos[2] - t->audioPos[2];
+        if (dx*dx + dz*dz < 500.0f*500.0f) { near = true; break; }
+    }
+    if (near && !t->rollingAudio) {
+        func_800C9D80(t->audioPos, t->audioVelocity, BONUS_TRAIN_ROLL);
+        t->rollingAudio = true;
+    } else if (!near && t->rollingAudio) {
+        func_800C9EF4(t->audioPos, BONUS_TRAIN_ROLL);
+        t->rollingAudio = false;
+    }
+}
+
+bool BonusTrain_GetMapPosition(s32 owner, Vec3f position) {
+    if (owner < 0 || owner >= MAX_HUMAN_PLAYERS || !ItemRules_Active()) return false;
+    const BonusTrain* t = &sBonusTrain[owner];
+    if (!t->active) return false;
+    for (s32 car = 0; car < t->cars; ++car) {
+        if (!t->visible[car]) continue;
+        for (s32 axis = 0; axis < 3; ++axis) position[axis] = t->cursor[car].pos[axis];
+        return true;
+    }
+    return false;
+}
+
 static bool start_bonus_train(Player* player) {
     const s32 id=player-gPlayerOne;
     if(id<0 || id>=MAX_HUMAN_PLAYERS || !ItemRules_Active() || gModeSelection==BATTLE ||
@@ -87,7 +137,9 @@ static bool start_bonus_train(Player* player) {
     bonus_train_advance(&t->start,path,80.0f);
     for(s32 i=0;i<t->cars;++i) t->cursor[i]=t->start;
     t->visible[0]=true;
-    func_800C9060(id,SOUND_ARG_LOAD(0x19,0x00,0x80,0x04));
+    for (s32 axis = 0; axis < 3; ++axis) t->audioPos[axis] = t->start.pos[axis];
+    func_800C9060(id, BONUS_TRAIN_WHISTLE);
+    bonus_train_update_audio(t);
     return true;
 }
 static void bonus_train_hit(BonusTrain* t,s32 owner,s32 car) {
@@ -153,6 +205,7 @@ static void update_bonus_trains(void) {
         if(!t->active) continue;
         if(!ItemRules_Active() || gModeSelection==BATTLE ||
            !gTrackPaths[t->pathId] || gPathCountByPathIndex[t->pathId]<2) {
+            bonus_train_stop_audio(t);
             memset(t,0,sizeof(*t)); continue;
         }
         for(s32 i=0;i<NUM_RACERS;++i) if(t->cooldown[i]) --t->cooldown[i];
@@ -187,8 +240,11 @@ static void update_bonus_trains(void) {
                 t->visible[0]=false;
             }
         }
-        if(t->ending && t->distance>=t->endDistance+bonus_train_offset(t->cars-1))
+        bonus_train_update_audio(t);
+        if(t->ending && t->distance>=t->endDistance+bonus_train_offset(t->cars-1)) {
+            bonus_train_stop_audio(t);
             memset(t,0,sizeof(*t));
+        }
     }
 }
 void BonusTrain_Render(Camera* camera) {

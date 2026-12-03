@@ -11,11 +11,11 @@
 // Decoded MP3 lengths: 6.19975 s and 5.70244 s, at 60 simulation ticks/s.
 #define KAME_AUDIO_CHARGE_TICKS 372
 #define KAME_AUDIO_FIRE_TICKS 342
-#define KAME_RANGE 600.0f
-#define KAME_RADIUS 16.0f
+#define KAME_RANGE 1200
+#define KAME_RADIUS 8.0f
 #define KAME_STEP 10
-#define KAME_STEPS 60
-#define KAME_VERTICAL_RADIUS 24.0f
+#define KAME_STEPS (KAME_RANGE / KAME_STEP)
+#define KAME_VERTICAL_RADIUS 12.0f
 #define KAME_MAX_HEIGHT_STEP 18.0f
 typedef struct {
     s16 phase; // idle, charging, firing
@@ -88,7 +88,7 @@ static void kame_apply_beam(KameState* state, Player* player, s32 id) {
     const f32 estimatedGround = player->pos[1] - player->boundingBoxSize;
     f32 ground = estimatedGround;
     kame_ground(&probe, player->pos[0], player->pos[2], estimatedGround, &ground);
-    const f32 clearance = MAX(8.0f, player->boundingBoxSize + 4.0f);
+    const f32 clearance = MAX(5.0f, player->boundingBoxSize + 1.0f);
     f32 nextGround;
     state->reach = 0.0f;
     if (!kame_ground(&probe, state->origin[0], state->origin[2], ground, &nextGround)) return;
@@ -139,10 +139,11 @@ static void kame_apply_beam(KameState* state, Player* player, s32 id) {
         // Direct full physics impact, including off-screen CPUs and racers
         // already airborne. No per-frame stun lock on the same opponent.
         target->triggers &= ~(HIGH_TUMBLE_TRIGGER | LOW_TUMBLE_TRIGGER | VERTICAL_TUMBLE_TRIGGER);
-        trigger_high_tumble(target, (s8)i);
-        target->kartHopVelocity = 15.0f;
-        target->velocity[0] += forward[0] * 12.0f;
-        target->velocity[2] += forward[2] * 12.0f;
+        const f32 previousHop = target->kartHopVelocity;
+        func_8008C528(target, (s8)i); // green-shell tumble, amplified
+        target->kartHopVelocity = MAX(previousHop, MAX(16.0f, target->kartHopVelocity * 1.8f));
+        target->velocity[0] += forward[0] * 15.0f;
+        target->velocity[2] += forward[2] * 15.0f;
     }
 }
 
@@ -213,7 +214,7 @@ void Kamehameha_Render(void) {
         if (!state->phase || (state->phase == 2 && state->reach <= 0.0f)) continue;
         kame_render_setup();
         if (state->phase == 1) {
-            const f32 scale = 0.035f + 0.13f * (state->duration-state->ticks)/MAX(1,state->duration);
+            const f32 scale = 0.0175f + 0.065f * (state->duration-state->ticks)/MAX(1,state->duration);
             kame_render_piece(state->origin, -state->heading, 0, scale, scale, true);
         } else {
             const s32 last = (s32)(state->reach / KAME_STEP);
