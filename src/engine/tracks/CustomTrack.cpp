@@ -9,6 +9,7 @@
 #include <cstring>
 #include <algorithm>
 
+#include "port/Engine.h"
 #include "port/interpolation/FrameInterpolation.h"
 #include "engine/Matrix.h"
 #include "engine/editor/SceneManager.h"
@@ -125,6 +126,10 @@ void CustomTrack::Load() {
 
     size_t numMesh = ( ResourceGetSizeByName(meshPath.c_str()) / sizeof(TrackSections) );
 
+    // Load can be called again by the editor or race restart.
+    mOpaqueItems.clear();
+    mTranslucentItems.clear();
+    mTranslucentNoZBufferItems.clear();
     /** Iterate over meshes **/
     for (size_t i = 0; i < numMesh; i++) {
         if (gIsMirrorMode != 0) {
@@ -147,6 +152,38 @@ void CustomTrack::Load() {
                 break;
         }
     }
+
+    auto archives = GameEngine::Instance->context->GetResourceManager()->GetArchiveManager();
+    const auto loadViews = [&](const char* format, std::vector<const char*>& views) {
+        views.clear();
+        for (int section = 1; section < 100; ++section) {
+            char suffix[32];
+            snprintf(suffix, sizeof(suffix), format, section);
+            const std::string name = path + suffix;
+            if (!archives->HasFile(name)) {
+                break;
+            }
+            const auto* list = static_cast<const char*>(ResourceGetDataByName(name.c_str()));
+            if (list == nullptr) {
+                SPDLOG_WARN("[CustomTrack] Could not load section view {}", name);
+                views.clear();
+                return;
+            }
+            if (gIsMirrorMode) {
+                InvertTriangleWindingModdedByName(name.c_str());
+            }
+            // The renderer expects four camera directions per section.
+            views.insert(views.end(), 4, list);
+        }
+    };
+    loadViews("/section_view_%02d", mSectionViews);
+    loadViews("/section_view_xlu_%02d", mSectionViewsXlu);
+    if (!mSectionViewsXlu.empty() && mSectionViewsXlu.size() != mSectionViews.size()) {
+        SPDLOG_WARN("[CustomTrack] {}: translucent and opaque section counts differ", path);
+        mSectionViewsXlu.clear();
+    }
+    SPDLOG_INFO("[CustomTrack] {}: {} opaque views, {} translucent views",
+                path, mSectionViews.size() / 4, mSectionViewsXlu.size() / 4);
 
     Track::Init(); // Base class
 
@@ -231,11 +268,17 @@ void CustomTrack::BeginPlay() {
 }
 
 void CustomTrack::Draw(ScreenContext* arg0) {
+    if (arg0 == nullptr || arg0->camera == nullptr) return;
+    const bool ampedMaterials = ResourceName.rfind("amped:course_", 0) == 0;
+    // Amped material display lists require two cycles, even on tracks without fog.
+    if (ampedMaterials || bFog) {
+        gDPPipeSync(gDisplayListHead++);
+        gDPSetCycleType(gDisplayListHead++, G_CYC_2CYCLE);
+    }
     gSPSetGeometryMode(gDisplayListHead++, G_SHADING_SMOOTH);
     gSPClearGeometryMode(gDisplayListHead++, G_LIGHTING);
 
     if (bFog) {
-        gDPSetCycleType(gDisplayListHead++, G_CYC_2CYCLE);
         gDPSetRenderMode(gDisplayListHead++, G_RM_FOG_SHADE_A, G_RM_AA_ZB_OPA_SURF2);
         gSPSetGeometryMode(gDisplayListHead++, G_FOG);
 
@@ -255,18 +298,14 @@ void CustomTrack::Draw(ScreenContext* arg0) {
         gDPSetRenderMode(gDisplayListHead++, G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2);
     }
 
-    const TrackInfo* info = gTrackRegistry.GetInfo(ResourceName);
-    if (nullptr == info) {
-        printf("[Track] [Draw] Resource name did not return a valid TrackInfo %s\n", ResourceName.c_str());
-        return;
-    }
-    std::string res = info->Path + "/data_track_sections";
-
-    TrackSections* sections = (TrackSections*) LOAD_ASSET_RAW(res.c_str());
-    size_t size = ResourceGetSizeByName(res.c_str());
-    size_t totalSections = size / sizeof(TrackSections);
-    for (uint64_t item : mOpaqueItems) {
-        gSPDisplayList(gDisplayListHead++, (Gfx*) ResourceGetDataByCrc(item));
+    // Never draw the entire opaque geometry if a valid section table exists.
+    // These are the visibility lists shipped with the Amped Up archive.
+    if (!mSectionViews.empty()) {
+        render_track_sections(mSectionViews.data(), arg0, static_cast<s32>(mSectionViews.size()));
+    } else {
+        for (uint64_t item : mOpaqueItems) {
+            gSPDisplayList(gDisplayListHead++, (Gfx*) ResourceGetDataByCrc(item));
+        }
     }
 
     // Custom materials can leave fog and a two-cycle render mode active.
@@ -284,6 +323,30 @@ void CustomTrack::Tick() {
 }
 
 void CustomTrack::DrawTransparency(ScreenContext* screen, uint16_t pathCounter, uint16_t cameraRot, uint16_t playerDirection) {
+    if (screen == nullptr || screen->camera == nullptr) return;
+    const bool ampedMaterials = ResourceName.rfind("amped:course_", 0) == 0;
+    if (ampedMaterials) {
+        gDPPipeSync(gDisplayListHead++);
+        gDPSetCycleType(gDisplayListHead++, G_CYC_2CYCLE);
+    }
+    // Original translucent table (lake water): drawn after the karts so it blends over anything submerged.
+    if (!mSectionViewsXlu.empty()) {
+        gSPSetGeometryMode(gDisplayListHead++, G_ZBUFFER | G_SHADING_SMOOTH);
+        gSPClearGeometryMode(gDisplayListHead++, G_LIGHTING);
+        if (bFog) {
+            if (!ampedMaterials) {
+                gDPSetCycleType(gDisplayListHead++, G_CYC_2CYCLE);
+            }
+            gSPSetGeometryMode(gDisplayListHead++, G_FOG);
+            gDPSetFogColor(gDisplayListHead++, gFogColour.r, gFogColour.g, gFogColour.b, gFogColour.a);
+            gSPFogPosition(gDisplayListHead++, gFogMin, gFogMax);
+        } else {
+            gSPClearGeometryMode(gDisplayListHead++, G_FOG);
+        }
+        gSPTexture(gDisplayListHead++, 0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_ON);
+        render_track_sections(mSectionViewsXlu.data(), screen, static_cast<s32>(mSectionViewsXlu.size()));
+    }
+
     if (bFog && (!mTranslucentItems.empty() || !mTranslucentNoZBufferItems.empty())) {
         gDPPipeSync(gDisplayListHead++);
         gDPSetCycleType(gDisplayListHead++, G_CYC_2CYCLE);
@@ -324,4 +387,13 @@ void CustomTrack::DrawTransparency(ScreenContext* screen, uint16_t pathCounter, 
         FrameInterpolation_RecordCloseChild();
     }
     gSPSetGeometryMode(gDisplayListHead++, G_ZBUFFER);
+    if (ampedMaterials) {
+        // Keep the following original HUD and item passes in their normal state.
+        gDPPipeSync(gDisplayListHead++);
+        gDPSetCycleType(gDisplayListHead++, G_CYC_1CYCLE);
+        gDPSetRenderMode(gDisplayListHead++, G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2);
+        gDPSetAlphaCompare(gDisplayListHead++, G_AC_NONE);
+        gDPSetTextureLUT(gDisplayListHead++, G_TT_NONE);
+        gSPClearGeometryMode(gDisplayListHead++, G_FOG | G_CULL_FRONT);
+    }
 }

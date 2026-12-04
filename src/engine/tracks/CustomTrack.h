@@ -35,4 +35,7 @@ enum class DrawLayer : uint16_t {
     std::vector<uint64_t> mOpaqueItems;
     std::vector<TrackSections> mTranslucentItems;
     std::vector<TrackSections> mTranslucentNoZBufferItems;
+    // Optional native view tables supplied by Amped Up and other custom tracks.
+    std::vector<const char*> mSectionViews;
+    std::vector<const char*> mSectionViewsXlu;
 };
