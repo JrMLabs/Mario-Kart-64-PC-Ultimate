@@ -84,7 +84,7 @@ f32 ShellOptions_Speed(s16 type) {
 
 static bool shell_has_been_fired(const struct Actor* actor) {
     // Do not evict a giant shell before its five impacts.
-    if (actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS) return false;
+    if (actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_MIN_RADIUS) return false;
     if (actor->type == ACTOR_GREEN_SHELL) return actor->state == MOVING_SHELL;
     return actor->state == MOVING_SHELL || actor->state == RED_SHELL_LOCK_ON ||
            actor->state == TRIPLE_GREEN_SHELL || actor->state == GREEN_SHELL_HIT_A_RACER ||
@@ -774,12 +774,12 @@ void render_actor_shell(Camera* camera, Mat4 matrix, struct ShellActor* shell) {
     matrix[3][2] = shell->pos[2];
 
     Mat4 giantMatrix;
-    const bool giant = shell->type == ACTOR_GREEN_SHELL && shell->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS;
+    const bool giant = shell->type == ACTOR_GREEN_SHELL && shell->boundingBoxSize >= GIANT_GREEN_SHELL_MIN_RADIUS;
     if (giant) {
         for (s32 row = 0; row < 4; ++row)
             for (s32 col = 0; col < 4; ++col)
                 giantMatrix[row][col] = matrix[row][col];
-        mtxf_scale(giantMatrix, GIANT_GREEN_SHELL_SCALE);
+        mtxf_scale(giantMatrix, shell->boundingBoxSize / 4.0f);
     }
     maxObjectsReached = render_set_position(giant ? giantMatrix : matrix, 0) == 0;
     if (maxObjectsReached) {
@@ -1686,7 +1686,7 @@ bool query_collision_player_vs_actor_item(Player* player, struct Actor* arg1) {
     }
     dist = (xDist * xDist) + (yDist * yDist) + (zDist * zDist);
     // Guided red shells can land exactly at the target centre: a genuine overlap.
-    if (dist < 0.1f && !(arg1->type == ACTOR_GREEN_SHELL && arg1->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS) && !(arg1->type == ACTOR_RED_SHELL &&
+    if (dist < 0.1f && !(arg1->type == ACTOR_GREEN_SHELL && arg1->boundingBoxSize >= GIANT_GREEN_SHELL_MIN_RADIUS) && !(arg1->type == ACTOR_RED_SHELL &&
         (((const struct ShellActor*)arg1)->guidedPath >= 0 || ShellOptions_DeadlyRed()) && arg1->state == RED_SHELL_LOCK_ON)) {
         return NO_COLLISION;
     }
@@ -1927,7 +1927,7 @@ void play_sound_on_destructible_actor_collision(struct Actor* arg0, struct Actor
 
 static void destroy_colliding_item(struct Actor* actor) {
     // Item collisions cannot consume a giant shell's player-hit budget.
-    if (actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS) return;
+    if (actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_MIN_RADIUS) return;
     if (actor->type == ACTOR_BANANA && actor->boundingBoxSize >= GIANT_BANANA_RADIUS &&
         (actor->flags & 0x4000) &&
         (actor->state == HELD_BANANA || actor->state == DROPPED_BANANA ||
@@ -2063,7 +2063,7 @@ void evaluate_collision_between_player_actor(Player* player, struct Actor* actor
             destroy_colliding_item(actor);
             break;
         case ACTOR_GREEN_SHELL:
-            if (actor->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS) {
+            if (actor->boundingBoxSize >= GIANT_GREEN_SHELL_MIN_RADIUS) {
                 struct ShellActor* giant = (struct ShellActor*)actor;
                 // Normal tumble immunity plus explicit Star/Boo protection.
                 if (giant->state == GREEN_SHELL_HIT_A_RACER ||
@@ -2485,8 +2485,8 @@ static bool shell_trail_is_flying(const struct Actor* actor) {
 // rather than the elevated physics centre. Keep the giant trail near
 // the lower part of its enlarged sprite as well.
 static f32 shell_trail_height(const struct Actor* actor) {
-    const bool giant = actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS;
-    return actor->pos[1] - actor->boundingBoxSize + (giant ? 1.0f + 0.5f * GIANT_GREEN_SHELL_SCALE : 0.0f);
+    const bool giant = actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_MIN_RADIUS;
+    return actor->pos[1] - actor->boundingBoxSize + (giant ? 1.0f + actor->boundingBoxSize / 8.0f : 0.0f);
 }
 
 static void shell_trails_tick(void) {
@@ -2552,7 +2552,7 @@ void ShellTrails_Render(Camera* camera, s32 cameraId) {
                                           camera->fieldOfView, 490000.0f) < 0.0f) continue;
             if (gMatrixHudCount >= MTX_HUD_POOL_SIZE_MAX || drawn >= 192) return;
             Vec3f puff = {t->points[k][0], t->points[k][1], t->points[k][2]};
-            const bool giant = actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS;
+            const bool giant = actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_MIN_RADIUS;
             Vec3su orientation = {0, 0, 0x8000};
             orientation[1] = func_800418AC(puff[0], puff[2], camera->pos);
             const s32 alpha = 245 - (k - 1) * 32;
@@ -2564,7 +2564,7 @@ void ShellTrails_Render(Camera* camera, s32 cameraId) {
                 // Preserve the original blue-white red-shell smoke.
                 set_color_render(0xE6, 0xFF, 0xFF, 0x00, 0x00, 0xFF, alpha);
             }
-            const f32 trailScale = giant ? GIANT_GREEN_SHELL_SCALE * 0.625f : 1.0f;
+            const f32 trailScale = giant ? actor->boundingBoxSize * 0.15625f : 1.0f;
             func_800431B0(puff, orientation, (0.52f + 0.035f * (k - 1)) * trailScale, (Vtx*)D_0D005AE0);
             FrameInterpolation_RecordCloseChild();
             ++drawn;

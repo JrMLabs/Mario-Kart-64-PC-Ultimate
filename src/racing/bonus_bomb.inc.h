@@ -10,7 +10,6 @@
 #include <assets/models/common_data.h>
 
 #define BONUS_BOMB_POOL 24
-#define BONUS_BOMB_FUSE 180
 #define BONUS_BOMB_EFFECT 144
 #define BONUS_BOMB_HELD 3
 #define BONUS_BOMB_SIZE 0.58f
@@ -20,6 +19,8 @@ typedef struct {
     s32 age;
     s32 owner;
     f32 radius;
+    f32 visualRadius;
+    s32 fuse;
     Vec3f pos;
     Vec3f vel;
     struct Collision collision;
@@ -70,6 +71,8 @@ static BonusBomb* allocate_bonus_bomb(s32 owner) {
         b->owner=owner;
         b->radius=(f32)CLAMP(CVarGetInteger(CVAR_BONUS_BOMB_RADIUS,BONUS_BOMB_RADIUS_DEFAULT),
                              BONUS_BOMB_RADIUS_MIN,BONUS_BOMB_RADIUS_MAX);
+        b->fuse=bonus_option(BONUS_CFG_BOMB_FUSE);
+        b->visualRadius=b->radius*2.0f*bonus_option(BONUS_CFG_BOMB_VISUAL)/100.0f;
         return b;
     }
     return NULL;
@@ -190,7 +193,7 @@ static void update_bonus_bombs(void) {
             b->vel[0]*=0.70f; b->vel[2]*=0.70f;
         }
         for (s32 axis=0;axis<3;++axis) b->pos[axis]=next[axis];
-        bool hit=b->age>=BONUS_BOMB_FUSE;
+        bool hit=b->age>=b->fuse;
         if (b->age>=BONUS_BOMB_ARM && !hit) {
             for (s32 id=0;id<MIN(NUM_RACERS,LocalMP_RacerCount());++id) {
                 if (id==b->owner || !bonus_bomb_racer(id)) continue;
@@ -254,7 +257,7 @@ void BonusBomb_RenderExplosion(Camera* camera,s32 cameraId) {
         BonusBomb* b=&sBonusBombs[i];
         if (b->phase!=2 || !bonus_bomb_visible(b,camera)) continue;
         const f32 age=b->age*0.5f;
-        const f32 reach=b->radius*2.0f;
+        const f32 reach=b->visualRadius;
         const uintptr_t base=(uintptr_t)((i<<16)|(cameraId<<8));
         if (age<28.0f) {
             // White/yellow core followed by twelve orange lobes expanding outward.
@@ -307,9 +310,9 @@ void BonusBomb_RenderExplosion(Camera* camera,s32 cameraId) {
         load_texture_block_i8_nomirror((u8*)common_texture_particle_spark[(s32)(p*3.0f)],32,32);
         for (s32 j=0;j<16 && budget>0;++j) {
             const s16 yaw=(s16)(j*4096+i*1613);
-            const f32 r=2.0f*b->radius*(0.15f+0.9f*p);
+            const f32 r=b->visualRadius*(0.15f+0.9f*p);
             Vec3f pos={b->pos[0]+sins(yaw)*r,
-                       b->pos[1]+2.0f*b->radius*(0.15f+0.6f*p*(1.0f-p)*4.0f),
+                       b->pos[1]+b->visualRadius*(0.15f+0.6f*p*(1.0f-p)*4.0f),
                        b->pos[2]+coss(yaw)*r};
             bonus_bomb_puff(camera,pos,0.50f+0.50f*(1.0f-p),(s32)(255*(1.0f-p)),
                 255,255,180,255,80,0,(uintptr_t)((i<<16)|(cameraId<<8)|64|j));

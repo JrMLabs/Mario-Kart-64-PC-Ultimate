@@ -1,6 +1,8 @@
 #include "PortMenu.h"
 #include "MenuLanguage.h"
 #include "UIWidgets.h"
+#include <initializer_list>
+#include "racing/bonus_customization.h"
 #include "port/Game.h"
 #include "port/CrashMonitor.h"
 #include "ship/window/gui/GuiMenuBar.h"
@@ -668,42 +670,87 @@ void PortMenu::AddEnhancements() {
         .CVar(CVAR_ITEM_BOX_INSTANT)
         .Options(CheckboxOptions().DefaultValue(false)
             .Tooltip("Keep boxes ready for the next kart. Each player gets one pickup per pass."));
-    AddWidget(path, "Default item uses: x%d", WIDGET_CVAR_SLIDER_INT)
-        .CVar(CVAR_ITEM_USE_MULTIPLIER)
-        .Options(IntSliderOptions().Min(1).Max(ITEM_USE_MULTIPLIER_MAX).Step(1).DefaultValue(1).Tooltip(
-            "Use each human player's pickup multiple times. Bundles refill after use. "
-            "Golden mushrooms last longer. Applies in local Grand Prix, VS and Battle."));
-    AddWidget(path, "Uses per pickup. Set 0 to use the default. Golden mushroom scales its duration.", WIDGET_TEXT);
-    constexpr std::pair<ITEMS, const char*> items[] = {
-        { ITEM_BANANA, "Banana" },
-        { ITEM_BANANA_BUNCH, "Banana bunch" },
-        { ITEM_GIANT_BANANA, "Giant banana" },
-        { ITEM_GIANT_GREEN_SHELL, "Giant green shell" },
-        { ITEM_KAMEHAMEHA, "Kamehameha" },
-        { ITEM_BONUS_TRAIN, "Freight train" },
-        { ITEM_BONUS_THWOMP, "Thwomp" },
-        { ITEM_BONUS_BOMB, "Bob-omb" },
-        { ITEM_GREEN_SHELL, "Green shell" },
-        { ITEM_TRIPLE_GREEN_SHELL, "Five green shells" },
-        { ITEM_GREEN_SHELL_SCATTER, "Green shell scatter (10)" },
-        { ITEM_GREEN_SHELL_BURST, "Green shell burst (10)" },
-        { ITEM_RED_SHELL, "Red shell" },
-        { ITEM_TRIPLE_RED_SHELL, "Five red shells" },
-        { ITEM_BLUE_SPINY_SHELL, "Blue shell" },
-        { ITEM_THUNDERBOLT, "Lightning" },
-        { ITEM_FAKE_ITEM_BOX, "Fake item box" },
-        { ITEM_STAR, "Star" },
-        { ITEM_BOO, "Boo" },
-        { ITEM_MUSHROOM, "Mushroom" },
-        { ITEM_DOUBLE_MUSHROOM, "Double mushrooms" },
-        { ITEM_TRIPLE_MUSHROOM, "Triple mushrooms" },
-        { ITEM_SUPER_MUSHROOM, "Golden mushroom duration" },
-    };
-    for (const auto& [item, label] : items) {
-        AddWidget(path, label, WIDGET_CVAR_SLIDER_INT)
-            .CVar(ItemUse_MultiplierCVar(item))
-            .Options(IntSliderOptions().Min(0).Max(ITEM_USE_MULTIPLIER_MAX).DefaultValue(0));
-    }
+    AddWidget(path, "Customize bonuses", WIDGET_CUSTOM)
+        .CustomFunction([](WidgetInfo&) {
+            struct Option {
+                const char* label;
+                const char* key;
+                int minimum;
+                int maximum;
+                int defaultValue;
+            };
+            const auto group = [](const char* title, std::initializer_list<Option> options) {
+                if (!ImGui::CollapsingHeader(MenuLanguage::Tr(title))) return;
+                ImGui::PushID(title);
+                bool changed = false;
+                for (const auto& option : options) {
+                    ImGui::PushID(option.key);
+                    int value = std::clamp(CVarGetInteger(option.key, option.defaultValue),
+                                           option.minimum, option.maximum);
+                    ImGui::AlignTextToFramePadding();
+                    ImGui::TextUnformatted(MenuLanguage::Tr(option.label));
+                    const float controlColumn = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x * 0.53f;
+                    if (ImGui::CalcTextSize(MenuLanguage::Tr(option.label)).x + ImGui::GetStyle().ItemSpacing.x
+                        <= ImGui::GetContentRegionAvail().x * 0.53f) ImGui::SameLine(controlColumn);
+                    bool edited;
+                    if (option.maximum == 1) {
+                        bool enabled = value != 0;
+                        edited = ImGui::Checkbox("##value", &enabled);
+                        value = enabled;
+                    } else {
+                        ImGui::SetNextItemWidth(-1.0f);
+                        edited = ImGui::SliderInt("##value", &value, option.minimum, option.maximum);
+                    }
+                    if (edited) {
+                        CVarSetInteger(option.key, value);
+                        changed = true;
+                    }
+                    ImGui::PopID();
+                }
+                if (ImGui::Button(MenuLanguage::Tr("Reset this bonus"))) {
+                    for (const auto& option : options) CVarSetInteger(option.key, option.defaultValue);
+                    changed = true;
+                }
+                if (changed) Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+                ImGui::PopID();
+            };
+            group("Giant banana", {
+                {"Bananas released", BONUS_CFG_GIANT_BANANA},
+            });
+            group("Giant green shell", {
+                {"Size", BONUS_CFG_SHELL_SIZE},
+                {"Hits before breaking", BONUS_CFG_SHELL_HITS},
+            });
+            group("Green shell scatter", {
+                {"Shell count", BONUS_CFG_SCATTER_COUNT},
+                {"Arc (degrees)", BONUS_CFG_SCATTER_ARC},
+            });
+            group("Green shell burst", {
+                {"Shell count", BONUS_CFG_BURST_COUNT},
+                {"Shot interval (frames)", BONUS_CFG_BURST_INTERVAL},
+                {"Spread (percent)", BONUS_CFG_BURST_SPREAD},
+            });
+            group("Kamehameha", {
+                {"Charge time (percent)", BONUS_CFG_KAME_CHARGE},
+                {"Maximum reach", BONUS_CFG_KAME_RANGE},
+                {"Beam width (percent)", BONUS_CFG_KAME_WIDTH},
+            });
+            group("Freight train", {
+                {"Speed", BONUS_CFG_TRAIN_SPEED},
+                {"Zigzag amplitude", BONUS_CFG_TRAIN_SWAY},
+                {"Drop bombs", BONUS_CFG_TRAIN_BOMBS},
+                {"Bomb interval (frames)", BONUS_CFG_TRAIN_INTERVAL},
+            });
+            group("Thwomp", {
+                {"Follow time (frames)", BONUS_CFG_THWOMP_FOLLOW},
+                {"Ground hold (frames)", BONUS_CFG_THWOMP_HOLD},
+            });
+            group("Bob-omb", {
+                {"Fuse (frames)", BONUS_CFG_BOMB_FUSE},
+                {"Blast radius", BONUS_CFG_BOMB_RADIUS},
+                {"Explosion size (percent)", BONUS_CFG_BOMB_VISUAL},
+            });
+        });
     AddWidget(path, "Mushroom boost power: x%.1f", WIDGET_CVAR_SLIDER_FLOAT)
         .CVar(CVAR_ITEM_POWER_BOOST)
         .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_BOOST_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f").Tooltip(
@@ -748,16 +795,6 @@ void PortMenu::AddEnhancements() {
         .CVar(CVAR_DEADLY_RED_SHELLS)
         .Options(CheckboxOptions().DefaultValue(true)
             .Tooltip("Red shells can chase airborne racers and restart a low or high tumble on every hit. Star and Boo still protect. Race modes only."));
-    AddWidget(path, "Bob-omb blast radius: %d", WIDGET_CVAR_SLIDER_INT)
-        .CVar(CVAR_BONUS_BOMB_RADIUS)
-        .Options(IntSliderOptions().Min(BONUS_BOMB_RADIUS_MIN).Max(BONUS_BOMB_RADIUS_MAX)
-            .Step(5).DefaultValue(BONUS_BOMB_RADIUS_DEFAULT)
-            .Tooltip("Radius of the Bob-omb explosion. All unprotected racers within it may be hit."));
-    AddWidget(path, "Giant banana burst: %d", WIDGET_CVAR_SLIDER_INT)
-        .CVar(CVAR_GIANT_BANANA_BURST)
-        .Options(IntSliderOptions().Min(GIANT_BANANA_BURST_MIN).Max(GIANT_BANANA_BURST_MAX)
-            .Step(1).DefaultValue(GIANT_BANANA_BURST_DEFAULT)
-            .Tooltip("Number of normal bananas scattered when a giant banana is hit. The ground banana limit still applies."));
     AddWidget(path, "Maximum bananas on track: %d", WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_BANANA_LIMIT)
         .Options(IntSliderOptions().Min(BANANA_LIMIT_MIN).Max(BANANA_LIMIT_MAX).DefaultValue(BANANA_LIMIT_DEFAULT)
