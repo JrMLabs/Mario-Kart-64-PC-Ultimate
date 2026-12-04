@@ -1,32 +1,29 @@
-# Keep the upstream submodule revision while applying this fork's controller changes.
+# Keep the upstream submodule revision while applying local fixes.
 find_package(Git REQUIRED)
-set(COMBINED_CONTROLLER_PATCH "${CMAKE_CURRENT_LIST_DIR}/../patches/libultraship-combined.patch")
+set(libultraship_patches "${CMAKE_CURRENT_LIST_DIR}/../patches/libultraship-combined.patch")
+if(ANDROID)
+  list(APPEND libultraship_patches "${CMAKE_CURRENT_LIST_DIR}/../patches/libultraship-android-tagged-pointers.patch")
+endif()
 set(COMBINED_CONTROLLER_SOURCE "${CMAKE_SOURCE_DIR}/libultraship")
 if(NOT EXISTS "${COMBINED_CONTROLLER_SOURCE}/CMakeLists.txt")
   message(FATAL_ERROR "Initialize dependencies with: git submodule update --init --recursive")
 endif()
-execute_process(
-  COMMAND "${GIT_EXECUTABLE}" apply --reverse --check "${COMBINED_CONTROLLER_PATCH}"
-  WORKING_DIRECTORY "${COMBINED_CONTROLLER_SOURCE}"
-  RESULT_VARIABLE COMBINED_PATCH_ALREADY_APPLIED
-  OUTPUT_QUIET ERROR_QUIET)
-if(NOT COMBINED_PATCH_ALREADY_APPLIED EQUAL 0)
+foreach(patch IN LISTS libultraship_patches)
   execute_process(
-    COMMAND "${GIT_EXECUTABLE}" apply --check "${COMBINED_CONTROLLER_PATCH}"
+    COMMAND "${GIT_EXECUTABLE}" apply --reverse --check "${patch}"
     WORKING_DIRECTORY "${COMBINED_CONTROLLER_SOURCE}"
-    RESULT_VARIABLE COMBINED_PATCH_CHECK
-    ERROR_VARIABLE COMBINED_PATCH_ERROR)
-  if(NOT COMBINED_PATCH_CHECK EQUAL 0)
-    message(FATAL_ERROR "Cannot apply Combined controller patch: ${COMBINED_PATCH_ERROR}")
+    RESULT_VARIABLE patch_already_applied
+    OUTPUT_QUIET ERROR_QUIET)
+  if(NOT patch_already_applied EQUAL 0)
+    execute_process(
+      COMMAND "${GIT_EXECUTABLE}" apply "${patch}"
+      WORKING_DIRECTORY "${COMBINED_CONTROLLER_SOURCE}"
+      RESULT_VARIABLE patch_result
+      ERROR_VARIABLE patch_error)
+    if(NOT patch_result EQUAL 0)
+      message(FATAL_ERROR "Cannot apply ${patch}: ${patch_error}")
+    endif()
+    message(STATUS "Applied ${patch}")
   endif()
-  execute_process(
-    COMMAND "${GIT_EXECUTABLE}" apply "${COMBINED_CONTROLLER_PATCH}"
-    WORKING_DIRECTORY "${COMBINED_CONTROLLER_SOURCE}"
-    RESULT_VARIABLE COMBINED_PATCH_RESULT
-    ERROR_VARIABLE COMBINED_PATCH_ERROR)
-  if(NOT COMBINED_PATCH_RESULT EQUAL 0)
-    message(FATAL_ERROR "Combined controller patch failed: ${COMBINED_PATCH_ERROR}")
-  endif()
-  message(STATUS "Applied Combined expanded-controller patch")
-endif()
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${COMBINED_CONTROLLER_PATCH}")
+endforeach()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${libultraship_patches}")
