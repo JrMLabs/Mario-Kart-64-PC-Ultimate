@@ -27,7 +27,7 @@ std::wstring Utf8ToWide(const char* value) {
     return text.data();
 }
 
-void WriteCrash(HANDLE process, const DEBUG_EVENT& event, const std::filesystem::path& directory,
+void WriteCrash(HANDLE process, const DEBUG_EVENT& event, DWORD64 imageBase, const std::filesystem::path& directory,
                 std::ofstream& monitorLog) {
     SYSTEMTIME time;
     GetSystemTime(&time);
@@ -47,6 +47,7 @@ void WriteCrash(HANDLE process, const DEBUG_EVENT& event, const std::filesystem:
                               nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
     BOOL written = FALSE;
     DWORD error = GetLastError();
+    DWORD fullDumpError = ERROR_SUCCESS;
     if (dump != INVALID_HANDLE_VALUE) {
         // Capture from the healthy helper, including heap/array data and all thread stacks.
         const auto flags = static_cast<MINIDUMP_TYPE>(MiniDumpWithDataSegs | MiniDumpWithThreadInfo |
@@ -55,6 +56,15 @@ void WriteCrash(HANDLE process, const DEBUG_EVENT& event, const std::filesystem:
         written = MiniDumpWriteDump(process, event.dwProcessId, dump, flags, hasContext ? &info : nullptr,
                                     nullptr, nullptr);
         error = written ? ERROR_SUCCESS : GetLastError();
+        if (!written) {
+            fullDumpError = error;
+            // A broad memory capture can fail if a page cannot be read. Try a stack-only dump.
+            if (SetFilePointerEx(dump, LARGE_INTEGER{}, nullptr, FILE_BEGIN) && SetEndOfFile(dump)) {
+                written = MiniDumpWriteDump(process, event.dwProcessId, dump, MiniDumpNormal,
+                                            hasContext ? &info : nullptr, nullptr, nullptr);
+                error = written ? ERROR_SUCCESS : GetLastError();
+            }
+        }
         FlushFileBuffers(dump);
         CloseHandle(dump);
     }
@@ -66,6 +76,8 @@ void WriteCrash(HANDLE process, const DEBUG_EVENT& event, const std::filesystem:
            << " firstChance=" << std::dec << event.u.Exception.dwFirstChance
            << "\ndump=" << (written ? "written" : "failed") << " error=" << error
            << " context=" << hasContext << '\n';
+    if (fullDumpError != ERROR_SUCCESS) report << "full_dump_error=0x" << std::hex << fullDumpError << '\n';
+    if (imageBase) report << "executable_base=0x" << std::hex << imageBase << '\n';
     for (DWORD i = 0; i < record.NumberParameters && i < EXCEPTION_MAXIMUM_PARAMETERS; ++i) {
         report << "exception_parameter[" << i << "]=0x" << std::hex << record.ExceptionInformation[i] << '\n';
     }
@@ -105,6 +117,10 @@ void WriteCrash(HANDLE process, const DEBUG_EVENT& event, const std::filesystem:
             previous = frame.AddrPC.Offset;
             DWORD64 displacement = 0;
             report << std::dec << index << ": 0x" << std::hex << frame.AddrPC.Offset;
+            const DWORD64 moduleBase = SymGetModuleBase64(process, frame.AddrPC.Offset);
+            if (moduleBase && moduleBase == imageBase) {
+                report << " Spaghettify.exe+0x" << (frame.AddrPC.Offset - moduleBase);
+            }
             if (SymFromAddr(process, frame.AddrPC.Offset, &displacement, symbol)) {
                 report << ' ' << symbol->Name << "+0x" << displacement;
             }
@@ -140,6 +156,7 @@ int CrashMonitor_Run(unsigned long processId, const char* logDirectory) {
     log << "Crash monitor attached to process " << processId << ". Ready to capture failures including 0xc0000409." << std::endl;
     bool captured = false;
     bool exited = false;
+    DWORD64 imageBase = 0;
     for (;;) {
         DEBUG_EVENT event{};
         if (WaitForDebugEvent(&event, 250)) {
@@ -149,11 +166,12 @@ int CrashMonitor_Run(unsigned long processId, const char* logDirectory) {
                 const bool fatal = !event.u.Exception.dwFirstChance || code == 0xC0000409;
                 if (fatal && !captured) {
                     captured = true;
-                    WriteCrash(process, event, directory, log);
+                    WriteCrash(process, event, imageBase, directory, log);
                 }
                 // Consume only the initial debugger breakpoint; pass game exceptions on.
                 if (code != EXCEPTION_BREAKPOINT || fatal) action = DBG_EXCEPTION_NOT_HANDLED;
             } else if (event.dwDebugEventCode == CREATE_PROCESS_DEBUG_EVENT) {
+                imageBase = reinterpret_cast<ULONG_PTR>(event.u.CreateProcessInfo.lpBaseOfImage);
                 if (event.u.CreateProcessInfo.hFile) CloseHandle(event.u.CreateProcessInfo.hFile);
                 if (event.u.CreateProcessInfo.hProcess) CloseHandle(event.u.CreateProcessInfo.hProcess);
                 if (event.u.CreateProcessInfo.hThread) CloseHandle(event.u.CreateProcessInfo.hThread);
