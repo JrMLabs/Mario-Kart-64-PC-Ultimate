@@ -10,7 +10,7 @@
 TrackBrowser* TrackBrowser::Instance;
 
 namespace {
-constexpr const char* ampedCourses[][4] = {
+constexpr const char* ampedCourses[AMPED_UP_CUP_COUNT][4] = {
     { "amped:course_01", "amped:course_02", "amped:course_03", "amped:course_04" },
     { "amped:course_05", "amped:course_06", "amped:course_07", "amped:course_08" },
     { "amped:course_09", "amped:course_10", "amped:course_11", "amped:course_12" },
@@ -29,11 +29,20 @@ extern "C" bool AmpedUp_IsAvailable(void) {
 }
 
 extern "C" bool AmpedUp_IsEnabled(void) {
-    return ampedAvailable && CVarGetInteger(CVAR_AMPED_UP_GP, 0) != 0;
+    return ampedAvailable && CVarGetInteger(CVAR_AMPED_UP_GP, 1) != 0;
+}
+
+extern "C" int AmpedUp_MoveCup(int cup, bool* amped, int direction, int normalCount, bool grandPrix) {
+    const bool includeAmped = grandPrix && AmpedUp_IsEnabled();
+    const int position = (*amped && includeAmped ? normalCount : 0) + cup;
+    const int count = normalCount + (includeAmped ? AMPED_UP_CUP_COUNT : 0);
+    const int next = std::clamp(position + direction, 0, count - 1);
+    *amped = next >= normalCount;
+    return *amped ? next - normalCount : next;
 }
 
 extern "C" bool AmpedUp_IsActive(void) {
-    return gModeSelection == GRAND_PRIX && !gDemoMode && AmpedUp_IsEnabled();
+    return gModeSelection == GRAND_PRIX && !gDemoMode && AmpedUp_IsEnabled() && GetWorld()->AmpedCupSelected;
 }
 
 extern "C" const char* AmpedUp_GetCupName(size_t cup) {
@@ -142,12 +151,11 @@ extern "C" void TrackBrowser_SetTrackFromCup(void) {
     const char* amped = AmpedUp_IsActive() && cupIndex < world->Cups.size() && world->Cups[cupIndex] == cup
         ? AmpedCourseId(cupIndex, cup->CursorPosition) : nullptr;
     const std::string track = amped ? amped : cup->GetTrack();
-    // Prevent repeated invoke spams
-    if (track != sCurrentlySelectedTrack ||
-        (amped && (!world->GetTrack() || world->GetTrack()->ResourceName != track))) {
+    // The regular and Amped cups share the same menu slots, but load different tracks.
+    if (track != sCurrentlySelectedTrack || !world->GetTrack() || world->GetTrack()->ResourceName != track) {
         sCurrentlySelectedTrack = track;
         TrackBrowser::Instance->SetTrack(track);
-        if (amped) gCurrentlyLoadedTrackAddr = 0;
+        gCurrentlyLoadedTrackAddr = 0;
     }
 }
 

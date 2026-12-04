@@ -347,7 +347,7 @@ void SetMarioRaceway(void) {
     SelectMarioRaceway();
     GetWorld()->SetCurrentCup(gMushroomCup.get());
     GetWorld()->GetCurrentCup()->CursorPosition = 3;
-    GetWorld()->CupIndex = 0;
+    GetWorld()->SetCupIndex(0);
 }
 
 u32 WorldNextCup(void) {

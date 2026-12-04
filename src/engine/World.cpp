@@ -1,6 +1,7 @@
 #include <libultraship.h>
 #include "World.h"
 #include "Cup.h"
+#include "TrackBrowser.h"
 #include "tracks/Track.h"
 #include "TrainCrossing.h"
 #include <memory>
@@ -54,39 +55,34 @@ u32 World::GetCupIndex() {
     return this->CupIndex;
 }
 
-u32 World::NextCup() {
-    s32 hack = 1;
-
-    // Do not display battle mode on GP, TT, or VS
-    if (gModeSelection != BATTLE) {
-        hack = 2;
-    }
-
-    if (CupIndex < Cups.size() - hack) {
-        CupIndex++;
-        CurrentCup = Cups[CupIndex];
-        CurrentCup->CursorPosition = 0;
+u32 World::MoveCup(int direction) {
+    const bool wasAmped = AmpedCupSelected;
+    // The last real cup is reserved for Battle.
+    const int normalCount = static_cast<int>(Cups.size()) - (gModeSelection != BATTLE ? 1 : 0);
+    if (normalCount <= 0) return CupIndex;
+    const auto next = AmpedUp_MoveCup(CupIndex, &AmpedCupSelected, direction, normalCount, gModeSelection == GRAND_PRIX);
+    if (next != CupIndex || wasAmped != AmpedCupSelected) {
+        CupIndex = next;
+        SetCurrentCup(Cups[CupIndex]);
+        gCupSelection = CupIndex;
+        gCourseIndexInCup = 0;
         reset_cycle_flash_menu();
         play_sound2(SOUND_MENU_CURSOR_MOVE);
-        return CupIndex;
     }
-    return Cups.size() - hack;
+    return CupIndex;
+}
+
+u32 World::NextCup() {
+    return MoveCup(1);
 }
 
 u32 World::PreviousCup() {
-    if (CupIndex > 0) {
-        CupIndex--;
-        CurrentCup = Cups[CupIndex];
-        CurrentCup->CursorPosition = 0;
-        reset_cycle_flash_menu();
-        play_sound2(SOUND_MENU_CURSOR_MOVE);
-        return CupIndex;
-    }
-    return 0;
+    return MoveCup(-1);
 }
 
 void World::SetCupIndex(size_t index) {
     CupIndex = index;
+    AmpedCupSelected = false;
 }
 
 void World::SetCurrentCup(Cup* cup) {

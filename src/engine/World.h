@@ -118,6 +118,7 @@ public:
 
     std::vector<Cup*> Cups;
     size_t CupIndex = 1;
+    bool AmpedCupSelected = false;
 
     std::vector<std::unique_ptr<GameCamera>> Cameras;
 
@@ -134,5 +135,6 @@ public:
     TrainCrossing* AddCrossing(Vec3f position, u32 waypointMin, u32 waypointMax, f32 approachRadius, f32 exitRadius);
     std::vector<std::shared_ptr<TrainCrossing>> Crossings;
 private:
+    u32 MoveCup(int direction);
     std::unique_ptr<RaceManager> RaceManagerInstance;
 };

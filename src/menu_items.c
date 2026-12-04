@@ -4964,7 +4964,7 @@ static void draw_amped_preview(s32 cup, s32 course) {
     print_text1_center_mode_1(x, 164, name, 0, scale, 0.65f);
 }
 
-void draw_expanded_course_select(s32 cup, s32 previewTrack, s32 mode, s32 stage, s32 engineClass) {
+void draw_expanded_course_select(s32 cup, s32 previewTrack, s32 mode, s32 stage, s32 engineClass, bool amped) {
     // Use the native descriptor offsets, artwork, and virtual 320x240 layout.
     if (cup < 0 || cup >= NUM_CUPS || previewTrack < 0 || previewTrack >= 4) return;
     const RGBA16* tint = &gBackgroundColor[2];
@@ -4976,7 +4976,6 @@ void draw_expanded_course_select(s32 cup, s32 previewTrack, s32 mode, s32 stage,
     gDisplayListHead = render_menu_textures(gDisplayListHead, gMenuTexturesTrackSelection[0], 0, 0);
 
     const bool confirming = stage == (mode == 1 ? 2 : 1);
-    const bool amped = mode == 0 && AmpedUp_IsEnabled();
     if (mode != 2) {
         for (s32 i = 0; i < 4; ++i) {
             if (stage > 0 && i != cup) continue;
