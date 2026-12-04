@@ -114,7 +114,7 @@ static void release_bonus_bomb(BonusBomb* b, Player* p, const struct Controller*
     b->age=0;
     const bool rear=c->rawStickY < THROW_SHELL_BACKWARDS;
     const s16 heading=(s16)(p->rotation[1]+p->unk_0C0+(rear?0x8000:0));
-    const f32 launch=rear?5.0f:MAX(6.5f,p->speed+3.0f);
+    const f32 launch=rear?5.0f:MAX(6.5f,p->speed+3.0f)*bonus_option(BONUS_CFG_BOMB_THROW)/100.0f;
     Vec3f offset={0.0f,0.0f,p->boundingBoxSize+6.0f};
     Vec3f forward={0.0f,0.0f,launch};
     func_802B64C4(offset,heading);
@@ -130,8 +130,9 @@ static void release_bonus_bomb(BonusBomb* b, Player* p, const struct Controller*
     copy_collision(&p->collision,&b->collision);
     Vec3f source={p->pos[0],p->pos[1]+2.0f,p->pos[2]};
     if (!rear && kame_wall_blocked(&b->collision,source,b->pos)) {
-        position_held_bonus_bomb(b,p);
-        b->vel[0]=b->vel[2]=0.0f;
+        // Start on the kart side of the wall, then let the flight physics rebound.
+        for (s32 axis=0;axis<3;++axis) b->pos[axis]=source[axis];
+        copy_collision(&p->collision,&b->collision);
     }
     func_800C9060((u8)b->owner,SOUND_ARG_LOAD(0x19,0x00,0x80,0x04));
 }
@@ -156,6 +157,69 @@ static void bonus_bomb_explode(BonusBomb* b) {
         const f32 fz=distance>0.01f?dz/distance:0.0f;
         bonus_train_style_impact(p,(s8)id,fx,fz);
     }
+}
+
+// Reflect only the inward horizontal component, retaining tangential speed.
+static void bonus_bomb_reflect_wall(BonusBomb* b, const f32* normal, f32 distance, Vec3f next) {
+    const f32 lengthSq=normal[0]*normal[0]+normal[2]*normal[2];
+    if (lengthSq<0.01f) return;
+    const f32 invLength=1.0f/sqrtf(lengthSq);
+    const f32 nx=normal[0]*invLength, nz=normal[2]*invLength;
+    const f32 inward=b->vel[0]*nx+b->vel[2]*nz;
+    if (inward<0.0f) {
+        b->vel[0]-=1.65f*inward*nx;
+        b->vel[2]-=1.65f*inward*nz;
+    }
+    const f32 correction=(-distance+0.05f)*invLength;
+    next[0]+=normal[0]*invLength*correction;
+    next[2]+=normal[2]*invLength*correction;
+}
+
+static bool bonus_bomb_hits_racer(const BonusBomb* b) {
+    if (b->age<BONUS_BOMB_ARM) return false;
+    for (s32 id=0;id<MIN(NUM_RACERS,LocalMP_RacerCount());++id) {
+        if (id==b->owner || !bonus_bomb_racer(id)) continue;
+        const Player* p=&gPlayers[id];
+        const f32 dx=p->pos[0]-b->pos[0], dy=p->pos[1]-b->pos[1], dz=p->pos[2]-b->pos[2];
+        const f32 r=p->boundingBoxSize+3.5f;
+        if (dx*dx+dy*dy+dz*dz<r*r) return true;
+    }
+    return false;
+}
+
+static bool bonus_bomb_move(BonusBomb* b) {
+    // At higher throw strengths, subdivide travel into short collision steps.
+    const f32 speed=sqrtf(b->vel[0]*b->vel[0]+b->vel[1]*b->vel[1]+b->vel[2]*b->vel[2]);
+    const s32 steps=CLAMP((s32)ceilf(speed/2.0f),1,128);
+    const f32 dt=1.0f/steps;
+    bool groundFriction=false;
+    for (s32 step=0;step<steps;++step) {
+        Vec3f next={b->pos[0]+b->vel[0]*dt,b->pos[1]+b->vel[1]*dt,b->pos[2]+b->vel[2]*dt};
+        b->vel[1]=MAX(-8.0f,b->vel[1]-0.24f*dt);
+        if (kame_wall_blocked(&b->collision,b->pos,next)) {
+            if (b->collision.surfaceDistance[0]<0.0f)
+                bonus_bomb_reflect_wall(b,b->collision.unk48,b->collision.surfaceDistance[0],next);
+            if (b->collision.surfaceDistance[1]<0.0f)
+                bonus_bomb_reflect_wall(b,b->collision.unk54,b->collision.surfaceDistance[1],next);
+            // Do not advance into a wall when a corner cannot be resolved.
+            if (kame_wall_blocked(&b->collision,b->pos,next)) {
+                next[0]=b->pos[0]; next[2]=b->pos[2];
+            }
+        }
+        check_bounding_collision(&b->collision,BONUS_BOMB_BODY_RADIUS,next[0],next[1],next[2]);
+        if (b->vel[1]<=0.0f && b->collision.unk34 && b->collision.surfaceDistance[2]<=0.0f) {
+            const f32 correction=-b->collision.surfaceDistance[2];
+            for (s32 axis=0;axis<3;++axis) next[axis]+=b->collision.orientationVector[axis]*correction;
+            b->vel[1]=fabsf(b->vel[1])>1.3f?-b->vel[1]*0.30f:0.0f;
+            if (!groundFriction) {
+                b->vel[0]*=0.70f; b->vel[2]*=0.70f;
+                groundFriction=true;
+            }
+        }
+        for (s32 axis=0;axis<3;++axis) b->pos[axis]=next[axis];
+        if (bonus_bomb_hits_racer(b)) return true;
+    }
+    return false;
 }
 
 static void update_bonus_bombs(void) {
@@ -185,31 +249,8 @@ static void update_bonus_bombs(void) {
             }
             continue;
         }
-        Vec3f next={b->pos[0]+b->vel[0],b->pos[1]+b->vel[1],b->pos[2]+b->vel[2]};
-        if (kame_wall_blocked(&b->collision,b->pos,next)) {
-            next[0]=b->pos[0]; next[2]=b->pos[2];
-            b->vel[0]*=-0.25f; b->vel[2]*=-0.25f;
-        }
-        b->vel[1]=MAX(-8.0f,b->vel[1]-0.24f);
-        check_bounding_collision(&b->collision,BONUS_BOMB_BODY_RADIUS,next[0],next[1],next[2]);
-        if (b->vel[1]<=0.0f && b->collision.unk34 && b->collision.surfaceDistance[2]<=0.0f) {
-            const f32 correction=-b->collision.surfaceDistance[2];
-            for (s32 axis=0;axis<3;++axis) next[axis]+=b->collision.orientationVector[axis]*correction;
-            b->vel[1]=fabsf(b->vel[1])>1.3f?-b->vel[1]*0.30f:0.0f;
-            b->vel[0]*=0.70f; b->vel[2]*=0.70f;
-        }
-        for (s32 axis=0;axis<3;++axis) b->pos[axis]=next[axis];
-        bool hit=b->age>=b->fuse;
-        if (b->age>=BONUS_BOMB_ARM && !hit) {
-            for (s32 id=0;id<MIN(NUM_RACERS,LocalMP_RacerCount());++id) {
-                if (id==b->owner || !bonus_bomb_racer(id)) continue;
-                Player* p=&gPlayers[id];
-                const f32 dx=p->pos[0]-b->pos[0], dy=p->pos[1]-b->pos[1], dz=p->pos[2]-b->pos[2];
-                const f32 r=p->boundingBoxSize+3.5f;
-                if (dx*dx+dy*dy+dz*dz<r*r) { hit=true; break; }
-            }
-        }
-        if (hit) bonus_bomb_explode(b);
+        const bool hit=bonus_bomb_move(b);
+        if (hit || b->age>=b->fuse) bonus_bomb_explode(b);
     }
 }
 
