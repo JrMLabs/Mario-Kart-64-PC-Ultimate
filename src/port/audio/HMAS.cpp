@@ -272,6 +272,7 @@ extern "C" bool HMAS_IsIDRegistered(HMAS_AudioId id) {
 namespace {
 constexpr int kKamePlayers = 16;
 constexpr int kKameSoundBase = 0x4B410000;
+constexpr int kThwompSound = 0x4B410020;
 bool kameReady = false;
 bool kamePaused = false;
 bool kameActive[kKamePlayers] = {};
@@ -293,6 +294,10 @@ extern "C" void KameAudio_Init(void) {
         for (int i = 0; i < kKamePlayers; ++i)
             audio->RegisterSound(KameSound(i, phase != 0), path);
     }
+    const auto thwompPath = Ship::Context::GetPathRelativeToAppDirectory("kamehameha/thwomp_appear.mp3");
+    std::error_code error;
+    if (std::filesystem::is_regular_file(thwompPath, error))
+        audio->RegisterSound(kThwompSound, thwompPath);
     kameReady = true;
 }
 
@@ -315,7 +320,16 @@ extern "C" bool KameAudio_Play(int playerId, bool firing) {
     return kameActive[playerId];
 }
 
+extern "C" bool ThwompAudio_Play(void) {
+    if (!kameReady) return false;
+    auto* audio = GameEngine::Instance->gHMAS;
+    if (!audio->IsIDRegistered(kThwompSound)) return false;
+    audio->Play(HMAS_THWOMP, kThwompSound, false);
+    return audio->IsPlaying(HMAS_THWOMP);
+}
+
 extern "C" void KameAudio_StopAll(void) {
+    if (kameReady) GameEngine::Instance->gHMAS->Stop(HMAS_THWOMP);
     if (!kameReady) return;
     for (int i = 0; i < kKamePlayers; ++i) KameAudio_Stop(i);
     kamePaused = false;
@@ -332,5 +346,7 @@ extern "C" void KameAudio_SetPaused(bool paused) {
         }
         audio->SetPause(KameChannel(i), paused);
     }
+    if (paused && !audio->IsPlaying(HMAS_THWOMP)) audio->Stop(HMAS_THWOMP);
+    else audio->SetPause(HMAS_THWOMP, paused);
     kamePaused = paused;
 }

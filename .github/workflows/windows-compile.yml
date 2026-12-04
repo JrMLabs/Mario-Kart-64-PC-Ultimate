@@ -77,7 +77,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $required = @('Spaghettify.exe','Spaghettify.pdb','spaghetti.o2r','config.yml','meta/mods.toml','gamecontrollerdb.txt','kamehameha/kame_charge.mp3','kamehameha/basicbeam_fire.mp3','mods/AmpedUpExtras.o2r','mods/revision.txt')
+          $required = @('Spaghettify.exe','Spaghettify.pdb','spaghetti.o2r','config.yml','meta/mods.toml','gamecontrollerdb.txt','kamehameha/kame_charge.mp3','kamehameha/basicbeam_fire.mp3','kamehameha/thwomp_appear.mp3','mods/AmpedUpExtras.o2r','mods/revision.txt')
           foreach ($file in $required) {
             $p = Join-Path dist $file
             if (!(Test-Path -LiteralPath $p -PathType Leaf) -or (Get-Item -LiteralPath $p).Length -eq 0) { throw "Missing or empty file: $p" }

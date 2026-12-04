@@ -2,6 +2,7 @@
 #ifndef BONUS_THWOMP_INC_H
 #define BONUS_THWOMP_INC_H
 #include "render_objects.h"
+#include "port/audio/HMAS.h"
 #include <assets/models/common_data.h>
 #include <assets/models/tracks/bowsers_castle/bowsers_castle_data.h>
 #include <assets/textures/tracks/bowsers_castle/bowsers_castle_data.h>
@@ -43,6 +44,9 @@ static bool start_bonus_thwomp(Player* owner) {
         t->pos[1]=p->pos[1]+75.0f;
         t->pos[2]=p->pos[2];
         started=true;
+    }
+    if (started && !ThwompAudio_Play()) {
+        func_800C9060((u8)(owner-gPlayerOne),SOUND_ARG_LOAD(0x19,0x00,0x80,0x0F));
     }
     return started;
 }

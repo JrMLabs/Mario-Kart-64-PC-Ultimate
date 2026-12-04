@@ -7,7 +7,8 @@ enum HMAS_ChannelId {
     HMAS_SFX,
     HMAS_ENV,
     HMAS_KAME_BASE,
-    HMAS_MAX_CHANNELS = HMAS_KAME_BASE + 16
+    HMAS_THWOMP = HMAS_KAME_BASE + 16,
+    HMAS_MAX_CHANNELS
 };
 
 enum HMAS_EffectType {
@@ -111,6 +112,7 @@ void HMAS_AddEffect(enum HMAS_ChannelId channel, enum HMAS_EffectType type, enum
 bool HMAS_IsIDRegistered(HMAS_AudioId id);
 
 void KameAudio_Init(void);
+bool ThwompAudio_Play(void);
 bool KameAudio_Play(int playerId, bool firing);
 void KameAudio_Stop(int playerId);
 void KameAudio_StopAll(void);
