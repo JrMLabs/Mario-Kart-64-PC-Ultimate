@@ -119,6 +119,8 @@ typedef struct Properties {
     SkyboxColours Skybox;
     enum MusicSeq Sequence;
     float WaterLevel; // Used for effects, and Lakitu pick up height. Not necessarily the visual water model height.
+    bool RescueOnWaterContact;
+    bool DryRescue;
 
 #ifdef __cplusplus
     nlohmann::json to_json() const {
@@ -178,13 +180,17 @@ typedef struct Properties {
         j["Sequence"] = static_cast<int>(Sequence);
 
         j["WaterLevel"] = static_cast<float>(WaterLevel);
+        if (RescueOnWaterContact) j["RescueOnWaterContact"] = true;
+        if (DryRescue) j["DryRescue"] = true;
         #undef CAST_TO_INT
 
         return j;
     }
 
     // Function to load struct from JSON
-    void from_json(const nlohmann::json& j) {
+    void from_json(const nlohmann::json& overrides) {
+        auto j = to_json();
+        j.update(overrides);
         strncpy(Name, j.at("Name").get<std::string>().c_str(), sizeof(Name) - 1);
         Name[sizeof(Name) - 1] = '\0'; // Ensure null termination
 
@@ -288,6 +294,8 @@ typedef struct Properties {
 
         Sequence = static_cast<MusicSeq>(j.at("Sequence").get<int>());
         WaterLevel = j.at("WaterLevel").get<float>();
+        RescueOnWaterContact = j.value("RescueOnWaterContact", false);
+        DryRescue = j.value("DryRescue", false);
     }
     void SetText(char* name, const char* title, size_t bufferSize) {
         // Copy the title into the name buffer, ensuring it's null-terminated and within bounds

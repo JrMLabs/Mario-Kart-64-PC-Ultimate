@@ -14,6 +14,7 @@
 #include "port/Engine.h"
 #include <ship/resource/type/Json.h>
 #include "port/resource/type/Minimap.h"
+#include "engine/tracks/CustomTrack.h"
 #include <ship/resource/File.h>
 #include "port/resource/type/ResourceType.h"
 
@@ -146,6 +147,7 @@ namespace TrackEditor {
         LoadActors(track, data);
         LoadStaticMeshActors(track, data);
         LoadTour(track, data);
+        LoadCustomTrackEffects(track, data, trackPath);
         SPDLOG_INFO("[SceneManager] [LoadTrackDataFromJson] SceneFile Loaded!\n");
     }
 
@@ -445,6 +447,81 @@ namespace TrackEditor {
         
         for (const auto& actorJson : data["StaticMeshActors"]) {
             Load_AddStaticMeshActor(actorJson);
+        }
+    }
+
+    void LoadCustomTrackEffects(Track* track, nlohmann::json& data, const std::string& trackPath) {
+        CustomTrack* custom = dynamic_cast<CustomTrack*>(track);
+        if (custom == nullptr) {
+            return;
+        }
+        custom->CloudSet.clear();
+        custom->bSpawnFinishline = true;
+        custom->Rain = false;
+        custom->UnderwaterTint = false;
+        custom->LapSkyTransition = false;
+        custom->RaceScreenTextures = {};
+        custom->RainRoofs.clear();
+        custom->ScrollMaterials.clear();
+        custom->WaterVolumes.clear();
+        custom->Objects.Clear();
+        bFog = false;
+        try {
+            LoadFog(data);
+        } catch (const std::exception& e) {
+            bFog = false;
+            SPDLOG_WARN("[CustomTrack] {}: invalid fog parameters: {}", trackPath, e.what());
+        }
+
+        try {
+            if (data.contains("WaterVolumes")) {
+                for (const auto& entry : data.at("WaterVolumes")) {
+                    auto bounds = entry.get<std::array<float, 5>>();
+                    if (gIsMirrorMode) {
+                        const float minX = -bounds[2];
+                        bounds[2] = -bounds[1];
+                        bounds[1] = minX;
+                    }
+                    custom->WaterVolumes.push_back({bounds[0], bounds[1], bounds[2], bounds[3], bounds[4]});
+                }
+            }
+            custom->bSpawnFinishline = data.value("SpawnFinishline", true);
+            custom->Rain = data.value("Rain", false);
+            custom->UnderwaterTint = data.value("UnderwaterTint", false);
+            custom->LapSkyTransition = data.value("LapSkyTransition", false);
+            custom->RainRoofs = data.value("RainRoofs", std::vector<std::array<float, 9>>{});
+            if (data.contains("RaceScreenTextures")) {
+                auto textures = data.at("RaceScreenTextures").get<std::array<std::string, 6>>();
+                for (auto& texture : textures) {
+                    texture = "__OTR__" + trackPath + "/" + texture;
+                }
+                custom->RaceScreenTextures = std::move(textures);
+            }
+            auto objects = data.value("AmpedObjects", nlohmann::json::array());
+            if (trackPath == "tracks/amped_11" && objects.empty() &&
+                ResourceGetDataByName("tracks/amped_11/obj_amped_start_banner") != nullptr) {
+                // In the v0.97 pack the banner is centered on waypoint zero, at the origin.
+                objects.push_back({{"Model", "amped_start_banner"}, {"Pos", {0, 0, 0}},
+                                   {"MirrorModel", true}});
+                custom->bSpawnFinishline = false;
+            }
+            if (!objects.empty()) {
+                custom->Objects.Load(objects, trackPath);
+            }
+            if (data.contains("CloudSet") && data["CloudSet"].is_string()) {
+                custom->CloudSet = data["CloudSet"].get<std::string>();
+            }
+            if (data.contains("ScrollMaterials") && data["ScrollMaterials"].is_array()) {
+                for (const auto& entry : data["ScrollMaterials"]) {
+                    CustomTrack::ScrollMaterial m;
+                    m.Name = entry.at("Material").get<std::string>();
+                    m.S = entry.value("S", (int16_t) 0);
+                    m.T = entry.value("T", (int16_t) 0);
+                    custom->ScrollMaterials.push_back(m);
+                }
+            }
+        } catch (const std::exception& e) {
+            SPDLOG_WARN("[CustomTrack] {}: could not read track effects: {}", trackPath, e.what());
         }
     }
 

@@ -368,6 +368,8 @@ Track::Track() {
     Props.AIBehaviour = D_0D008F28;
     Props.AIMaximumSeparation = 50.0f;
     Props.AIMinimumSeparation = 0.3f;
+    Props.RescueOnWaterContact = false;
+    Props.DryRescue = false;
     Props.AIDistance = gMarioRacewayAIDistances;
     Props.AISteeringSensitivity = 48;
 
