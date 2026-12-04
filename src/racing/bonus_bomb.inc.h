@@ -62,19 +62,42 @@ static void position_held_bonus_bomb(BonusBomb* b, Player* p) {
     }
 }
 
+static BonusBomb* allocate_bonus_bomb(s32 owner) {
+    for (s32 i=0;i<BONUS_BOMB_POOL;++i) {
+        BonusBomb* b=&sBonusBombs[i];
+        if (b->phase) continue;
+        memset(b,0,sizeof(*b));
+        b->owner=owner;
+        b->radius=(f32)CLAMP(CVarGetInteger(CVAR_BONUS_BOMB_RADIUS,BONUS_BOMB_RADIUS_DEFAULT),
+                             BONUS_BOMB_RADIUS_MIN,BONUS_BOMB_RADIUS_MAX);
+        return b;
+    }
+    return NULL;
+}
+
 static bool start_bonus_bomb(Player* p) {
     if (!ItemRules_Active() || gModeSelection == BATTLE) return false;
-    s32 slot=0;
-    while (slot<BONUS_BOMB_POOL && sBonusBombs[slot].phase) ++slot;
-    if (slot==BONUS_BOMB_POOL) return false;
-    BonusBomb* b=&sBonusBombs[slot];
-    memset(b,0,sizeof(*b));
+    BonusBomb* b=allocate_bonus_bomb(p-gPlayerOne);
+    if (!b) return false;
     b->phase=BONUS_BOMB_HELD;
-    b->owner=p-gPlayerOne;
-    b->radius=(f32)CLAMP(CVarGetInteger(CVAR_BONUS_BOMB_RADIUS,BONUS_BOMB_RADIUS_DEFAULT),
-                         BONUS_BOMB_RADIUS_MIN,BONUS_BOMB_RADIUS_MAX);
     position_held_bonus_bomb(b,p);
     return true;
+}
+
+static void drop_train_bonus_bomb(s32 owner, const Vec3f position, s16 yaw) {
+    BonusBomb* b=allocate_bonus_bomb(owner);
+    if (!b) return;
+    Vec3f offset={0.0f,0.0f,-25.0f};
+    func_802B64C4(offset,yaw);
+    b->pos[0]=position[0]+offset[0];
+    b->pos[1]=position[1]+4.0f;
+    b->pos[2]=position[2]+offset[2];
+    Vec3f source={position[0],position[1]+4.0f,position[2]};
+    if (kame_wall_blocked(&b->collision,source,b->pos)) {
+        b->pos[0]=source[0];
+        b->pos[2]=source[2];
+    }
+    b->phase=1;
 }
 
 static void release_bonus_bomb(BonusBomb* b, Player* p, const struct Controller* c) {
@@ -274,7 +297,7 @@ void BonusBomb_RenderExplosion(Camera* camera,s32 cameraId) {
                 --budget;
             }
         }
-        if (age<25.0f) sparks=true;
+        if (b->age<50) sparks=true;
     }
     if (!sparks || budget<=0) return;
     for (s32 i=0;i<BONUS_BOMB_POOL && budget>0;++i) {

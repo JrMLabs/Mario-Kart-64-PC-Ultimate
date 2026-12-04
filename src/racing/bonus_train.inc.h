@@ -4,8 +4,9 @@
 #define BONUS_TRAIN_MAX_CARS 75
 #define BONUS_TRAIN_SCALE 0.65f
 #define BONUS_TRAIN_SPEED 12.0f
-#define BONUS_TRAIN_SWAY 4.0f
-#define BONUS_TRAIN_SWAY_PERIOD 360.0f
+#define BONUS_TRAIN_SWAY 11.0f
+#define BONUS_TRAIN_SWAY_PERIOD 420.0f
+#define BONUS_TRAIN_BOMB_INTERVAL 60
 #define BONUS_TRAIN_FIRST_GAP 90.0f
 #define BONUS_TRAIN_CAR_GAP 75.0f
 #define BONUS_TRAIN_LIFE 7200
@@ -41,6 +42,7 @@ typedef struct {
     s32 nextWhistleTick;
 } BonusTrain;
 static BonusTrain sBonusTrain[MAX_HUMAN_PLAYERS];
+static void drop_train_bonus_bomb(s32 owner, const Vec3f position, s16 yaw);
 
 static void bonus_train_pose(BonusTrainCursor* p, s32 pathId) {
     const s32 count = gPathCountByPathIndex[pathId];
@@ -245,6 +247,11 @@ static void update_bonus_trains(void) {
             t->ending = true;
             t->endDistance = t->distance;
             t->visible[0] = false;
+        }
+        if (!t->ending && t->ticks % BONUS_TRAIN_BOMB_INTERVAL == 0) {
+            s32 tail=t->cars-1;
+            while (tail>0 && !t->visible[tail]) --tail;
+            drop_train_bonus_bomb(id,t->cursor[tail].pos,t->cursor[tail].yaw);
         }
         bonus_train_update_audio(t);
         if(t->ending && t->distance>=t->endDistance+bonus_train_offset(t->cars-1)) {

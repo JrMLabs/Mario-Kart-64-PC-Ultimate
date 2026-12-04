@@ -81,7 +81,7 @@ object GameAssets {
 
             // Optional custom sound pack: keep user-installed files if the APK has no samples.
             val kameSounds = context.assets.list("kamehameha").orEmpty()
-            for (name in listOf("kame_charge.mp3", "basicbeam_fire.mp3")) {
+            for (name in listOf("kame_charge.mp3", "basicbeam_fire.mp3", "thwomp_appear.mp3")) {
                 if (name in kameSounds) copyAsset(context, "kamehameha/$name", File(target, "kamehameha/$name"))
             }
 
