@@ -3338,62 +3338,22 @@ void func_8000EEDC(void) {
 }
 
 void generate_player_smoke(void) {
-    s32 someIndex;
-    f32 var_f20;
-    struct Actor* temp_s1;
-    struct unexpiredActors* var_s0;
-
-    for (someIndex = 0; someIndex < SHELL_TRAIL_LIMIT; someIndex++) {
-        var_s0 = &gUnexpiredActorsList[someIndex];
-        if (var_s0->unkC == 1) {
-            if ((size_t)var_s0->actorIndex >= ACTOR_LIST_SIZE) {
-                var_s0->unkC = 0;
-                continue;
-            }
-            temp_s1 = GET_ACTOR(var_s0->actorIndex);
-            const s16 expected = var_s0->unk10 == 0 ? ACTOR_RED_SHELL :
-                var_s0->unk10 == 1 ? ACTOR_GREEN_SHELL : ACTOR_BLUE_SPINY_SHELL;
-            if (!temp_s1 || !(temp_s1->flags & 0x8000) || temp_s1->type != expected ||
-                (expected == ACTOR_GREEN_SHELL ? temp_s1->state == GREEN_SHELL_HIT_A_RACER :
-                                                temp_s1->state == DESTROYED_SHELL)) {
-                var_s0->unkC = 0;
-                continue;
-            }
-            // Red shells now render their own native-texture trail in the actor pass.
-            if (var_s0->unk10 == 0) continue;
-            var_s0->unk14++;
-            switch (var_s0->unk10) {
-                case 0:
-                    if (var_s0->unk14 < 0xA) {
-                        var_f20 = 0.6f;
-                    } else {
-                        var_f20 = 1.0f;
-                    }
-                    break;
-                case 1:
-                    if (var_s0->unk14 < 0xA) {
-                        var_f20 = 0.15f;
-                    } else {
-                        var_f20 = 0.45f;
-                    }
-                    break;
-                case 2:
-                    if (var_s0->unk14 < 0xA) {
-                        var_f20 = 0.15f;
-                    } else {
-                        var_f20 = 0.45f;
-                    }
-                    break;
-                default:
-                    var_f20 = 1.0f;
-                    break;
-            }
-            if (var_s0->unk10 == 0 || !(var_s0->unk14 & 1)) {
-                Vec3f pos = {temp_s1->pos[0] - temp_s1->velocity[0] * 0.5f,
-                             temp_s1->pos[1] + 2.0f,
-                             temp_s1->pos[2] - temp_s1->velocity[2] * 0.5f};
-                init_smoke_particle(pos, ((random_int(30) + 20) * var_f20) / 50.0f, var_s0->unk10);
-            }
+    // Retain the original shell registration housekeeping, but avoid
+    // duplicating the trails drawn from the simulation histories.
+    for (s32 i = 0; i < SHELL_TRAIL_LIMIT; ++i) {
+        struct unexpiredActors* entry = &gUnexpiredActorsList[i];
+        if (entry->unkC != 1) continue;
+        if ((size_t)entry->actorIndex >= ACTOR_LIST_SIZE) {
+            entry->unkC = 0;
+            continue;
+        }
+        struct Actor* actor = GET_ACTOR(entry->actorIndex);
+        const s16 expected = entry->unk10 == 0 ? ACTOR_RED_SHELL :
+            entry->unk10 == 1 ? ACTOR_GREEN_SHELL : ACTOR_BLUE_SPINY_SHELL;
+        if (!actor || !(actor->flags & 0x8000) || actor->type != expected ||
+            (expected == ACTOR_GREEN_SHELL ? actor->state == GREEN_SHELL_HIT_A_RACER :
+                                             actor->state == DESTROYED_SHELL)) {
+            entry->unkC = 0;
         }
     }
 }

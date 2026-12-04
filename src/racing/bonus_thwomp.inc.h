@@ -79,15 +79,10 @@ static void update_bonus_thwomps(void) {
             }
             if(!(p->effects&(STAR_EFFECT|BOO_EFFECT|HIT_EFFECT)) &&
                !(p->triggers&THWOMP_SQUISH_TRIGGER)) {
-                // Use the original squash state machine. Set the native
-                // trigger only for initialization; do not attach a fake
-                // scenery-object index to the racer or leave the bit stuck.
-                p->triggers|=THWOMP_SQUISH_TRIGGER;
-                trigger_squish(p,(s8)id);
-                p->triggers&=~THWOMP_SQUISH_TRIGGER;
-                p->currentSpeed=0.0f;
-                p->speed=0.0f;
-                p->velocity[0]=p->velocity[2]=0.0f;
+                // Reuse the squash used when a lightning-shrunken kart
+                // collides, without setting the scenery Thwomp trigger.
+                if (p->effects & LIGHTNING_EFFECT) remove_lightning_effect(p, (s8)id);
+                trigger_squish(p, (s8)id);
             }
         }
     }

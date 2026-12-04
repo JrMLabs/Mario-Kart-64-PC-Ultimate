@@ -137,6 +137,7 @@ void render_actor_railroad_crossing(Camera*, struct RailroadCrossing*);
 void render_actor_palm_tree(Camera*, Mat4, struct PalmTree*);
 void render_item_boxes(ScreenContext*);
 void render_course_actors(ScreenContext*);
+void ShellTrails_Render(Camera* camera, s32 cameraId);
 void update_course_actors(void);
 const char* get_actor_display_name(s32 id);
 const char* get_actor_resource_location_name(s32 id);

@@ -166,7 +166,7 @@ void update_actor_green_shell(struct ShellActor* shell) {
                     const f32 reflectedSpeed = sqrtf(shell->velocity[0] * shell->velocity[0] +
                                                      shell->velocity[2] * shell->velocity[2]);
                     if (isfinite(incomingSpeed) && isfinite(reflectedSpeed) && reflectedSpeed > 0.001f) {
-                        const f32 targetSpeed = CLAMP(incomingSpeed * 1.2f, 8.0f, 14.0f);
+                        const f32 targetSpeed = CLAMP(incomingSpeed * 1.16f, 8.0f, 14.0f);
                         const f32 scale = targetSpeed / reflectedSpeed;
                         shell->velocity[0] *= scale;
                         shell->velocity[2] *= scale;

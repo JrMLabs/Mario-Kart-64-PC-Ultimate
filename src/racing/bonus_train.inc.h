@@ -3,7 +3,9 @@
 #define BONUS_TRAIN_INC_H
 #define BONUS_TRAIN_MAX_CARS 75
 #define BONUS_TRAIN_SCALE 0.65f
-#define BONUS_TRAIN_SPEED 18.0f
+#define BONUS_TRAIN_SPEED 12.0f
+#define BONUS_TRAIN_SWAY 4.0f
+#define BONUS_TRAIN_SWAY_PERIOD 360.0f
 #define BONUS_TRAIN_FIRST_GAP 90.0f
 #define BONUS_TRAIN_CAR_GAP 75.0f
 #define BONUS_TRAIN_LIFE 7200
@@ -20,9 +22,7 @@ typedef struct {
 typedef struct {
     bool active;
     bool ending;
-    bool firstPassDone;
     bool engineHitLeader;
-    f32 firstPassProgress;
     s32 pathId;
     s32 cars;
     s32 ticks;
@@ -162,12 +162,7 @@ static void bonus_train_hit(BonusTrain* t,s32 owner,s32 car) {
            target->pos[1]>p->pos[1]+49.0f*BONUS_TRAIN_SCALE+radius) continue;
         t->cooldown[i]=30;
         if(car==0 && i==gPlayerPositionLUT[0]) t->engineHitLeader=true;
-        const f32 oldHop=target->kartHopVelocity;
-        target->triggers &= ~(HIGH_TUMBLE_TRIGGER|LOW_TUMBLE_TRIGGER|VERTICAL_TUMBLE_TRIGGER);
-        func_8008C528(target,(s8)i); // same tumble as a green shell
-        target->kartHopVelocity=MIN(15.0f,MAX(oldHop,target->kartHopVelocity*1.35f));
-        target->velocity[0]+=fx*5.0f;
-        target->velocity[2]+=fz*5.0f;
+        bonus_train_style_impact(target, (s8)i, fx, fz);
     }
 }
 static f32 bonus_train_progress(const BonusTrain* t) {
@@ -176,14 +171,10 @@ static f32 bonus_train_progress(const BonusTrain* t) {
 }
 
 static bool bonus_train_reached_leader(BonusTrain* t,s32 owner) {
-    const f32 progress=bonus_train_progress(t);
-    // Never end on the same encounter: complete one whole additional circuit
-    // from the first interception before chasing the current leader again.
-    if(t->firstPassDone && progress<t->firstPassProgress+1.0f) return false;
     const s32 leader=gPlayerPositionLUT[0];
     const s32 count=MIN(NUM_RACERS,LocalMP_RacerCount());
     if(leader<0 || leader>=count || !(gPlayers[leader].type&PLAYER_EXISTS)) return false;
-    if(leader==owner) return t->firstPassDone || t->distance>=600.0f; // owner immunity / L test
+    if(leader==owner) return t->distance>=600.0f; // owner immunity / L test
     if(t->engineHitLeader) return true;
     const BonusTrainCursor* p=&t->cursor[0];
     const Player* target=&gPlayers[leader];
@@ -196,8 +187,7 @@ static bool bonus_train_reached_leader(BonusTrain* t,s32 owner) {
     if(targetPath<0 || targetPath>=4 || !gPathCountByPathIndex[targetPath]) return false;
     const f32 targetProgress=gLapCountByPlayerId[leader]+
         gNearestPathPointByPlayerId[leader]/(f32)gPathCountByPathIndex[targetPath];
-    const f32 lapOffset=t->firstPassDone?1.0f:0.0f;
-    return t->distance>=80.0f && progress>=targetProgress+lapOffset+0.002f;
+    return t->distance>=80.0f && bonus_train_progress(t)>=targetProgress+0.002f;
 }
 static void update_bonus_trains(void) {
     for(s32 id=0;id<MAX_HUMAN_PLAYERS;++id) {
@@ -222,23 +212,22 @@ static void update_bonus_trains(void) {
                 t->visible[car]=false; continue;
             }
             const f32 step=t->ending?MIN(newTravel,t->endDistance)-oldTravel:newTravel-oldTravel;
-            if(step>0) bonus_train_advance(&t->cursor[car],t->pathId,step);
+            if (step > 0) {
+                BonusTrainCursor* cursor = &t->cursor[car];
+                bonus_train_advance(cursor, t->pathId, step);
+                // Each wagon follows the same gentle sway as the engine at this point on the track.
+                const f32 sway = BONUS_TRAIN_SWAY * sinf((oldTravel + step) * (2.0f * M_PI / BONUS_TRAIN_SWAY_PERIOD));
+                cursor->pos[0] += coss(cursor->yaw) * sway;
+                cursor->pos[2] -= sins(cursor->yaw) * sway;
+            }
             t->visible[car]=true;
             bonus_train_hit(t,id,car);
             if(t->ending && newTravel>=t->endDistance) t->visible[car]=false;
         }
-        if(!t->ending) {
-            const bool timeout=t->ticks>=BONUS_TRAIN_LIFE;
-            const bool reached=!timeout && bonus_train_reached_leader(t,id);
-            if(reached && !t->firstPassDone) {
-                t->firstPassDone=true;
-                t->firstPassProgress=bonus_train_progress(t);
-                // Keep all cars active: the second target can be a new leader.
-            } else if(timeout || reached) {
-                t->ending=true;
-                t->endDistance=t->distance;
-                t->visible[0]=false;
-            }
+        if (!t->ending && (t->ticks >= BONUS_TRAIN_LIFE || bonus_train_reached_leader(t, id))) {
+            t->ending = true;
+            t->endDistance = t->distance;
+            t->visible[0] = false;
         }
         bonus_train_update_audio(t);
         if(t->ending && t->distance>=t->endDistance+bonus_train_offset(t->cars-1)) {
