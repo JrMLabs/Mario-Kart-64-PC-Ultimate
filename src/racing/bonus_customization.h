@@ -5,9 +5,9 @@
 #define BONUS_CFG_GIANT_BANANA CVAR_GIANT_BANANA_BURST, GIANT_BANANA_BURST_MIN, GIANT_BANANA_BURST_MAX, GIANT_BANANA_BURST_DEFAULT
 #define BONUS_CFG_SHELL_SIZE "gItemPower.ShellSize", 4, 12, 8
 #define BONUS_CFG_SHELL_HITS "gItemPower.ShellHits", 1, 15, 5
-#define BONUS_CFG_SCATTER_COUNT "gItemPower.ScatterCount", 2, 20, 10
+#define BONUS_CFG_SCATTER_COUNT "gItemPower.ScatterCount", 2, 200, 10
 #define BONUS_CFG_SCATTER_ARC "gItemPower.ScatterArc", 30, 360, 360
-#define BONUS_CFG_BURST_COUNT "gItemPower.BurstCount", 2, 20, 10
+#define BONUS_CFG_BURST_COUNT "gItemPower.BurstCount", 2, 200, 10
 #define BONUS_CFG_BURST_INTERVAL "gItemPower.BurstInterval", 1, 20, 4
 #define BONUS_CFG_BURST_SPREAD "gItemPower.BurstSpread", 0, 300, 100
 #define BONUS_CFG_KAME_CHARGE "gItemPower.KameCharge", 25, 200, 50
