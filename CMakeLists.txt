@@ -112,6 +112,11 @@ file(
 
 list(APPEND ALL_FILES ${ALL_FILES_ROOT})
 
+# Explicitly register the Amped Up runtime implementation. This also forces
+# existing Visual Studio build trees to regenerate when this list changes.
+list(APPEND ALL_FILES "src/engine/tracks/AmpedObjects.cpp")
+list(REMOVE_DUPLICATES ALL_FILES)
+
 # Exclude specific files from the ALL_FILES list
 list(FILTER ALL_FILES EXCLUDE REGEX ".*.inc.c")
 list(FILTER ALL_FILES EXCLUDE REGEX "./src/debug/crash_screen_enhancement.c")
