@@ -1080,7 +1080,7 @@ void NativeBox(int x, int y, int width, int height, bool selected) {
 int RaceCupCount() { return std::max(1, static_cast<int>(GetWorld()->Cups.size()) - 1); }
 
 void ClampCourseSelection() {
-    if (mode != 0 || !AmpedUp_IsAvailable()) selectedAmpedCup = false;
+    if (mode != 0 || !AmpedUp_IsEnabled()) selectedAmpedCup = false;
     if (mode == 2) {
         auto& cups = GetWorld()->Cups;
         auto battleCup = std::find(cups.begin(), cups.end(), static_cast<Cup*>(GetBattleCup()));
@@ -2437,7 +2437,7 @@ extern "C" void LocalMP_DrawUI(void) {
                         selectedTrack = 0;
                     }
                 }
-                if (mode == 0 && AmpedUp_IsAvailable()) {
+                if (mode == 0 && AmpedUp_IsEnabled()) {
                     for (int i = 0; i < AMPED_UP_CUP_COUNT; ++i) {
                         if (ImGui::Selectable(AmpedUp_GetCupName(i), selectedAmpedCup && selectedCup == i)) {
                             selectedCup = i;

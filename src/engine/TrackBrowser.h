@@ -189,7 +189,10 @@ public:
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
+// New preference: append optional cups, rather than replace the standard championship.
+#define CVAR_AMPED_UP_GP "gAmpedUpExtraCups"
 enum { AMPED_UP_CUP_COUNT = 4 };
+bool AmpedUp_IsEnabled(void);
 bool AmpedUp_IsAvailable(void);
 int AmpedUp_MoveCup(int cup, bool* amped, int direction, int normalCount, bool grandPrix);
 bool AmpedUp_IsActive(void);

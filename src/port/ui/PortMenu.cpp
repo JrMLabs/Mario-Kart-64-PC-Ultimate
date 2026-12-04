@@ -429,6 +429,15 @@ void PortMenu::AddMultiplayer() {
         info.options->disabled = !MultiplayerOptions_CanChange();
         info.options->disabledTooltip = "Return to the game menu to change multiplayer options.";
     };
+    AddWidget(path, "Enable Amped Up cups", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_AMPED_UP_GP)
+        .PreFunc([](WidgetInfo& info) {
+            info.options->disabled = !MultiplayerOptions_CanChange() || !AmpedUp_IsAvailable();
+            info.options->disabledTooltip = AmpedUp_IsAvailable() ? "Return to the game menu to change available cups."
+                : "Import the full AmpedUpExtras folder in Mods, then restart the game.";
+        })
+        .Options(CheckboxOptions().DefaultValue(true)
+            .Tooltip("Adds four Amped Up cups after Special Cup in Grand Prix. Standard cups remain available."));
     AddWidget(path, "Enable 8 players", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_MULTIPLAYER_EIGHT)
         .PreFunc(outsideRace)

@@ -28,8 +28,12 @@ extern "C" bool AmpedUp_IsAvailable(void) {
     return ampedAvailable;
 }
 
+extern "C" bool AmpedUp_IsEnabled(void) {
+    return ampedAvailable && CVarGetInteger(CVAR_AMPED_UP_GP, 1) != 0;
+}
+
 extern "C" int AmpedUp_MoveCup(int cup, bool* amped, int direction, int normalCount, bool grandPrix) {
-    const bool includeAmped = grandPrix && ampedAvailable;
+    const bool includeAmped = grandPrix && AmpedUp_IsEnabled();
     const int position = (*amped && includeAmped ? normalCount : 0) + cup;
     const int count = normalCount + (includeAmped ? AMPED_UP_CUP_COUNT : 0);
     const int next = std::clamp(position + direction, 0, count - 1);
@@ -38,7 +42,7 @@ extern "C" int AmpedUp_MoveCup(int cup, bool* amped, int direction, int normalCo
 }
 
 extern "C" bool AmpedUp_IsActive(void) {
-    return gModeSelection == GRAND_PRIX && !gDemoMode && ampedAvailable && GetWorld()->AmpedCupSelected;
+    return gModeSelection == GRAND_PRIX && !gDemoMode && AmpedUp_IsEnabled() && GetWorld()->AmpedCupSelected;
 }
 
 extern "C" const char* AmpedUp_GetCupName(size_t cup) {
