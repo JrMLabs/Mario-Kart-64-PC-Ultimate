@@ -2476,26 +2476,73 @@ static struct ItemUseRepeats sItemUseRepeats[MAX_HUMAN_PLAYERS];
 static u8 sItemTestCursor[MAX_HUMAN_PLAYERS];
 static bool sItemTestLHeld[MAX_HUMAN_PLAYERS];
 static bool sItemTestPending[MAX_HUMAN_PLAYERS];
+static bool sItemTestArmed[MAX_HUMAN_PLAYERS];
+static bool sItemTestLongPending[MAX_HUMAN_PLAYERS];
+static u64 sItemTestStart[MAX_HUMAN_PLAYERS];
+static s32 sItemUnlimitedItem[MAX_HUMAN_PLAYERS];
+extern u64 ItemUse_HoldClockMs(void);
+
+bool ItemUse_IsUnlimited(s32 playerId) {
+    return playerId >= 0 && playerId < MAX_HUMAN_PLAYERS && ItemRules_Active() &&
+        CVarGetInteger(CVAR_ITEM_TEST_CYCLE, 1) && CVarGetInteger(CVAR_ITEM_TEST_UNLIMITED, 1) &&
+        sItemUnlimitedItem[playerId] != ITEM_NONE;
+}
 
 // Called once per input poll using the actual mapped N64 pad, not a
 // buttonPressed field which gameplay may overwrite or consume.
 void ItemUse_PollTestButton(s32 playerId, u16 buttons) {
     if (playerId < 0 || playerId >= MAX_HUMAN_PLAYERS) return;
     const bool held = (buttons & L_TRIG) != 0;
-    const bool pressed = held && !sItemTestLHeld[playerId];
+    const bool wasHeld = sItemTestLHeld[playerId];
     sItemTestLHeld[playerId] = held;
-    if (!ItemRules_Active() || gIsGamePaused || !CVarGetInteger(CVAR_ITEM_TEST_CYCLE, 1)) {
+    const bool unlimitedEnabled = CVarGetInteger(CVAR_ITEM_TEST_UNLIMITED, 1) != 0;
+    if (!unlimitedEnabled || !CVarGetInteger(CVAR_ITEM_TEST_CYCLE, 1))
+        sItemUnlimitedItem[playerId] = ITEM_NONE;
+    // Do not steal reset/debug chords or carry a pending press across a pause.
+    if (!ItemRules_Active() || gIsGamePaused || !CVarGetInteger(CVAR_ITEM_TEST_CYCLE, 1) ||
+        (buttons & (R_TRIG | Z_TRIG)) == (R_TRIG | Z_TRIG) ||
+        (buttons & (A_BUTTON | B_BUTTON)) == (A_BUTTON | B_BUTTON)) {
         sItemTestPending[playerId] = false;
+        sItemTestArmed[playerId] = false;
+        sItemTestLongPending[playerId] = false;
         return;
     }
-    // Do not steal the original soft-reset or debug camera chords.
-    if ((buttons & (R_TRIG | Z_TRIG)) == (R_TRIG | Z_TRIG) ||
-        (buttons & (A_BUTTON | B_BUTTON)) == (A_BUTTON | B_BUTTON)) return;
-    if (pressed) sItemTestPending[playerId] = true;
+    if (held && !wasHeld) {
+        if (!unlimitedEnabled) sItemTestPending[playerId] = true;
+        else {
+            sItemTestStart[playerId] = ItemUse_HoldClockMs();
+            sItemTestArmed[playerId] = true;
+        }
+    }
+    if (sItemTestArmed[playerId]) {
+        if (!unlimitedEnabled) sItemTestArmed[playerId] = false;
+        else if (ItemUse_HoldClockMs() - sItemTestStart[playerId] >= 1000) {
+            sItemTestLongPending[playerId] = true;
+            sItemTestArmed[playerId] = false;
+        } else if (!held) {
+            sItemTestPending[playerId] = true;
+            sItemTestArmed[playerId] = false;
+        }
+    }
 }
 
 bool ItemUse_TakeTestPress(s32 playerId) {
     if (playerId < 0 || playerId >= MAX_HUMAN_PLAYERS) return false;
+    if (sItemTestLongPending[playerId]) {
+        sItemTestLongPending[playerId] = false;
+        sItemTestPending[playerId] = false;
+        const Player* p = &gPlayers[playerId];
+        if (ItemRules_Active() && !gIsGamePaused && CVarGetInteger(CVAR_ITEM_TEST_CYCLE, 1) &&
+            CVarGetInteger(CVAR_ITEM_TEST_UNLIMITED, 1) && !playerHUD[playerId].raceCompleteBool &&
+            (p->type & PLAYER_EXISTS) && (p->type & PLAYER_HUMAN) &&
+            !(p->type & (PLAYER_START_SEQUENCE | PLAYER_CINEMATIC_MODE | PLAYER_INVISIBLE_OR_BOMB))) {
+            if (sItemUnlimitedItem[playerId] != ITEM_NONE) sItemUnlimitedItem[playerId] = ITEM_NONE;
+            else if (item_selection_available(p->currentItemCopy))
+                sItemUnlimitedItem[playerId] = p->currentItemCopy;
+            sItemUseRepeats[playerId] = (struct ItemUseRepeats){0};
+        }
+        return false;
+    }
     const bool pending = sItemTestPending[playerId];
     sItemTestPending[playerId] = false;
     return pending;
@@ -2508,6 +2555,9 @@ void ItemUse_ResetMultipliers(void) {
         sReserveRolling[player] = false;
         sItemTestCursor[player] = ITEM_NONE;
         sItemTestPending[player] = false;
+        sItemTestArmed[player] = false;
+        sItemTestLongPending[player] = false;
+        sItemUnlimitedItem[player] = ITEM_NONE;
     }
 }
 
@@ -2527,6 +2577,7 @@ bool ItemUse_TestNext(s32 playerId) {
     next = item_selection_next(next);
     if (next == ITEM_NONE) return false;
     sItemTestCursor[playerId] = next;
+    if (ItemUse_IsUnlimited(playerId)) sItemUnlimitedItem[playerId] = next;
     sItemUseRepeats[playerId] = (struct ItemUseRepeats){0};
     sReserveItems[playerId] = ITEM_NONE;
     sReserveRolling[playerId] = false;
@@ -2640,6 +2691,15 @@ void ItemUse_Consume(s32 playerId) {
     const s32 item = gPlayerOne[playerId].currentItemCopy;
     const ItemWindowObjects* window = (const ItemWindowObjects*)&gObjectList[gItemWindowObjectByPlayerId[playerId]];
     struct ItemUseRepeats* repeats = &sItemUseRepeats[playerId];
+    if (ItemUse_IsUnlimited(playerId) && item == sItemUnlimitedItem[playerId] &&
+        window->currentItem == item && item != ITEM_NONE) {
+        // Boo must still steal an item and golden mushrooms keep their native timer.
+        // Restore the locked pickup at the normal inventory-empty transition.
+        if (item != ITEM_BOO && item != ITEM_SUPER_MUSHROOM) return;
+        *repeats = (struct ItemUseRepeats){0};
+        consume_item(playerId);
+        return;
+    }
     if (item != ITEM_NONE && item != ITEM_SUPER_MUSHROOM && window->currentItem == item) {
         if (repeats->item != item) {
             const bool mushroom = item >= ITEM_MUSHROOM && item <= ITEM_TRIPLE_MUSHROOM;
@@ -2862,6 +2922,20 @@ void func_8007B34C(s32 playerId) {
             func_80072D3C(temp_s0, (s32) object->unk_0A2, 0, 8, 0x0000000A);
             break;
         case 9:
+            if (ItemUse_IsUnlimited(playerId) && !playerHUD[playerId].raceCompleteBool &&
+                item_selection_available(sItemUnlimitedItem[playerId])) {
+                const s32 locked = sItemUnlimitedItem[playerId];
+                sItemUseRepeats[playerId] = (struct ItemUseRepeats){0};
+                func_800722CC(temp_s0, 3);
+                func_800722A4(temp_s0, 4);
+                func_800726CC(temp_s0, 8);
+                set_type_object(temp_s0, locked);
+                object->textureListIndex = object->unk_0A2 = locked;
+                object->unk_0D6 = 3;
+                object->unk_04C = 0;
+                ((ItemWindowObjects*)object)->goldenMushroomTimer = 0;
+                break;
+            }
             if (sItemUseRepeats[playerId].queuedBoos > 0 && !playerHUD[playerId].raceCompleteBool) {
                 struct ItemUseRepeats* repeats = &sItemUseRepeats[playerId];
                 repeats->item = ITEM_BOO;
