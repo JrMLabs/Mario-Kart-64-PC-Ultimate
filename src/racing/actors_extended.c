@@ -438,25 +438,10 @@ s32 use_banana_bunch_item(Player* player) {
     }
     bananaBunch = (struct BananaBunchParent*) GET_ACTOR(actorIndex);
     bananaBunch->state = 0;
-    bananaBunch->unk_0C = player->currentItemCopy == ITEM_GIANT_BANANA_BUNCH ? GIANT_BANANA_RADIUS : 2.0f;
+    bananaBunch->unk_0C = 2.0f;
     bananaBunch->playerId = player - gPlayerOne;
     for (s32 i = 0; i < 5; ++i) bananaBunch->bananaIndices[i] = -1;
     bananaBunch->bananasAvailable = 0;
-    if (bananaBunch->unk_0C >= GIANT_BANANA_RADIUS) {
-        // Assemble the large bunch in one operation before enabling collision.
-        for (s32 i = 0; i < 5; ++i) {
-            func_802B2914(bananaBunch, player, i);
-            if (bananaBunch->bananaIndices[i] < 0) break;
-            ++bananaBunch->bananasAvailable;
-        }
-        if (bananaBunch->bananasAvailable == 0) {
-            destroy_actor((struct Actor*) bananaBunch);
-            return -1;
-        }
-        for (s32 i = 0; i < bananaBunch->bananasAvailable; ++i)
-            ((struct BananaActor*) GET_ACTOR(bananaBunch->bananaIndices[i]))->flags |= 0x5000;
-        bananaBunch->state = 6;
-    }
     player->triggers |= DRAG_ITEM_EFFECT;
     return actorIndex;
 }
@@ -804,7 +789,7 @@ s32 use_banana_item(Player* player) {
     }
     banana = (struct BananaActor*) GET_ACTOR(actorIndex);
     banana->playerId = playerId;
-    if (player->currentItemCopy == ITEM_GIANT_BANANA) {
+    if (player->currentItemCopy == ITEM_GIANT_BANANA || player->currentItemCopy == ITEM_GIANT_BANANA_BUNCH) {
         banana->boundingBoxSize = GIANT_BANANA_RADIUS;
         Vec3f offset = {0.0f, 0.0f, -(player->boundingBoxSize + GIANT_BANANA_MODEL_RADIUS + 2.0f)};
         func_802B64C4(offset, player->rotation[1] + player->unk_0C0);
@@ -995,10 +980,10 @@ void player_use_item(Player* player) {
             break;
         case ITEM_BANANA:
         case ITEM_GIANT_BANANA:
+        case ITEM_GIANT_BANANA_BUNCH: // Legacy item ID: use a single giant instead.
             if (use_banana_item(player) < 0) return;
             break;
         case ITEM_BANANA_BUNCH:
-        case ITEM_GIANT_BANANA_BUNCH:
             if (use_banana_bunch_item(player) < 0) return;
             break;
         case ITEM_MUSHROOM:

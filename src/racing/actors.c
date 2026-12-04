@@ -1910,28 +1910,82 @@ void play_sound_on_destructible_actor_collision(struct Actor* arg0, struct Actor
     func_800C98B8(arg0->pos, arg0->velocity, SOUND_ARG_LOAD(0x19, 0x01, 0x80, 0x10));
 }
 
+// Only real collisions detonate a giant banana; limit cleanup does not.
+#define GIANT_BANANA_BURST_PENDING 61
+
+static void destroy_colliding_item(struct Actor* actor) {
+    if (actor->type == ACTOR_BANANA && actor->boundingBoxSize >= GIANT_BANANA_RADIUS &&
+        (actor->flags & 0x4000) &&
+        (actor->state == HELD_BANANA || actor->state == DROPPED_BANANA ||
+         actor->state == BANANA_ON_GROUND)) {
+        struct BananaActor* banana = (struct BananaActor*)actor;
+        if (banana->state == HELD_BANANA)
+            gPlayers[banana->playerId].triggers &= ~DRAG_ITEM_EFFECT;
+        banana->flags = 0x8000;
+        banana->state = DESTROYED_BANANA;
+        banana->unk_04 = GIANT_BANANA_BURST_PENDING;
+        banana->velocity[1] = 3.0f;
+        return;
+    }
+    destroy_destructable_actor(actor);
+}
+
+// Allocate outside collision iteration to avoid invalidating its pointers.
+static void spawn_pending_giant_banana_bursts(void) {
+    const size_t actorCount = ACTOR_LIST_SIZE;
+    for (size_t i = gNumPermanentActors; i < actorCount; ++i) {
+        struct Actor* actor = GET_ACTOR(i);
+        if (!actor || actor->type != ACTOR_BANANA || !(actor->flags & 0x8000) ||
+            actor->state != DESTROYED_BANANA || actor->unk_04 != GIANT_BANANA_BURST_PENDING ||
+            actor->boundingBoxSize < GIANT_BANANA_RADIUS) continue;
+        const s16 owner = ((struct BananaActor*)actor)->playerId;
+        Vec3f origin = {actor->pos[0], actor->pos[1] + 4.0f, actor->pos[2]};
+        actor->unk_04 = 60;
+        for (s32 j = 0; j < GIANT_BANANA_BURST_COUNT; ++j) {
+            const s16 yaw = (s16)random_u16();
+            const f32 speed = 0.9f + 2.4f * random_u16() / 65535.0f;
+            Vec3f velocity = {sins(yaw) * speed,
+                              1.8f + 2.0f * random_u16() / 65535.0f,
+                              coss(yaw) * speed};
+            Vec3s rot = {0, 0, 0};
+            const s16 index = add_actor_to_empty_slot(origin, rot, velocity, ACTOR_BANANA);
+            if (index < 0) break;
+            struct BananaActor* banana = (struct BananaActor*)GET_ACTOR(index);
+            if (!banana) continue;
+            banana->playerId = owner;
+            banana->parentIndex = banana->elderIndex = banana->youngerIndex = -1;
+            banana->bananaId = 0;
+            banana->boundingBoxSize = 2.0f;
+            banana->state = DROPPED_BANANA;
+            banana->unk_04 = 0x00B4;
+            // Native ground state restores collisions after landing.
+            banana->flags = 0x9000;
+        }
+    }
+}
+
 void evaluate_actor_collision_between_two_destructible_actors(struct Actor* actor1, struct Actor* actor2) {
     if (query_collision_actor_vs_actor(actor1, actor2) == COLLISION) {
         if ((actor1->type == ACTOR_BLUE_SPINY_SHELL) && (actor2->type == ACTOR_BLUE_SPINY_SHELL)) {
-            destroy_destructable_actor(actor1);
-            destroy_destructable_actor(actor2);
+            destroy_colliding_item(actor1);
+            destroy_colliding_item(actor2);
             actor1->flags |= 0x100;
             func_800C98B8(actor1->pos, actor1->velocity, SOUND_ARG_LOAD(0x19, 0x01, 0x80, 0x10));
             return;
         }
         if (actor1->type == ACTOR_BLUE_SPINY_SHELL) {
             if (actor1->state == HELD_SHELL) {
-                destroy_destructable_actor(actor1);
+                destroy_colliding_item(actor1);
             }
         } else {
-            destroy_destructable_actor(actor1); // automatically destroy if it's something different of a blueshell
+            destroy_colliding_item(actor1); // automatically destroy if it's something different of a blueshell
         }
         if (actor2->type == ACTOR_BLUE_SPINY_SHELL) {
             if (actor2->state == HELD_SHELL) {
-                destroy_destructable_actor(actor2);
+                destroy_colliding_item(actor2);
             }
         } else {
-            destroy_destructable_actor(actor2); // automatically destroy if it's something different of a blueshell
+            destroy_colliding_item(actor2); // automatically destroy if it's something different of a blueshell
         }
         play_sound_on_destructible_actor_collision(actor1, actor2);
     }
@@ -1984,7 +2038,7 @@ void evaluate_collision_between_player_actor(Player* player, struct Actor* actor
                     }
                 }
             }
-            destroy_destructable_actor(actor);
+            destroy_colliding_item(actor);
             break;
         case ACTOR_GREEN_SHELL:
             if (player->effects & 0x80000400) {
@@ -2624,6 +2678,7 @@ void render_course_actors(ScreenContext* screen) {
 void update_course_actors(void) {
     struct Actor* actor;
     size_t i;
+    spawn_pending_giant_banana_bursts();
     for (i = 0; i < CM_GetActorSize(); i++) {
 
         actor = CM_GetActor(i);

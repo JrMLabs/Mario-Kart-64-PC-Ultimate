@@ -62,7 +62,8 @@ void RegisterItems(Registry<ItemInfo>& r) {
     info = { .ResourceName = "mk:giant_banana", .Name = "Giant Banana" };
     r.Add(info, {});
 
-    info = { .ResourceName = "mk:giant_banana_bunch", .Name = "Giant Banana Bunch" };
+    // Keep this registry slot for compatibility; the retired item is never drawn.
+    info = { .ResourceName = "mk:giant_banana_bunch", .Name = "Retired Giant Banana Bunch" };
     r.Add(info, {});
 
     info = { .ResourceName = "mk:kamehameha", .Name = "Kamehameha" };
