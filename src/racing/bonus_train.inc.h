@@ -3,6 +3,8 @@
 #define BONUS_TRAIN_INC_H
 #define BONUS_TRAIN_MAX_CARS 75
 #define BONUS_TRAIN_SCALE 0.65f
+#define BONUS_TRAIN_GROUND_CLEARANCE 2.0f
+#define BONUS_TRAIN_GROUND_TOLERANCE 12.0f
 #define BONUS_TRAIN_SWAY_PERIOD 420.0f
 #define BONUS_TRAIN_FIRST_GAP 90.0f
 #define BONUS_TRAIN_CAR_GAP 75.0f
@@ -53,7 +55,7 @@ static void bonus_train_pose(BonusTrainCursor* p, s32 pathId) {
     const TrackPathPoint* b = &path[(p->node+1)%count];
     const f32 dx=b->x-a->x, dy=b->y-a->y, dz=b->z-a->z;
     p->pos[0]=a->x+dx*p->fraction;
-    p->pos[1]=a->y+dy*p->fraction+2.0f;
+    p->pos[1]=a->y+dy*p->fraction+BONUS_TRAIN_GROUND_CLEARANCE;
     p->pos[2]=a->z+dz*p->fraction;
     if (dx*dx+dz*dz>0.01f) {
         p->yaw=(s16)atan2s(dx,dz);
@@ -80,6 +82,31 @@ static void bonus_train_advance(BonusTrainCursor* p,s32 pathId,f32 distance) {
     }
     bonus_train_pose(p,pathId);
 }
+static void bonus_train_fit_to_road(BonusTrainCursor* cursor, f32 sway) {
+    const f32 fx = sins(cursor->yaw);
+    const f32 fz = coss(cursor->yaw);
+    const f32 x = cursor->pos[0] + fz * sway;
+    const f32 z = cursor->pos[2] - fx * sway;
+    const f32 pathHeight = cursor->pos[1] - BONUS_TRAIN_GROUND_CLEARANCE;
+    f32 height;
+    s32 surface = find_track_surface_near_height(x, pathHeight, z, BONUS_TRAIN_GROUND_TOLERANCE, &height);
+    if (surface >= 0) {
+        cursor->pos[0] = x;
+        cursor->pos[2] = z;
+    } else if (sway != 0.0f) {
+        // Keep to the centreline if the sway carries a car beyond the bridge deck.
+        surface = find_track_surface_near_height(cursor->pos[0], pathHeight, cursor->pos[2],
+                                                 BONUS_TRAIN_GROUND_TOLERANCE, &height);
+    }
+    // Preserve the waypoint height over gaps or when the only road is on another level.
+    if (surface >= 0) {
+        const CollisionTriangle* triangle = &gCollisionMesh[surface];
+        const f32 slope = -(triangle->normalX * fx + triangle->normalZ * fz) / triangle->normalY;
+        cursor->pos[1] = height + BONUS_TRAIN_GROUND_CLEARANCE;
+        cursor->pitch = (s16)-atan2s(slope, 1.0f);
+    }
+}
+
 static f32 bonus_train_offset(s32 car) {
     return car==0?0.0f:BONUS_TRAIN_FIRST_GAP+(car-1)*BONUS_TRAIN_CAR_GAP;
 }
@@ -158,8 +185,9 @@ static bool start_bonus_train(Player* player) {
     // Center of the first engine starts well in front of the owner.
     bonus_train_advance(&t->start,path,80.0f);
     for(s32 i=0;i<t->cars;++i) t->cursor[i]=t->start;
+    bonus_train_fit_to_road(&t->cursor[0], 0.0f);
     t->visible[0]=true;
-    for (s32 axis = 0; axis < 3; ++axis) t->audioPos[axis] = t->start.pos[axis];
+    for (s32 axis = 0; axis < 3; ++axis) t->audioPos[axis] = t->cursor[0].pos[axis];
     t->audioCar = -1;
     t->nextWhistleTick = BONUS_TRAIN_WHISTLE_INTERVAL;
     func_800C9060(id, BONUS_TRAIN_WHISTLE);
@@ -272,8 +300,7 @@ static void update_bonus_trains(void) {
                 bonus_train_advance(cursor, t->pathId, step);
                 // Each wagon follows the same gentle sway as the engine at this point on the track.
                 const f32 sway = t->sway * sinf((oldTravel + step) * (2.0f * M_PI / BONUS_TRAIN_SWAY_PERIOD));
-                cursor->pos[0] += coss(cursor->yaw) * sway;
-                cursor->pos[2] -= sins(cursor->yaw) * sway;
+                bonus_train_fit_to_road(cursor, sway);
             }
             t->visible[car]=true;
             bonus_train_hit(t,id,car);
