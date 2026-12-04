@@ -72,6 +72,40 @@ static void si_badge(u16* dst,s32 x,s32 y,bool ten) {
             if(rows[j]&(4>>i)) si_pixel(dst,x+i,y+j,0xFFFF);
     }
 }
+// Seven hand-drawn pixel glyphs, legible at the native 40x32 HUD size.
+// Only the letters and their outline are painted; the item remains behind.
+static void si_special(u16* dst) {
+    static const u8 glyphs[7][7] = {
+        {7,8,8,6,1,1,14},       // S
+        {14,9,9,14,8,8,8},      // P
+        {15,8,8,14,8,8,15},     // E
+        {7,8,8,8,8,8,7},        // C
+        {3,3,3,3,3,3,3},        // I (two pixels)
+        {6,9,9,15,9,9,9},       // A
+        {8,8,8,8,8,8,15},       // L
+    };
+    u8 mask[7][32] = {{0}};
+    s32 x = 0;
+    for (s32 g = 0; g < 7; ++g) {
+        const s32 width = g == 4 ? 2 : 4;
+        for (s32 y = 0; y < 7; ++y)
+            for (s32 j = 0; j < width; ++j)
+                if (glyphs[g][y] & (1 << (width - 1 - j))) mask[y][x+j] = 1;
+        x += width + 1;
+    }
+    // Text occupies x=4..35; dark brown stroke fits within the existing frame.
+    for (s32 y = 0; y < 7; ++y)
+        for (s32 j = 0; j < 32; ++j)
+            if (mask[y][j])
+                for (s32 dy = -1; dy <= 1; ++dy)
+                    for (s32 dx = -1; dx <= 1; ++dx)
+                        si_pixel(dst, 4+j+dx, 19+y+dy, 0x3001);
+    for (s32 y = 0; y < 7; ++y)
+        for (s32 j = 0; j < 32; ++j)
+            if (mask[y][j])
+                si_pixel(dst, 4+j, 19+y, y < 2 ? 0xFFF1 : y < 5 ? 0xFFC1 : 0xFEC1);
+}
+
 static void si_encode(s32 slot,const u16* dst) {
     u16 colors[256]; s32 used=0;
     memset(sNativeSpecialPal[slot],0,512);
@@ -128,6 +162,7 @@ static void ItemIcons_InitNative(void) {
         } else {
             si_stamp(dst,&green,3,3,34,26);
         }
+        if (slot == 4 || slot == 5) si_special(dst);
         si_encode(slot,dst);
         gItemWindowTextures[ids[slot]]=(const char*)sNativeSpecialTex[slot];
         gItemWindowTLUTs[ids[slot]]=(const char*)sNativeSpecialPal[slot];
