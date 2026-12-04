@@ -10,17 +10,17 @@
 #define BONUS_CFG_BURST_COUNT "gItemPower.BurstCount", 2, 20, 10
 #define BONUS_CFG_BURST_INTERVAL "gItemPower.BurstInterval", 1, 20, 4
 #define BONUS_CFG_BURST_SPREAD "gItemPower.BurstSpread", 0, 300, 100
-#define BONUS_CFG_KAME_CHARGE "gItemPower.KameCharge", 25, 200, 100
-#define BONUS_CFG_KAME_RANGE "gItemPower.KameRange", 300, 3000, 1800
-#define BONUS_CFG_KAME_WIDTH "gItemPower.KameWidth", 50, 250, 100
+#define BONUS_CFG_KAME_CHARGE "gItemPower.KameCharge", 25, 200, 50
+#define BONUS_CFG_KAME_RANGE "gItemPower.KameRange", 300, 3000, 1000
+#define BONUS_CFG_KAME_WIDTH "gItemPower.KameWidth", 50, 250, 150
 #define BONUS_CFG_TRAIN_SPEED "gItemPower.TrainSpeed", 4, 28, 12
 #define BONUS_CFG_TRAIN_SWAY "gItemPower.TrainSway", 0, 30, 11
 #define BONUS_CFG_TRAIN_BOMBS "gItemPower.TrainBombs", 0, 1, 1
 #define BONUS_CFG_TRAIN_INTERVAL "gItemPower.TrainInterval", 30, 300, 60
 #define BONUS_CFG_THWOMP_FOLLOW "gItemPower.ThwompFollow", 10, 120, 36
 #define BONUS_CFG_THWOMP_HOLD "gItemPower.ThwompHold", 5, 90, 18
-#define BONUS_CFG_BOMB_FUSE "gItemPower.BombFuse", 30, 360, 180
+#define BONUS_CFG_BOMB_FUSE "gItemPower.BombFuse", 30, 360, 80
 #define BONUS_CFG_BOMB_RADIUS CVAR_BONUS_BOMB_RADIUS, BONUS_BOMB_RADIUS_MIN, BONUS_BOMB_RADIUS_MAX, BONUS_BOMB_RADIUS_DEFAULT
-#define BONUS_CFG_BOMB_VISUAL "gItemPower.BombVisual", 50, 250, 100
+#define BONUS_CFG_BOMB_VISUAL "gItemPower.BombVisual", 50, 250, 150
 
 #endif
