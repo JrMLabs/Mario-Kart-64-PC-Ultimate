@@ -2399,6 +2399,47 @@ UNUSED void func_8004E604(s32 arg0, s32 arg1, u8* tlut, u8* texture) {
     func_8004E240(arg0, arg1, tlut, texture, SCREEN_WIDTH, SCREEN_HEIGHT, 6);
 }
 
+// The native single-player box is a screen rectangle; the split-screen
+// and expanded boxes are scaled quads. Keep their outlines in the same space.
+static void draw_unlimited_item_border(s32 playerId, s32 x, s32 y, f32 scale, s32 mode) {
+    if (!ItemUse_IsUnlimited(playerId)) return;
+    if (mode == 0) {
+        const s32 l=x-20, r=x+19, t=y-16, b=y+15;
+        if (r<0 || l>=SCREEN_WIDTH || b<0 || t>=SCREEN_HEIGHT) return;
+        gDisplayListHead=draw_box(gDisplayListHead,l,t,r,t+1,255,25,25,255);
+        gDisplayListHead=draw_box(gDisplayListHead,l,b-1,r,b,255,25,25,255);
+        gDisplayListHead=draw_box(gDisplayListHead,l,t,l+1,b,255,25,25,255);
+        gDisplayListHead=draw_box(gDisplayListHead,r-1,t,r,b,255,25,25,255);
+        return;
+    }
+    static Vtx border[8] = {
+        {{{-20,-16,0},0,{0,0},{255,25,25,255}}},
+        {{{20,-16,0},0,{0,0},{255,25,25,255}}},
+        {{{20,16,0},0,{0,0},{255,25,25,255}}},
+        {{{-20,16,0},0,{0,0},{255,25,25,255}}},
+        {{{-18,-14,0},0,{0,0},{255,25,25,255}}},
+        {{{18,-14,0},0,{0,0},{255,25,25,255}}},
+        {{{18,14,0},0,{0,0},{255,25,25,255}}},
+        {{{-18,14,0},0,{0,0},{255,25,25,255}}},
+    };
+    FrameInterpolation_RecordOpenChild("unlimited_item_border", playerId);
+    if (mode == 2) func_80042330_unchanged(x,y,0U,scale);
+    else func_80042330(x,y,0U,scale);
+    gDPPipeSync(gDisplayListHead++);
+    gSPClearGeometryMode(gDisplayListHead++,G_ZBUFFER|G_CULL_FRONT|G_CULL_BACK|G_LIGHTING);
+    gSPTexture(gDisplayListHead++,1,1,0,G_TX_RENDERTILE,G_OFF);
+    gDPSetCycleType(gDisplayListHead++,G_CYC_1CYCLE);
+    gDPSetAlphaCompare(gDisplayListHead++,G_AC_NONE);
+    gDPSetCombineMode(gDisplayListHead++,G_CC_SHADE,G_CC_SHADE);
+    gDPSetRenderMode(gDisplayListHead++,G_RM_AA_XLU_SURF,G_RM_AA_XLU_SURF2);
+    gSPVertex(gDisplayListHead++,(uintptr_t)border,8,0);
+    gSP2Triangles(gDisplayListHead++,0,1,5,0,0,5,4,0);
+    gSP2Triangles(gDisplayListHead++,1,2,6,0,1,6,5,0);
+    gSP2Triangles(gDisplayListHead++,2,3,7,0,2,7,6,0);
+    gSP2Triangles(gDisplayListHead++,3,0,4,0,3,4,7,0);
+    FrameInterpolation_RecordCloseChild();
+}
+
 static void draw_item_reserve(s32 playerId, s32 x, s32 y, f32 scale) {
     const s32 item = ItemUse_Reserve(playerId);
     if (item == ITEM_NONE) return;
@@ -2420,6 +2461,7 @@ void draw_item_window(s32 playerId) {
         const s32 x = temp_v0->slideItemBoxX + temp_v0->itemBoxX;
         const s32 y = temp_v0->slideItemBoxY + temp_v0->itemBoxY;
         func_8004E4CC(x, y, (u8*)object->activeTLUT, (u8*)object->activeTexture);
+        draw_unlimited_item_border(playerId,x,y,1.0f,0);
         draw_item_reserve(playerId, x + (x < SCREEN_WIDTH / 2 ? 55 : -18), y + 16, 1.0f);
     }
 }
@@ -2440,6 +2482,7 @@ void func_8004E6C4(s32 playerId) {
         func_80047910(x, y, 0U, scale, (u8*)object->activeTLUT, (u8*)object->activeTexture,
                       (Vtx*)LOAD_ASSET(D_0D005C30), 40, 32, 40, 32);
         FrameInterpolation_RecordCloseChild();
+        draw_unlimited_item_border(playerId,x,y,scale,1);
         draw_item_reserve(playerId, x + (x < SCREEN_WIDTH / 2 ? 36 : -36) * scale, y, scale);
     }
 }
@@ -2529,6 +2572,7 @@ void draw_expanded_item_window(s32 playerId, s32 x, s32 y, f32 scale) {
     draw_rectangle_texture_overlap((u8*) object->activeTLUT, (u8*) object->activeTexture,
                                    (Vtx*) LOAD_ASSET(D_0D005C30), 40, 32, 40, 32);
     FrameInterpolation_RecordCloseChild();
+    draw_unlimited_item_border(playerId,(s32)(uiLeft+x*uiWidth/SCREEN_WIDTH),y,scale,2);
     const s32 reserveX = (s32)(uiLeft + (x - 36.f * scale) * uiWidth / SCREEN_WIDTH);
     // Expanded HUD uses physical viewport coordinates, so don't apply native HUD anchoring.
     const s32 reserve = ItemUse_Reserve(playerId);
