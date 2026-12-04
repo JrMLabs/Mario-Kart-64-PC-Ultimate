@@ -18,6 +18,8 @@ inline const char* Tr(const char* source) {
         {"Shell count", "Nombre de carapaces"},
         {"Arc (degrees)", "Angle de dispersion (°)"},
         {"Shot interval (frames)", "Intervalle entre tirs (images)"},
+        {"Salvo interval (frames)", "Intervalle entre salves (images)"},
+        {"Cone angle (degrees)", "Ouverture du cône (°)"},
         {"Spread (percent)", "Dispersion (%)"},
         {"Charge time (percent)", "Temps de charge (%)"},
         {"Maximum reach", "Portée maximale"},
