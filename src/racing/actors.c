@@ -1938,6 +1938,12 @@ static void destroy_colliding_item(struct Actor* actor) {
         banana->flags = 0x8000;
         banana->state = DESTROYED_BANANA;
         banana->unk_04 = GIANT_BANANA_BURST_PENDING;
+        // Same sound as scattering the original banana bunch.
+        if (gPlayers[banana->playerId].type & PLAYER_HUMAN) {
+            func_800C9060(banana->playerId, SOUND_ARG_LOAD(0x19, 0x01, 0x90, 0x53));
+        } else {
+            func_800C98B8(banana->pos, banana->velocity, SOUND_ARG_LOAD(0x19, 0x01, 0x90, 0x53));
+        }
         banana->velocity[1] = 3.0f;
         return;
     }
@@ -1955,7 +1961,9 @@ static void spawn_pending_giant_banana_bursts(void) {
         const s16 owner = ((struct BananaActor*)actor)->playerId;
         Vec3f origin = {actor->pos[0], actor->pos[1] + 4.0f, actor->pos[2]};
         actor->unk_04 = 60;
-        for (s32 j = 0; j < GIANT_BANANA_BURST_COUNT; ++j) {
+        const s32 burstCount = CLAMP(CVarGetInteger(CVAR_GIANT_BANANA_BURST, GIANT_BANANA_BURST_DEFAULT),
+                                    GIANT_BANANA_BURST_MIN, GIANT_BANANA_BURST_MAX);
+        for (s32 j = 0; j < burstCount; ++j) {
             const s16 yaw = (s16)random_u16();
             const f32 speed = 0.9f + 2.4f * random_u16() / 65535.0f;
             Vec3f velocity = {sins(yaw) * speed,

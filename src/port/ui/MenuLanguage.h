@@ -200,6 +200,8 @@ inline const char* Tr(const char* source) {
         {"Includes fired, held and orbiting shells. At the limit, the oldest fired shells make room.", "Inclut les carapaces lancées, tenues et en orbite. À la limite, les plus anciennes lancées libèrent la place."},
         {"Deadly red shells", "Carapaces rouges dévastatrices"},
         {"Red shells can chase airborne racers and restart a low or high tumble on every hit. Star and Boo still protect. Race modes only.", "Les carapaces rouges poursuivent les karts en l'air et relancent leur culbute à chaque impact. Étoile et Boo protègent toujours. Courses uniquement."},
+        {"Giant banana burst: %d", "Maxi-banane : %d bananes"},
+        {"Number of normal bananas scattered when a giant banana is hit. The ground banana limit still applies.", "Nombre de bananes normales projetées au choc. La limite de bananes au sol reste applicable."},
         {"Maximum bananas on track: %d", "Nombre maximal de bananes : %d"},
         {"Limits bananas resting on the track. Oldest ground bananas are removed first; held items and bunches are protected.", "Limite les bananes posées sur la piste. Les plus anciennes sont supprimées en premier ; les bananes tenues et les régimes sont protégés."},
         {"Full CPU hit physics off-screen", "Physique complète des chocs CPU hors écran"},

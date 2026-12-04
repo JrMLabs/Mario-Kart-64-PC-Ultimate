@@ -342,6 +342,21 @@ void PopStyleSlider() {
     ImGui::PopStyleColor(6);
 }
 
+// Keep slider rows compact when there is room for the label and controls.
+static void SliderLabelInline(const char* text, bool showButtons) {
+    const float available = ImGui::GetContentRegionAvail().x;
+    const float font = ImGui::GetFontSize();
+    const float labelWidth = ImGui::CalcTextSize(text).x;
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    const float minimumControls = font * (showButtons ? 11.0f : 7.0f);
+    const float labelColumn = ImMax(available * 0.43f, labelWidth + spacing);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(text);
+    if (available - labelColumn >= minimumControls) {
+        ImGui::SameLine(0.0f, ImMax(spacing, labelColumn - labelWidth));
+    }
+}
+
 bool SliderInt(const char* label, int32_t* value, const IntSliderOptions& options) {
     bool dirty = false;
     std::string invisibleLabelStr = "##" + std::string(label);
@@ -352,7 +367,9 @@ bool SliderInt(const char* label, int32_t* value, const IntSliderOptions& option
     PushStyleSlider(options.color);
     if (options.alignment == ComponentAlignment::Left) {
         if (options.labelPosition == LabelPosition::Above) {
-            ImGui::Text(label, *value);
+            char text[512];
+            ImFormatString(text, sizeof(text), label, *value);
+            SliderLabelInline(text, options.showButtons);
         }
     } else if (options.alignment == ComponentAlignment::Right) {
         if (options.labelPosition == LabelPosition::Above) {
@@ -462,7 +479,9 @@ bool SliderFloat(const char* label, float* value, const FloatSliderOptions& opti
     PushStyleSlider(options.color);
     if (options.alignment == ComponentAlignment::Left) {
         if (options.labelPosition == LabelPosition::Above) {
-            ImGui::Text(label, valueToDisplay);
+            char text[512];
+            ImFormatString(text, sizeof(text), label, valueToDisplay);
+            SliderLabelInline(text, options.showButtons);
         }
     } else if (options.alignment == ComponentAlignment::Right) {
         if (options.labelPosition == LabelPosition::Above) {
