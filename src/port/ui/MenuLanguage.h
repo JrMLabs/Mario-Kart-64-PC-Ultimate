@@ -164,7 +164,6 @@ inline const char* Tr(const char* source) {
         {"Banana", "Banane"},
         {"Banana bunch", "Régime de bananes"},
         {"Giant banana", "Banane géante"},
-        {"Giant banana bunch (5)", "Régime de bananes géantes (5)"},
         {"Kamehameha", "Kaméhaméha"},
         {"Freight train", "Train de marchandises"},
         {"Green shell", "Carapace verte"},

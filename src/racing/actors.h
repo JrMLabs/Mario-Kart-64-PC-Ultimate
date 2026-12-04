@@ -24,8 +24,9 @@ void RenderBonusTrainCar(Camera* camera, Vec3f pos, s16 yaw, s16 pitch, bool eng
 #define SHELL_LIMIT_MAX 128
 #define SHELL_LIMIT_DEFAULT 64
 #define CVAR_DEADLY_RED_SHELLS "gItemPower.DeadlyRedShells"
-#define GIANT_BANANA_RADIUS 10.0f
-#define GIANT_BANANA_SCALE 5.0f
+#define GIANT_BANANA_RADIUS 8.0f
+#define GIANT_BANANA_SCALE 4.0f
+#define GIANT_BANANA_BURST_COUNT 15
 // Original model spans x/z +/-4 and starts at y=-3.
 #define GIANT_BANANA_MODEL_RADIUS (4.0f * GIANT_BANANA_SCALE)
 #define GIANT_BANANA_RENDER_LIFT (3.0f * (GIANT_BANANA_SCALE - 1.0f))

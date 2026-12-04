@@ -678,7 +678,6 @@ void PortMenu::AddEnhancements() {
         { ITEM_BANANA, "Banana" },
         { ITEM_BANANA_BUNCH, "Banana bunch" },
         { ITEM_GIANT_BANANA, "Giant banana" },
-        { ITEM_GIANT_BANANA_BUNCH, "Giant banana bunch (5)" },
         { ITEM_KAMEHAMEHA, "Kamehameha" },
         { ITEM_BONUS_TRAIN, "Freight train" },
         { ITEM_BONUS_THWOMP, "Thwomp" },
