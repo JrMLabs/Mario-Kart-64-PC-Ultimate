@@ -28,7 +28,7 @@ typedef struct {
     s32 rangeSteps;
     f32 widthScale;
     f32 height[KAME_STEPS + 1];
-    bool hit[NUM_RACERS];
+    bool inContact[NUM_RACERS]; // rearm when a racer leaves the beam
 } KameState;
 static KameState sKame[MAX_HUMAN_PLAYERS];
 
@@ -100,7 +100,10 @@ static void kame_apply_beam(KameState* state, Player* player, s32 id) {
     kame_ground(&probe, state->origin[0], state->origin[2], ground, &nextGround);
     Vec3f prev = { player->pos[0], ground + clearance, player->pos[2] };
     state->origin[1] = nextGround + clearance;
-    if (kame_wall_blocked(&wall, prev, state->origin)) return;
+    if (kame_wall_blocked(&wall, prev, state->origin)) {
+        memset(state->inContact, 0, sizeof(state->inContact));
+        return;
+    }
     ground = nextGround;
     state->height[0] = state->origin[1];
     vec3f_copy_return(prev, state->origin);
@@ -125,7 +128,10 @@ static void kame_apply_beam(KameState* state, Player* player, s32 id) {
     const s32 count = MIN(NUM_RACERS, LocalMP_RacerCount());
     for (s32 i = 0; i < count; ++i) {
         Player* target = &gPlayers[i];
-        if (i == id || state->hit[i] || !(target->type & PLAYER_EXISTS) ||
+        const bool wasInContact = state->inContact[i];
+        // Every miss (including a wall or loss of eligibility) rearms this racer.
+        state->inContact[i] = false;
+        if (i == id || !(target->type & PLAYER_EXISTS) ||
             (target->type & (PLAYER_CINEMATIC_MODE | PLAYER_INVISIBLE_OR_BOMB)) ||
             (target->effects & (STAR_EFFECT | BOO_EFFECT)) ||
             (target->lakituProps & (HELD_BY_LAKITU | LAKITU_SCENE))) continue;
@@ -145,8 +151,10 @@ static void kame_apply_beam(KameState* state, Player* player, s32 id) {
                          state->origin[2] + along*forward[2]};
         struct Collision side = target->collision;
         if (kame_wall_blocked(&side, center, target->pos)) continue;
-        state->hit[i] = true;
-        bonus_train_style_impact(target, (s8)i, forward[0], forward[2]);
+        state->inContact[i] = true;
+        if (!wasInContact) {
+            bonus_train_style_impact(target, (s8)i, forward[0], forward[2]);
+        }
     }
 }
 
