@@ -964,7 +964,7 @@ void player_use_item(Player* player) {
 
     switch (player->currentItemCopy) {
         case ITEM_BONUS_BOMB:
-            if (playerId >= 0 && playerId < MAX_HUMAN_PLAYERS && start_bonus_bomb(player, &gControllers[playerId]))
+            if (playerId >= 0 && playerId < MAX_HUMAN_PLAYERS && start_bonus_bomb(player))
                 ItemUse_Consume(playerId);
             return;
         case ITEM_BONUS_THWOMP:
@@ -1034,7 +1034,7 @@ void player_use_item(Player* player) {
 
 static bool item_use_waits_for_bundle(Player* player) {
     const s32 playerId = player - gPlayerOne;
-    if (player->triggers & DRAG_ITEM_EFFECT) return true;
+    if (player->triggers & DRAG_ITEM_EFFECT || bonus_bomb_is_held(playerId)) return true;
     // The reserve must not steal Z presses from an active held item or
     // orbiting group. Once it is released, the reserve can be used normally.
     for (size_t i = gNumPermanentActors; i < ACTOR_LIST_SIZE; ++i) {

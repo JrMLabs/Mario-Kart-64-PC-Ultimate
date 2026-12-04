@@ -11,10 +11,12 @@
 
 #define BONUS_BOMB_POOL 24
 #define BONUS_BOMB_FUSE 180
-#define BONUS_BOMB_EFFECT 72
+#define BONUS_BOMB_EFFECT 144
+#define BONUS_BOMB_HELD 3
+#define BONUS_BOMB_SIZE 0.58f
 #define BONUS_BOMB_ARM 12
 typedef struct {
-    s32 phase; // 0 free, 1 live, 2 exploded
+    s32 phase; // 0 free, 1 live, 2 exploded, 3 held
     s32 age;
     s32 owner;
     f32 radius;
@@ -39,17 +41,45 @@ static bool bonus_bomb_racer(s32 id) {
         !(p->lakituProps & (HELD_BY_LAKITU | LAKITU_SCENE)) && !LocalMP_IsFinished(id);
 }
 
-static bool start_bonus_bomb(Player* p, const struct Controller* c) {
+static bool bonus_bomb_is_held(s32 owner) {
+    for (s32 i=0;i<BONUS_BOMB_POOL;++i) {
+        if (sBonusBombs[i].phase==BONUS_BOMB_HELD && sBonusBombs[i].owner==owner) return true;
+    }
+    return false;
+}
+
+static void position_held_bonus_bomb(BonusBomb* b, Player* p) {
+    Vec3f offset={0.0f,0.0f,-(p->boundingBoxSize+9.0f)};
+    func_802B64C4(offset,(s16)(p->rotation[1]+p->unk_0C0));
+    b->pos[0]=p->pos[0]+offset[0];
+    b->pos[1]=p->pos[1];
+    b->pos[2]=p->pos[2]+offset[2];
+    copy_collision(&p->collision,&b->collision);
+    Vec3f source={p->pos[0],p->pos[1],p->pos[2]};
+    if (kame_wall_blocked(&b->collision,source,b->pos)) {
+        b->pos[0]=source[0];
+        b->pos[2]=source[2];
+    }
+}
+
+static bool start_bonus_bomb(Player* p) {
     if (!ItemRules_Active() || gModeSelection == BATTLE) return false;
     s32 slot=0;
     while (slot<BONUS_BOMB_POOL && sBonusBombs[slot].phase) ++slot;
     if (slot==BONUS_BOMB_POOL) return false;
     BonusBomb* b=&sBonusBombs[slot];
     memset(b,0,sizeof(*b));
-    b->phase=1;
+    b->phase=BONUS_BOMB_HELD;
     b->owner=p-gPlayerOne;
     b->radius=(f32)CLAMP(CVarGetInteger(CVAR_BONUS_BOMB_RADIUS,BONUS_BOMB_RADIUS_DEFAULT),
                          BONUS_BOMB_RADIUS_MIN,BONUS_BOMB_RADIUS_MAX);
+    position_held_bonus_bomb(b,p);
+    return true;
+}
+
+static void release_bonus_bomb(BonusBomb* b, Player* p, const struct Controller* c) {
+    b->phase=1;
+    b->age=0;
     const bool rear=c->rawStickY < THROW_SHELL_BACKWARDS;
     const s16 heading=(s16)(p->rotation[1]+p->unk_0C0+(rear?0x8000:0));
     const f32 launch=rear?5.0f:MAX(6.5f,p->speed+3.0f);
@@ -57,10 +87,14 @@ static bool start_bonus_bomb(Player* p, const struct Controller* c) {
     Vec3f forward={0.0f,0.0f,launch};
     func_802B64C4(offset,heading);
     func_802B64C4(forward,heading);
-    b->pos[0]=p->pos[0]+offset[0];
-    b->pos[1]=p->pos[1]+2.0f;
-    b->pos[2]=p->pos[2]+offset[2];
-    b->vel[0]=forward[0]; b->vel[1]=3.4f; b->vel[2]=forward[2];
+    if (!rear) {
+        b->pos[0]=p->pos[0]+offset[0];
+        b->pos[1]=p->pos[1]+2.0f;
+        b->pos[2]=p->pos[2]+offset[2];
+    }
+    b->vel[0]=rear?0.0f:forward[0];
+    b->vel[1]=rear?0.0f:3.4f;
+    b->vel[2]=rear?0.0f:forward[2];
     copy_collision(&p->collision,&b->collision);
     Vec3f source={p->pos[0],p->pos[1]+2.0f,p->pos[2]};
     if (kame_wall_blocked(&b->collision,source,b->pos)) {
@@ -68,7 +102,6 @@ static bool start_bonus_bomb(Player* p, const struct Controller* c) {
         b->vel[0]=b->vel[2]=0.0f;
     }
     func_800C9060((u8)b->owner,SOUND_ARG_LOAD(0x19,0x00,0x80,0x04));
-    return true;
 }
 
 static void bonus_bomb_explode(BonusBomb* b) {
@@ -102,6 +135,17 @@ static void update_bonus_bombs(void) {
         BonusBomb* b=&sBonusBombs[i];
         if (!b->phase) continue;
         ++b->age;
+        if (b->phase==BONUS_BOMB_HELD) {
+            if (!bonus_bomb_racer(b->owner)) {
+                b->phase=0;
+                continue;
+            }
+            Player* owner=&gPlayers[b->owner];
+            const struct Controller* controller=&gControllers[b->owner];
+            position_held_bonus_bomb(b,owner);
+            if (!(controller->button & Z_TRIG)) release_bonus_bomb(b,owner,controller);
+            continue;
+        }
         if (b->phase==2) {
             if (b->age>=BONUS_BOMB_EFFECT) {
                 func_800C99E0(b->pos,SOUND_ACTION_EXPLOSION);
@@ -146,7 +190,7 @@ void BonusBomb_Render(Camera* camera,s32 cameraId) {
     if (!ItemRules_Active()) return;
     for (s32 i=0;i<BONUS_BOMB_POOL;++i) {
         BonusBomb* b=&sBonusBombs[i];
-        if (b->phase!=1 || !bonus_bomb_visible(b,camera)) continue;
+        if ((b->phase!=1 && b->phase!=BONUS_BOMB_HELD) || !bonus_bomb_visible(b,camera)) continue;
         if (gMatrixHudCount>=MTX_HUD_POOL_SIZE_MAX-2) return;
         Vec3f pos={b->pos[0],b->pos[1]+1.0f,b->pos[2]};
         Vec3su rot={0,(u16)func_800418AC(pos[0],pos[2],camera->pos),0x8000};
@@ -158,7 +202,7 @@ void BonusBomb_Render(Camera* camera,s32 cameraId) {
         func_8004B310(255);
         gDPLoadTLUT_pal256(gDisplayListHead++,common_tlut_bomb);
         rsp_load_texture((u8*)common_texture_bomb[(b->age/4)%4],32,32);
-        func_800431B0(pos,rot,0.34f,(Vtx*)D_0D005AE0);
+        func_800431B0(pos,rot,BONUS_BOMB_SIZE,(Vtx*)D_0D005AE0);
         gDPPipeSync(gDisplayListHead++);
         gSPDisplayList(gDisplayListHead++,(Gfx*)D_0D007B00);
         gDPSetTextureLUT(gDisplayListHead++,G_TT_NONE);
@@ -186,19 +230,19 @@ void BonusBomb_RenderExplosion(Camera* camera,s32 cameraId) {
     for (s32 i=0;i<BONUS_BOMB_POOL && budget>0;++i) {
         BonusBomb* b=&sBonusBombs[i];
         if (b->phase!=2 || !bonus_bomb_visible(b,camera)) continue;
-        const f32 age=(f32)b->age;
-        const f32 reach=b->radius;
+        const f32 age=b->age*0.5f;
+        const f32 reach=b->radius*2.0f;
         const uintptr_t base=(uintptr_t)((i<<16)|(cameraId<<8));
         if (age<28.0f) {
-            // White/yellow core followed by six orange lobes expanding outward.
+            // White/yellow core followed by twelve orange lobes expanding outward.
             const f32 p=MIN(1.0f,(age+1.0f)/14.0f);
             const s32 alpha=(s32)(255.0f*MAX(0.0f,1.0f-age/28.0f));
             Vec3f center={b->pos[0],b->pos[1]+reach*0.22f*p,b->pos[2]};
             bonus_bomb_puff(camera,center,reach*(0.012f+0.026f*p),alpha,
                 255,255,190,255,85,0,base);
             --budget;
-            for (s32 j=0;j<6 && budget>0;++j) {
-                const s16 yaw=(s16)(j*65536/6+i*941);
+            for (s32 j=0;j<12 && budget>0;++j) {
+                const s16 yaw=(s16)(j*65536/12+i*941);
                 Vec3f pos={b->pos[0]+sins(yaw)*reach*0.48f*p,
                            b->pos[1]+reach*(0.12f+0.11f*(j%3))*p,
                            b->pos[2]+coss(yaw)*reach*0.48f*p};
@@ -207,8 +251,8 @@ void BonusBomb_RenderExplosion(Camera* camera,s32 cameraId) {
                 --budget;
             }
             // Short-lived ring at the edge of the growing blast.
-            if (age<18.0f) for (s32 j=0;j<10 && budget>0;++j) {
-                const s16 yaw=(s16)(j*65536/10);
+            if (age<18.0f) for (s32 j=0;j<20 && budget>0;++j) {
+                const s16 yaw=(s16)(j*65536/20);
                 const f32 r=reach*MIN(1.0f,(age+1.0f)/10.0f);
                 Vec3f pos={b->pos[0]+sins(yaw)*r,b->pos[1]+2.0f,b->pos[2]+coss(yaw)*r};
                 bonus_bomb_puff(camera,pos,reach*0.008f,(s32)(170*(1-age/18)),
@@ -219,33 +263,33 @@ void BonusBomb_RenderExplosion(Camera* camera,s32 cameraId) {
         if (age>=10.0f) {
             const f32 p=CLAMP((age-10.0f)/62.0f,0.0f,1.0f);
             const s32 alpha=(s32)(190.0f*MIN(1.0f,(age-10.0f)/10.0f)*(1.0f-p));
-            for (s32 j=0;j<6 && budget>0;++j) {
-                const s16 yaw=(s16)(j*65536/6+i*1877);
+            for (s32 j=0;j<12 && budget>0;++j) {
+                const s16 yaw=(s16)(j*65536/12+i*1877);
                 const f32 r=reach*(0.27f+0.38f*p);
                 Vec3f pos={b->pos[0]+sins(yaw)*r,
                            b->pos[1]+reach*(0.22f+0.65f*p+0.07f*(j%3)),
                            b->pos[2]+coss(yaw)*r};
                 bonus_bomb_puff(camera,pos,reach*(0.014f+0.010f*p),alpha,
-                    145,135,125,43,38,36,base+32+j);
+                    145,135,125,43,38,36,base+40+j);
                 --budget;
             }
         }
         if (age<25.0f) sparks=true;
     }
     if (!sparks || budget<=0) return;
-    load_texture_block_i8_nomirror((u8*)common_texture_particle_spark[0],32,32);
     for (s32 i=0;i<BONUS_BOMB_POOL && budget>0;++i) {
         BonusBomb* b=&sBonusBombs[i];
-        if (b->phase!=2 || b->age>=25 || !bonus_bomb_visible(b,camera)) continue;
-        const f32 p=(b->age+1)/25.0f;
-        for (s32 j=0;j<8 && budget>0;++j) {
-            const s16 yaw=(s16)(j*8192+i*1613);
-            const f32 r=b->radius*(0.15f+0.9f*p);
+        if (b->phase!=2 || b->age>=50 || !bonus_bomb_visible(b,camera)) continue;
+        const f32 p=(b->age+1)/50.0f;
+        load_texture_block_i8_nomirror((u8*)common_texture_particle_spark[(s32)(p*3.0f)],32,32);
+        for (s32 j=0;j<16 && budget>0;++j) {
+            const s16 yaw=(s16)(j*4096+i*1613);
+            const f32 r=2.0f*b->radius*(0.15f+0.9f*p);
             Vec3f pos={b->pos[0]+sins(yaw)*r,
-                       b->pos[1]+b->radius*(0.15f+0.6f*p*(1.0f-p)*4.0f),
+                       b->pos[1]+2.0f*b->radius*(0.15f+0.6f*p*(1.0f-p)*4.0f),
                        b->pos[2]+coss(yaw)*r};
-            bonus_bomb_puff(camera,pos,0.25f+0.25f*(1.0f-p),(s32)(255*(1.0f-p)),
-                255,255,180,255,80,0,(uintptr_t)((i<<16)|(cameraId<<8)|48|j));
+            bonus_bomb_puff(camera,pos,0.50f+0.50f*(1.0f-p),(s32)(255*(1.0f-p)),
+                255,255,180,255,80,0,(uintptr_t)((i<<16)|(cameraId<<8)|64|j));
             --budget;
         }
     }
