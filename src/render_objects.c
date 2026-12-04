@@ -31,6 +31,7 @@
 #include "menu_items.h"
 #include "racing/collision.h"
 #include "racing/actors_extended.h"
+#include "racing/actors.h"
 #include "main.h"
 #include "menus.h"
 #include "code_80086E70.h"
@@ -4068,7 +4069,18 @@ void render_object_smoke_particles(s32 cameraId) {
 
     sp54 = &camera1[cameraId];
 
+    // Custom courses and bonus models can leave fog, TLUTs or the
+    // texture unit disabled. Restore the native smoke pipeline explicitly.
+    gDPPipeSync(gDisplayListHead++);
     gSPDisplayList(gDisplayListHead++, D_0D007AE0);
+    gDPPipeSync(gDisplayListHead++);
+    gDPSetCycleType(gDisplayListHead++, G_CYC_1CYCLE);
+    gDPSetTextureLUT(gDisplayListHead++, G_TT_NONE);
+    gDPSetAlphaCompare(gDisplayListHead++, G_AC_NONE);
+    gDPSetRenderMode(gDisplayListHead++, G_RM_AA_ZB_XLU_SURF, G_RM_AA_ZB_XLU_SURF2);
+    gSPClearGeometryMode(gDisplayListHead++, G_FOG | G_LIGHTING | G_CULL_BOTH);
+    gSPSetGeometryMode(gDisplayListHead++, G_ZBUFFER | G_SHADE);
+    gSPTexture(gDisplayListHead++, 0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_ON);
     load_texture_block_i8_nomirror((u8*) common_texture_particle_smoke[D_80165598], 32, 32);
     func_8004B72C(255, 255, 255, 255, 255, 255, 255);
     D_80183E80[0] = 0;
@@ -4092,6 +4104,7 @@ void render_object_smoke_particles(s32 cameraId) {
             FrameInterpolation_RecordCloseChild();
         }
     }
+    ShellTrails_Render(sp54, cameraId);
 }
 
 UNUSED void func_800557AC() {

@@ -6,10 +6,10 @@
 #include "kamehameha_mesh.h"
 #include "port/audio/HMAS.h"
 
-#define KAME_CHARGE_TICKS 14
+#define KAME_CHARGE_TICKS 10
 #define KAME_FIRE_TICKS 36
 // Switch from the charge sound to the full firing sound when the beam begins.
-#define KAME_AUDIO_CHARGE_TICKS 172
+#define KAME_AUDIO_CHARGE_TICKS 120
 #define KAME_AUDIO_FIRE_TICKS 342
 #define KAME_RANGE 1800
 #define KAME_RADIUS 10.0f
@@ -18,8 +18,6 @@
 #define KAME_VERTICAL_RADIUS 15.0f
 #define KAME_MAX_HEIGHT_STEP 18.0f
 #define KAME_MAX_GROUND_GAP_STEPS 3
-#define KAME_SIDE_IMPULSE 6.0f
-#define KAME_MAX_HIT_HOP 2.5f
 typedef struct {
     s16 phase; // idle, charging, firing
     s16 ticks;
@@ -143,18 +141,7 @@ static void kame_apply_beam(KameState* state, Player* player, s32 id) {
         struct Collision side = target->collision;
         if (kame_wall_blocked(&side, center, target->pos)) continue;
         state->hit[i] = true;
-        // Use the green-shell tumble, with a low hop and a lateral shove
-        // away from the beam centreline.
-        target->triggers &= ~(HIGH_TUMBLE_TRIGGER | VERTICAL_TUMBLE_TRIGGER);
-        target->triggers |= LOW_TUMBLE_TRIGGER;
-        const f32 previousHop = target->kartHopVelocity;
-        const bool airborne = (target->effects & 8) != 0;
-        func_8008C528(target, (s8)i);
-        target->kartHopVelocity = airborne ? previousHop : MIN(KAME_MAX_HIT_HOP, target->kartHopVelocity);
-        const f32 sideOfBeam = dx * forward[2] - dz * forward[0];
-        const f32 push = copysignf(KAME_SIDE_IMPULSE, sideOfBeam);
-        target->velocity[0] += forward[2] * push;
-        target->velocity[2] -= forward[0] * push;
+        bonus_train_style_impact(target, (s8)i, forward[0], forward[2]);
     }
 }
 

@@ -3,7 +3,7 @@
 #define BONUS_TRAIN_INC_H
 #define BONUS_TRAIN_MAX_CARS 75
 #define BONUS_TRAIN_SCALE 0.65f
-#define BONUS_TRAIN_SPEED 14.0f
+#define BONUS_TRAIN_SPEED 12.0f
 #define BONUS_TRAIN_SWAY 4.0f
 #define BONUS_TRAIN_SWAY_PERIOD 360.0f
 #define BONUS_TRAIN_FIRST_GAP 90.0f
@@ -162,12 +162,7 @@ static void bonus_train_hit(BonusTrain* t,s32 owner,s32 car) {
            target->pos[1]>p->pos[1]+49.0f*BONUS_TRAIN_SCALE+radius) continue;
         t->cooldown[i]=30;
         if(car==0 && i==gPlayerPositionLUT[0]) t->engineHitLeader=true;
-        const f32 oldHop=target->kartHopVelocity;
-        target->triggers &= ~(HIGH_TUMBLE_TRIGGER|LOW_TUMBLE_TRIGGER|VERTICAL_TUMBLE_TRIGGER);
-        func_8008C528(target,(s8)i); // same tumble as a green shell
-        target->kartHopVelocity=MIN(15.0f,MAX(oldHop,target->kartHopVelocity*1.35f));
-        target->velocity[0]+=fx*5.0f;
-        target->velocity[2]+=fz*5.0f;
+        bonus_train_style_impact(target, (s8)i, fx, fz);
     }
 }
 static f32 bonus_train_progress(const BonusTrain* t) {

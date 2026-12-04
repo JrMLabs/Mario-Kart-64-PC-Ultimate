@@ -851,6 +851,16 @@ typedef struct {
 } GreenShellBurst;
 static GreenShellBurst sGreenShellBursts[MAX_HUMAN_PLAYERS];
 
+// Both the freight train and the energy beam use exactly the same impact.
+static void bonus_train_style_impact(Player* target, s8 playerId, f32 fx, f32 fz) {
+    const f32 oldHop = target->kartHopVelocity;
+    target->triggers &= ~(HIGH_TUMBLE_TRIGGER | LOW_TUMBLE_TRIGGER | VERTICAL_TUMBLE_TRIGGER);
+    func_8008C528(target, playerId);
+    target->kartHopVelocity = MIN(15.0f, MAX(oldHop, target->kartHopVelocity * 1.35f));
+    target->velocity[0] += fx * 5.0f;
+    target->velocity[2] += fz * 5.0f;
+}
+
 #include "kamehameha.inc.h"
 #include "bonus_train.inc.h"
 #include "bonus_thwomp.inc.h"
