@@ -25,7 +25,7 @@ inline const char* Tr(const char* source) {
         {"Speed", "Vitesse"},
         {"Zigzag amplitude", "Amplitude du zigzag"},
         {"Drop bombs", "Lâcher des bombes"},
-        {"Bomb interval (frames)", "Intervalle entre bombes (images)"},
+        {"Minimum bomb cooldown (frames)", "Délai minimal entre bombes (images)"},
         {"Follow time (frames)", "Temps de suivi (images)"},
         {"Ground hold (frames)", "Temps au sol (images)"},
         {"Fuse (frames)", "Mèche (images)"},

@@ -29,6 +29,8 @@ typedef struct {
     f32 speed;
     f32 sway;
     s32 bombInterval;
+    s32 nextBombTick;
+    s32 nextBombForRacer[NUM_RACERS];
     f32 distance;
     f32 endDistance;
     BonusTrainCursor start;
@@ -42,7 +44,7 @@ typedef struct {
     s32 nextWhistleTick;
 } BonusTrain;
 static BonusTrain sBonusTrain[MAX_HUMAN_PLAYERS];
-static void drop_train_bonus_bomb(s32 owner, const Vec3f position, s16 yaw);
+static bool drop_train_bonus_bomb(s32 owner, const Vec3f position, s16 yaw, s32 targetId);
 
 static void bonus_train_pose(BonusTrainCursor* p, s32 pathId) {
     const s32 count = gPathCountByPathIndex[pathId];
@@ -211,6 +213,37 @@ static bool bonus_train_reached_leader(BonusTrain* t,s32 owner) {
         gNearestPathPointByPlayerId[leader]/(f32)gPathCountByPathIndex[targetPath];
     return t->distance>=80.0f && bonus_train_progress(t)>=targetProgress+0.002f;
 }
+// Drop only when a valid opponent is close to a visible car. The existing
+// interval setting is now a minimum cooldown, not a periodic firing timer.
+static void bonus_train_try_bomb(BonusTrain* t,s32 owner) {
+    if (t->bombInterval<=0 || t->ticks<t->nextBombTick) return;
+    s32 bestCar=-1,bestRacer=-1;
+    f32 best=85.0f*85.0f;
+    const s32 count=MIN(NUM_RACERS,LocalMP_RacerCount());
+    for (s32 car=0;car<t->cars;++car) {
+        if (!t->visible[car]) continue;
+        const BonusTrainCursor* c=&t->cursor[car];
+        for (s32 id=0;id<count;++id) {
+            const Player* p=&gPlayers[id];
+            if (id==owner || t->ticks<t->nextBombForRacer[id] || !(p->type&PLAYER_EXISTS) ||
+                (p->type&(PLAYER_START_SEQUENCE|PLAYER_CINEMATIC_MODE|PLAYER_INVISIBLE_OR_BOMB)) ||
+                (p->effects&(STAR_EFFECT|BOO_EFFECT)) || (p->lakituProps&(HELD_BY_LAKITU|LAKITU_SCENE)) ||
+                LocalMP_IsFinished(id)) continue;
+            const f32 dx=p->pos[0]-c->pos[0],dy=p->pos[1]-c->pos[1],dz=p->pos[2]-c->pos[2];
+            const f32 distance=dx*dx+dz*dz;
+            if (fabsf(dy)>18.0f || distance>=best) continue;
+            struct Collision wall=p->collision;
+            Vec3f from={c->pos[0],c->pos[1]+4.0f,c->pos[2]};
+            Vec3f to={p->pos[0],p->pos[1],p->pos[2]};
+            if (kame_wall_blocked(&wall,from,to)) continue;
+            best=distance; bestCar=car; bestRacer=id;
+        }
+    }
+    if (bestCar>=0 && drop_train_bonus_bomb(owner,t->cursor[bestCar].pos,t->cursor[bestCar].yaw,bestRacer)) {
+        t->nextBombTick=t->ticks+t->bombInterval;
+        t->nextBombForRacer[bestRacer]=t->ticks+MAX(180,t->bombInterval);
+    }
+}
 static void update_bonus_trains(void) {
     for(s32 id=0;id<MAX_HUMAN_PLAYERS;++id) {
         BonusTrain* t=&sBonusTrain[id];
@@ -251,11 +284,7 @@ static void update_bonus_trains(void) {
             t->endDistance = t->distance;
             t->visible[0] = false;
         }
-        if (!t->ending && t->bombInterval > 0 && t->ticks % t->bombInterval == 0) {
-            s32 tail=t->cars-1;
-            while (tail>0 && !t->visible[tail]) --tail;
-            drop_train_bonus_bomb(id,t->cursor[tail].pos,t->cursor[tail].yaw);
-        }
+        if (!t->ending) bonus_train_try_bomb(t,id);
         bonus_train_update_audio(t);
         if(t->ending && t->distance>=t->endDistance+bonus_train_offset(t->cars-1)) {
             bonus_train_stop_audio(t);

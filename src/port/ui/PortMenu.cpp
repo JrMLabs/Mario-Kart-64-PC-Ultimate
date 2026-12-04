@@ -730,7 +730,7 @@ void PortMenu::AddEnhancements() {
                 {"Speed", BONUS_CFG_TRAIN_SPEED},
                 {"Zigzag amplitude", BONUS_CFG_TRAIN_SWAY},
                 {"Drop bombs", BONUS_CFG_TRAIN_BOMBS},
-                {"Bomb interval (frames)", BONUS_CFG_TRAIN_INTERVAL},
+                {"Minimum bomb cooldown (frames)", BONUS_CFG_TRAIN_INTERVAL},
             });
             group("Thwomp", {
                 {"Follow time (frames)", BONUS_CFG_THWOMP_FOLLOW},
