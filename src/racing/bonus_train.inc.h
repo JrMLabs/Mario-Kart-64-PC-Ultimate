@@ -10,7 +10,9 @@
 #define BONUS_TRAIN_CAR_GAP 75.0f
 #define BONUS_TRAIN_LIFE 7200
 #define BONUS_TRAIN_WHISTLE SOUND_ARG_LOAD(0x19, 0x01, 0x80, 0x0D)
-#define BONUS_TRAIN_ROLL SOUND_ARG_LOAD(0x51, 0x01, 0x80, 0x01)
+#define BONUS_TRAIN_ROLL SOUND_ARG_LOAD(0x51, 0x01, 0x80, 0x00)
+#define BONUS_TRAIN_AUDIO_RANGE 650.0f
+#define BONUS_TRAIN_WHISTLE_INTERVAL 240
 typedef struct {
     s32 node;
     s32 lap;
@@ -35,6 +37,8 @@ typedef struct {
     Vec3f audioPos;
     Vec3f audioVelocity;
     bool rollingAudio;
+    s32 audioCar;
+    s32 nextWhistleTick;
 } BonusTrain;
 static BonusTrain sBonusTrain[MAX_HUMAN_PLAYERS];
 
@@ -82,29 +86,40 @@ static void bonus_train_stop_audio(BonusTrain* t) {
 }
 
 static void bonus_train_update_audio(BonusTrain* t) {
-    s32 car = 0;
-    while (car < t->cars && !t->visible[car]) ++car;
-    if (car == t->cars) {
+    // Listen to the closest visible carriage, not just the locomotive.
+    // The emitter storage stays stable for the native spatial audio engine.
+    s32 car = -1;
+    f32 nearest = BONUS_TRAIN_AUDIO_RANGE * BONUS_TRAIN_AUDIO_RANGE;
+    for (s32 j = 0; j < t->cars; ++j) {
+        if (!t->visible[j]) continue;
+        for (s32 i = 0; i < LocalMP_Count(); ++i) {
+            if (!(gPlayers[i].type & PLAYER_EXISTS)) continue;
+            const f32 dx = gPlayers[i].pos[0] - t->cursor[j].pos[0];
+            const f32 dy = gPlayers[i].pos[1] - t->cursor[j].pos[1];
+            const f32 dz = gPlayers[i].pos[2] - t->cursor[j].pos[2];
+            const f32 d = dx*dx + dy*dy + dz*dz;
+            if (d < nearest) { nearest = d; car = j; }
+        }
+    }
+    if (car < 0) {
         if (t->rollingAudio) bonus_train_stop_audio(t);
+        t->audioCar = -1;
         return;
     }
     const BonusTrainCursor* cursor = &t->cursor[car];
     for (s32 axis = 0; axis < 3; ++axis) {
-        t->audioVelocity[axis] = cursor->pos[axis] - t->audioPos[axis];
+        // Switching between cars must not create an enormous Doppler jump.
+        t->audioVelocity[axis] = t->audioCar == car ? cursor->pos[axis] - t->audioPos[axis] : 0.0f;
         t->audioPos[axis] = cursor->pos[axis];
     }
-    bool near = false;
-    for (s32 i = 0; i < LocalMP_Count(); ++i) {
-        const f32 dx = gPlayers[i].pos[0] - t->audioPos[0];
-        const f32 dz = gPlayers[i].pos[2] - t->audioPos[2];
-        if (dx*dx + dz*dz < 500.0f*500.0f) { near = true; break; }
-    }
-    if (near && !t->rollingAudio) {
+    t->audioCar = car;
+    if (!t->rollingAudio) {
         func_800C9D80(t->audioPos, t->audioVelocity, BONUS_TRAIN_ROLL);
         t->rollingAudio = true;
-    } else if (!near && t->rollingAudio) {
-        func_800C9EF4(t->audioPos, BONUS_TRAIN_ROLL);
-        t->rollingAudio = false;
+    }
+    if (t->ticks >= t->nextWhistleTick) {
+        func_800C98B8(t->audioPos, t->audioVelocity, BONUS_TRAIN_WHISTLE);
+        t->nextWhistleTick = t->ticks + BONUS_TRAIN_WHISTLE_INTERVAL;
     }
 }
 
@@ -138,6 +153,8 @@ static bool start_bonus_train(Player* player) {
     for(s32 i=0;i<t->cars;++i) t->cursor[i]=t->start;
     t->visible[0]=true;
     for (s32 axis = 0; axis < 3; ++axis) t->audioPos[axis] = t->start.pos[axis];
+    t->audioCar = -1;
+    t->nextWhistleTick = BONUS_TRAIN_WHISTLE_INTERVAL;
     func_800C9060(id, BONUS_TRAIN_WHISTLE);
     bonus_train_update_audio(t);
     return true;
