@@ -869,9 +869,8 @@ void SpecialShell_Reset(void) {
 
 // Use ordinary moving shells: collision, speed, pinball and actor budget
 // are shared with the original green shell.
-static bool fire_special_green_shell(Player* player, s16 offset) {
+static bool fire_special_green_shell(Player* player, s16 heading) {
     const s32 playerId = player - gPlayerOne;
-    const s16 heading = (s16)(player->rotation[1] + player->unk_0C0 + offset);
     const f32 speed = player->speed > 8.0f ? player->speed * 1.2f : 8.0f;
     Vec3f velocity = { 0.0f, 0.0f, speed };
     Vec3f pos = { 0.0f, 0.0f, player->boundingBoxSize + 6.0f };
@@ -900,6 +899,14 @@ static bool fire_special_green_shell(Player* player, s16 offset) {
     return true;
 }
 
+static bool fire_green_shell_burst_shot(Player* player, s16 direction, s32 shot) {
+    // Limit drift compensation so the burst stays close to the nose of the kart.
+    // The alternating offsets span a cone of about 5.6 degrees.
+    static const s16 spread[GREEN_SHELL_BURST_COUNT] = {0, 128, -128, 256, -256, 384, -384, 512, -512, 0};
+    const s32 aim = player->rotation[1] + CLAMP(player->unk_0C0, -512, 512);
+    return fire_special_green_shell(player, (s16)(aim + direction + spread[shot]));
+}
+
 static void start_special_green_item(Player* player, const struct Controller* controller) {
     const s32 playerId = player - gPlayerOne;
     if (playerId < 0 || playerId >= MAX_HUMAN_PLAYERS) return;
@@ -907,13 +914,14 @@ static void start_special_green_item(Player* player, const struct Controller* co
     if (player->currentItemCopy == ITEM_GREEN_SHELL_SCATTER) {
         bool fired = false;
         // Ten simultaneous directions, spaced 36 degrees apart.
+        const s32 heading = player->rotation[1] + player->unk_0C0;
         for (s32 i = 0; i < 10; ++i) {
-            if (fire_special_green_shell(player, (s16)((i * 65536) / 10))) fired = true;
+            if (fire_special_green_shell(player, (s16)(heading + (i * 65536) / 10))) fired = true;
         }
         if (fired) ItemUse_Consume(playerId);
     } else if (player->currentItemCopy == ITEM_GREEN_SHELL_BURST) {
         const s16 direction = controller->rawStickY < THROW_SHELL_BACKWARDS ? (s16)0x8000 : 0;
-        if (!fire_special_green_shell(player, direction)) return;
+        if (!fire_green_shell_burst_shot(player, direction, 0)) return;
         sGreenShellBursts[playerId] = (GreenShellBurst){
             GREEN_SHELL_BURST_COUNT - 1, GREEN_SHELL_BURST_INTERVAL, direction
         };
@@ -936,7 +944,7 @@ static bool update_green_shell_burst(Player* player) {
     if (prevent_item_use(player)) return true;
     if (--burst->delay <= 0) {
         // If every slot is occupied by a held shell, wait for a free slot.
-        if (fire_special_green_shell(player, burst->direction)) {
+        if (fire_green_shell_burst_shot(player, burst->direction, GREEN_SHELL_BURST_COUNT - burst->remaining)) {
             if (--burst->remaining == 0) {
                 ItemUse_Consume(playerId);
                 return true;

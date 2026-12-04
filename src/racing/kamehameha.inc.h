@@ -6,17 +6,20 @@
 #include "kamehameha_mesh.h"
 #include "port/audio/HMAS.h"
 
-#define KAME_CHARGE_TICKS 15
+#define KAME_CHARGE_TICKS 14
 #define KAME_FIRE_TICKS 36
-// Charge is cut to half of the 6.19975 s MP3; fire keeps its full 5.70244 s.
-#define KAME_AUDIO_CHARGE_TICKS 186
+// Switch from the charge sound to the full firing sound when the beam begins.
+#define KAME_AUDIO_CHARGE_TICKS 172
 #define KAME_AUDIO_FIRE_TICKS 342
-#define KAME_RANGE 1200
+#define KAME_RANGE 1800
 #define KAME_RADIUS 10.0f
 #define KAME_STEP 10
 #define KAME_STEPS (KAME_RANGE / KAME_STEP)
 #define KAME_VERTICAL_RADIUS 15.0f
 #define KAME_MAX_HEIGHT_STEP 18.0f
+#define KAME_MAX_GROUND_GAP_STEPS 3
+#define KAME_SIDE_IMPULSE 6.0f
+#define KAME_MAX_HIT_HOP 2.5f
 typedef struct {
     s16 phase; // idle, charging, firing
     s16 ticks;
@@ -89,27 +92,31 @@ static void kame_apply_beam(KameState* state, Player* player, s32 id) {
     f32 ground = estimatedGround;
     kame_ground(&probe, player->pos[0], player->pos[2], estimatedGround, &ground);
     const f32 clearance = MAX(5.0f, player->boundingBoxSize + 1.0f);
-    f32 nextGround;
+    f32 nextGround = ground;
     state->reach = 0.0f;
-    if (!kame_ground(&probe, state->origin[0], state->origin[2], ground, &nextGround)) return;
+    kame_ground(&probe, state->origin[0], state->origin[2], ground, &nextGround);
     Vec3f prev = { player->pos[0], ground + clearance, player->pos[2] };
     state->origin[1] = nextGround + clearance;
     if (kame_wall_blocked(&wall, prev, state->origin)) return;
     ground = nextGround;
     state->height[0] = state->origin[1];
     vec3f_copy_return(prev, state->origin);
+    s32 gapSteps = 0;
     for (s32 step = 1; step <= KAME_STEPS; ++step) {
         const f32 d = step * KAME_STEP;
         Vec3f next = {state->origin[0] + forward[0]*d, 0.0f,
                       state->origin[2] + forward[2]*d};
-        // Follow hills and dips without turning toward any opponent.
-        // A missing surface or sudden level change ends the beam.
-        if (!kame_ground(&probe, next[0], next[2], ground, &nextGround)) break;
+        // Allow small gaps between floor samples, but only extend the hit
+        // area past them once the beam finds the floor again.
+        nextGround = ground;
+        const bool onFloor = kame_ground(&probe, next[0], next[2], ground, &nextGround);
+        gapSteps = onFloor ? 0 : gapSteps + 1;
+        if (gapSteps > KAME_MAX_GROUND_GAP_STEPS) break;
         next[1] = nextGround + clearance;
         if (kame_wall_blocked(&wall, prev, next)) break;
         ground = nextGround;
         state->height[step] = next[1];
-        state->reach = d;
+        if (onFloor) state->reach = d;
         vec3f_copy_return(prev, next);
     }
     const s32 count = MIN(NUM_RACERS, LocalMP_RacerCount());
@@ -136,14 +143,18 @@ static void kame_apply_beam(KameState* state, Player* player, s32 id) {
         struct Collision side = target->collision;
         if (kame_wall_blocked(&side, center, target->pos)) continue;
         state->hit[i] = true;
-        // Direct full physics impact, including off-screen CPUs and racers
-        // already airborne. No per-frame stun lock on the same opponent.
-        target->triggers &= ~(HIGH_TUMBLE_TRIGGER | LOW_TUMBLE_TRIGGER | VERTICAL_TUMBLE_TRIGGER);
+        // Use the green-shell tumble, with a low hop and a lateral shove
+        // away from the beam centreline.
+        target->triggers &= ~(HIGH_TUMBLE_TRIGGER | VERTICAL_TUMBLE_TRIGGER);
+        target->triggers |= LOW_TUMBLE_TRIGGER;
         const f32 previousHop = target->kartHopVelocity;
-        func_8008C528(target, (s8)i); // green-shell tumble, amplified
-        target->kartHopVelocity = MAX(previousHop, MAX(10.0f, target->kartHopVelocity * 1.3f));
-        target->velocity[0] += forward[0] * 5.0f;
-        target->velocity[2] += forward[2] * 5.0f;
+        const bool airborne = (target->effects & 8) != 0;
+        func_8008C528(target, (s8)i);
+        target->kartHopVelocity = airborne ? previousHop : MIN(KAME_MAX_HIT_HOP, target->kartHopVelocity);
+        const f32 sideOfBeam = dx * forward[2] - dz * forward[0];
+        const f32 push = copysignf(KAME_SIDE_IMPULSE, sideOfBeam);
+        target->velocity[0] += forward[2] * push;
+        target->velocity[2] -= forward[0] * push;
     }
 }
 
