@@ -727,8 +727,8 @@ void PortMenu::AddEnhancements() {
             });
             group("Green shell burst", {
                 {"Shell count", BONUS_CFG_BURST_COUNT},
-                {"Shot interval (frames)", BONUS_CFG_BURST_INTERVAL},
-                {"Spread (percent)", BONUS_CFG_BURST_SPREAD},
+                {"Salvo interval (frames)", BONUS_CFG_BURST_INTERVAL},
+                {"Cone angle (degrees)", BONUS_CFG_BURST_CONE},
             });
             group("Kamehameha", {
                 {"Charge time (percent)", BONUS_CFG_KAME_CHARGE},
