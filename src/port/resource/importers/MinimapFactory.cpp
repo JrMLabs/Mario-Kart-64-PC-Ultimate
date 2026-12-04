@@ -27,7 +27,7 @@ ResourceFactoryBinaryMinimapV0::ReadResource(std::shared_ptr<Ship::File> file,
     size_t pixelCount = width * height;
     size_t packedSize = (pixelCount + 1) / 2; // Round up if odd
 
-    uint8_t* packedData = new uint8_t[packedSize];
+    auto packedData = std::make_unique<uint8_t[]>(packedSize);
 
     for (size_t i = 0; i < pixelCount; i += 2) {
         uint8_t first = data[i] >> 4; // 8-bit -> 4-bit
@@ -46,7 +46,7 @@ ResourceFactoryBinaryMinimapV0::ReadResource(std::shared_ptr<Ship::File> file,
     texture->Texture.Height = height;
     texture->Texture.Channels = 1;
     texture->Texture.Size = packedSize;
-    texture->Texture.Data = packedData;
+    texture->Texture.Data = std::move(packedData);
 
     return texture;
 }

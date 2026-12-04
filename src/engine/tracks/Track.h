@@ -55,6 +55,9 @@ typedef struct MinimapProps {
     const char* Texture;
     int16_t Width;
     int16_t Height;
+    // Raw minimap textures have explicit source dimensions. Named assets use zero.
+    int16_t TextureWidth;
+    int16_t TextureHeight;
     IVector2D Pos[2]; // Minimap position for players 1 and 2. 3/4 player mode is hard-coded to the center.
     int32_t PlayerX; // The offset to place the player markers
     int32_t PlayerY;
@@ -309,6 +312,7 @@ typedef struct Properties {
 
 
 class World; // <-- Forward declare
+namespace MK64 { class Minimap; }
 
 
 class Track {
@@ -323,6 +327,8 @@ public:
     std::shared_ptr<Ship::Archive> Archive;
     // Custom track waypoint storage: raw pointers in Props refer to these buffers.
     std::vector<TrackPathPoint> CustomPathStorage[5];
+    // Keep the decoded pixels alive while Props.Minimap refers to them.
+    std::shared_ptr<MK64::Minimap> CustomMinimap;
     std::string ResourceName;
 
     Properties Props;

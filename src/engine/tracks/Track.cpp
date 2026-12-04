@@ -351,6 +351,8 @@ Track::Track() {
     Props.Minimap.Texture = minimap_mario_raceway;
     Props.Minimap.Width = ResourceGetTexWidthByName(Props.Minimap.Texture);
     Props.Minimap.Height = ResourceGetTexHeightByName(Props.Minimap.Texture);
+    Props.Minimap.TextureWidth = 0;
+    Props.Minimap.TextureHeight = 0;
     Props.Minimap.Pos[0].X = 257;
     Props.Minimap.Pos[0].Y = 170;
     Props.Minimap.PlayerX = 0;

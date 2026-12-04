@@ -2896,9 +2896,9 @@ static void draw_scaled_minimap(s32 viewer, s32 count, const s32* order, s32 x, 
     const s32 width = map->Width, height = map->Height;
     // Track::ResizeMinimap changes the display dimensions to the native map
     // coordinate system. Texture sampling must still cover the entire asset.
-    const s32 textureWidth = ResourceGetTexWidthByName(map->Texture);
-    const s32 textureHeight = ResourceGetTexHeightByName(map->Texture);
-    if (textureWidth <= 0 || textureHeight <= 0) return;
+    const s32 textureWidth = map->TextureWidth > 0 ? map->TextureWidth : ResourceGetTexWidthByName(map->Texture);
+    const s32 textureHeight = map->TextureHeight > 0 ? map->TextureHeight : ResourceGetTexHeightByName(map->Texture);
+    if (textureWidth <= 0 || textureHeight <= 0 || textureWidth > 1023 || textureHeight > 1023) return;
     f32 scale = (f32) maxWidth / width;
     if (scale > (f32) maxHeight / height) scale = (f32) maxHeight / height;
     // Four-player Battle draws the arena at its native MinimapProps size.

@@ -268,12 +268,28 @@ void CustomTrack::Draw(ScreenContext* arg0) {
     for (uint64_t item : mOpaqueItems) {
         gSPDisplayList(gDisplayListHead++, (Gfx*) ResourceGetDataByCrc(item));
     }
+
+    // Custom materials can leave fog and a two-cycle render mode active.
+    // The following actor pass draws the original one-cycle item sprites.
+    gDPPipeSync(gDisplayListHead++);
+    gDPSetCycleType(gDisplayListHead++, G_CYC_1CYCLE);
+    gDPSetRenderMode(gDisplayListHead++, G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2);
+    gDPSetAlphaCompare(gDisplayListHead++, G_AC_NONE);
+    gDPSetTextureLUT(gDisplayListHead++, G_TT_NONE);
+    gSPClearGeometryMode(gDisplayListHead++, G_FOG | G_CULL_FRONT);
+    gSPSetGeometryMode(gDisplayListHead++, G_ZBUFFER | G_SHADE | G_CULL_BACK | G_SHADING_SMOOTH | G_CLIPPING);
 }
 
 void CustomTrack::Tick() {
 }
 
 void CustomTrack::DrawTransparency(ScreenContext* screen, uint16_t pathCounter, uint16_t cameraRot, uint16_t playerDirection) {
+    if (bFog && (!mTranslucentItems.empty() || !mTranslucentNoZBufferItems.empty())) {
+        gDPPipeSync(gDisplayListHead++);
+        gDPSetCycleType(gDisplayListHead++, G_CYC_2CYCLE);
+        gSPSetGeometryMode(gDisplayListHead++, G_FOG);
+    }
+
     FVector cam = { screen->camera->pos[0], screen->camera->pos[1], screen->camera->pos[2] };
 
     std::sort(mTranslucentItems.begin(), mTranslucentItems.end(),

@@ -207,15 +207,16 @@ namespace TrackEditor {
         initData->Type = static_cast<uint32_t>(MK64::ResourceType::Minimap);
         initData->ResourceVersion = 0;
 
-        std::shared_ptr<MK64::Minimap> ptr = std::static_pointer_cast<MK64::Minimap>(
-            GameEngine::Instance->context->GetResourceManager()->LoadResource(minimapPath, true, initData));
+        Ship::ResourceIdentifier id(minimapPath, 0, track->Archive);
+        track->CustomMinimap = std::dynamic_pointer_cast<MK64::Minimap>(
+            GameEngine::Instance->context->GetResourceManager()->LoadResource(id, true, initData));
 
-        if (ptr) {
+        if (track->CustomMinimap) {
             SPDLOG_INFO("  Minimap Loaded!");
-            MK64::MinimapTexture texture = ptr->Texture;
-            track->Props.Minimap.Texture = (const char*)texture.Data;
-            track->Props.Minimap.Width = texture.Width;
-            track->Props.Minimap.Height = texture.Height;
+            const MK64::MinimapTexture& texture = track->CustomMinimap->Texture;
+            track->Props.Minimap.Texture = reinterpret_cast<const char*>(texture.Data.get());
+            track->Props.Minimap.Width = track->Props.Minimap.TextureWidth = texture.Width;
+            track->Props.Minimap.Height = track->Props.Minimap.TextureHeight = texture.Height;
         } else { // Fallback
             SetDefaultMinimap(track);
         }
@@ -223,6 +224,9 @@ namespace TrackEditor {
 
     // Sets the default minimap if none has been set
     void SetDefaultMinimap(Track* track) {
+        track->CustomMinimap.reset();
+        track->Props.Minimap.TextureWidth = 0;
+        track->Props.Minimap.TextureHeight = 0;
         track->Props.Minimap.Texture = minimap_mario_raceway;
         track->Props.Minimap.Width = ResourceGetTexWidthByName(track->Props.Minimap.Texture);
         track->Props.Minimap.Height = ResourceGetTexHeightByName(track->Props.Minimap.Texture);

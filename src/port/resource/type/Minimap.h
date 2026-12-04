@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ship/resource/Resource.h"
-#include <vector>
+#include <memory>
 #include <cstdint>
 
 namespace MK64 {
@@ -11,7 +11,7 @@ struct MinimapTexture {
     int32_t Height;
     int32_t Channels;
     size_t Size;
-    uint8_t* Data;
+    std::unique_ptr<uint8_t[]> Data;
 };
 
 class Minimap : public Ship::Resource<MinimapTexture> {
@@ -23,7 +23,7 @@ class Minimap : public Ship::Resource<MinimapTexture> {
     MinimapTexture* GetPointer() override;
     size_t GetPointerSize() override;
 
-    MinimapTexture Texture;
+    MinimapTexture Texture{};
 };
 
 } // namespace MK64
