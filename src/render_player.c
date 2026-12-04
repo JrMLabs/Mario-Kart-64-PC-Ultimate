@@ -60,7 +60,7 @@ u16 gPlayerYellowEffect[NUM_RACERS];
 // Likely an unused colour effect.
 UNUSED u16 gPlayerWhiteEffect[NUM_RACERS];
 s32 D_80164B80[296];
-s16 D_80165020[40];
+s16 D_80165020[NUM_RACERS];
 Vec3f gPlayerLastVelocity[NUM_RACERS];
 s16 gLastAnimFrameSelector[MAX_HUMAN_PLAYERS][NUM_RACERS];
 s16 gLastAnimGroupSelector[MAX_HUMAN_PLAYERS][NUM_RACERS];

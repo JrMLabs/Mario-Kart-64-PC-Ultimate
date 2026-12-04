@@ -266,7 +266,7 @@ extern u8* gKartWario189Wheel0[];
 extern u8* gKartWario189Wheel0[];
 #endif
 
-extern s16 D_80165020[40];
+extern s16 D_80165020[NUM_RACERS];
 // Used to calculate difference between previous and current player velocity.
 extern Vec3f gPlayerLastVelocity[NUM_RACERS];
 extern s16 gLastAnimFrameSelector[MAX_HUMAN_PLAYERS][NUM_RACERS];
