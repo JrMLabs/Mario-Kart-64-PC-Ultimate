@@ -4,6 +4,7 @@
 #include <libultraship.h>
 #include <imgui.h>
 #include <algorithm>
+#include <chrono>
 #include <array>
 #include <cmath>
 #include <cctype>
@@ -1267,6 +1268,11 @@ float ItemWindowScale() {
     return fivePlayerItemScale * (1.f - .1f * (std::min(participants, 8) - 5));
 }
 
+}
+
+extern "C" u64 ItemUse_HoldClockMs(void) {
+    return static_cast<u64>(std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count());
 }
 
 extern "C" int MultiplayerOptions_SixteenEnabled(void) {
