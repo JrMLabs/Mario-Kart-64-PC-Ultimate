@@ -194,6 +194,8 @@ void func_8007ABFC(s32, s32);
 s32 ItemUse_Reserve(s32 playerId);
 #define CVAR_ITEM_USE_MULTIPLIER "gItemUseMultiplier"
 #define CVAR_ITEM_TEST_CYCLE "gItemTestCycle"
+#define CVAR_ITEM_TEST_UNLIMITED "gItemTestUnlimited"
+bool ItemUse_IsUnlimited(s32 playerId);
 bool ItemUse_TestNext(s32 playerId);
 void ItemUse_PollTestButton(s32 playerId, u16 buttons);
 bool ItemUse_TakeTestPress(s32 playerId);
