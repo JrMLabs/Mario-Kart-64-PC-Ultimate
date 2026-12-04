@@ -29,7 +29,11 @@ void HMAS::RegisterSound(HMAS_AudioId id, const std::string& filePath, HMAS_Info
         return;
     }
 
-    ma_result result = ma_sound_init_from_file(&gAudioEngine, filePath.c_str(), 0, NULL, NULL, &gRegistry[id].sound);
+    // Short bonus sounds are decoded into RAM before gameplay; music keeps
+    // its original loading behavior. HUD/gameplay sounds are non-positional.
+    const bool bonusSound = id >= 0x4B410000 && id <= 0x4B410020;
+    const ma_uint32 flags = bonusSound ? (MA_SOUND_FLAG_DECODE | MA_SOUND_FLAG_NO_SPATIALIZATION) : 0;
+    ma_result result = ma_sound_init_from_file(&gAudioEngine, filePath.c_str(), flags, NULL, NULL, &gRegistry[id].sound);
     if (result != MA_SUCCESS) {
         SPDLOG_ERROR("Failed to load sound from file {}: {}", filePath, ma_result_description(result));
         gRegistry.erase(id);
@@ -331,6 +335,9 @@ extern "C" bool ThwompAudio_Play(void) {
     if (!kameReady) return false;
     auto* audio = GameEngine::Instance->gHMAS;
     if (!audio->IsIDRegistered(kThwompSound)) return false;
+    // Do not jump the decoder back to frame zero in the middle of a sound
+    // when several Thwomps appear almost simultaneously.
+    if (audio->IsPlaying(HMAS_THWOMP)) return true;
     audio->Play(HMAS_THWOMP, kThwompSound, false);
     return audio->IsPlaying(HMAS_THWOMP);
 }

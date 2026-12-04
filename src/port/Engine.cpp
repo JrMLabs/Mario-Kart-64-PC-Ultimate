@@ -2,6 +2,8 @@
 #include "MultiplayerDisplays.h"
 
 #include <cstdlib>
+#include <algorithm>
+#include <cmath>
 #include "ship/utils/StringHelper.h"
 #include "GameExtractor.h"
 #include "ExtraRacers.h"
@@ -531,12 +533,18 @@ void GameEngine::HandleAudioThread() {
             create_next_audio_buffer(nas_buffer + i * (num_audio_samples * 2), num_audio_samples);
         }
 
-        GameEngine::Instance->gHMAS->CreateBuffer((u8*)hmas_buffer, 4 * num_audio_samples * sizeof(float));
+        const size_t sampleCount = static_cast<size_t>(num_audio_samples) * NUM_AUDIO_CHANNELS * 2;
+        GameEngine::Instance->gHMAS->CreateBuffer((u8*)hmas_buffer, sampleCount * sizeof(float));
 
-        float master_vol = CVarGetFloat("gGameMasterVolume", 1.0f);
+        const float configuredVolume = CVarGetFloat("gGameMasterVolume", 1.0f);
+        const float master_vol = std::isfinite(configuredVolume) ? std::clamp(configuredVolume, 0.0f, 1.0f) : 1.0f;
 
-        for (size_t i = 0; i < SAMPLES_PER_FRAME; i++) {
-            mix_buffer[i] = nas_buffer[i] + ((int16_t)(hmas_buffer[i] * 32767.0f) * master_vol);
+        // Mix in float and clamp BEFORE converting to signed PCM16. An
+        // overflowing integer sum previously wrapped around, causing sharp crackles.
+        for (size_t i = 0; i < sampleCount; i++) {
+            const float custom = std::isfinite(hmas_buffer[i]) ? hmas_buffer[i] : 0.0f;
+            const float mixed = static_cast<float>(nas_buffer[i]) + custom * master_vol * 32767.0f;
+            mix_buffer[i] = static_cast<s16>(std::clamp(mixed, -32768.0f, 32767.0f));
         }
 
         // Advance audio state with the game, but never queue unbounded audio
