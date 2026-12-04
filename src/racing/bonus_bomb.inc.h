@@ -12,7 +12,8 @@
 #define BONUS_BOMB_POOL 24
 #define BONUS_BOMB_EFFECT 144
 #define BONUS_BOMB_HELD 3
-#define BONUS_BOMB_SIZE 0.58f
+#define BONUS_BOMB_SIZE 0.40f
+#define BONUS_BOMB_BODY_RADIUS 2.2f
 #define BONUS_BOMB_ARM 12
 typedef struct {
     s32 phase; // 0 free, 1 live, 2 exploded, 3 held
@@ -50,16 +51,17 @@ static bool bonus_bomb_is_held(s32 owner) {
 }
 
 static void position_held_bonus_bomb(BonusBomb* b, Player* p) {
-    Vec3f offset={0.0f,0.0f,-(p->boundingBoxSize+9.0f)};
-    func_802B64C4(offset,(s16)(p->rotation[1]+p->unk_0C0));
-    b->pos[0]=p->pos[0]+offset[0];
-    b->pos[1]=p->pos[1];
-    b->pos[2]=p->pos[2]+offset[2];
-    copy_collision(&p->collision,&b->collision);
+    // Use the kart's physical orientation matrix, just like a held shell.
+    // Steering/drift angle is used only when actually throwing forward.
     Vec3f source={p->pos[0],p->pos[1],p->pos[2]};
-    if (kame_wall_blocked(&b->collision,source,b->pos)) {
-        b->pos[0]=source[0];
-        b->pos[2]=source[2];
+    for (s32 attempt=0;attempt<3;++attempt) {
+        Vec3f offset={0.0f,0.0f,-(p->boundingBoxSize+6.0f-attempt*2.0f)};
+        mtxf_translate_vec3f_mat3(offset,p->orientationMatrix);
+        b->pos[0]=source[0]+offset[0];
+        b->pos[1]=source[1]+offset[1]-0.5f;
+        b->pos[2]=source[2]+offset[2];
+        copy_collision(&p->collision,&b->collision);
+        if (!kame_wall_blocked(&b->collision,source,b->pos)) break;
     }
 }
 
@@ -87,20 +89,24 @@ static bool start_bonus_bomb(Player* p) {
     return true;
 }
 
-static void drop_train_bonus_bomb(s32 owner, const Vec3f position, s16 yaw) {
-    BonusBomb* b=allocate_bonus_bomb(owner);
-    if (!b) return;
-    Vec3f offset={0.0f,0.0f,-25.0f};
-    func_802B64C4(offset,yaw);
-    b->pos[0]=position[0]+offset[0];
-    b->pos[1]=position[1]+4.0f;
-    b->pos[2]=position[2]+offset[2];
+static bool drop_train_bonus_bomb(s32 owner, const Vec3f position, s16 yaw, s32 targetId) {
+    Player* target=&gPlayers[targetId];
+    const f32 dx=target->pos[0]-position[0], dz=target->pos[2]-position[2];
+    const f32 distance=sqrtf(dx*dx+dz*dz);
+    const f32 fx=distance>0.01f?dx/distance:sins(yaw);
+    const f32 fz=distance>0.01f?dz/distance:coss(yaw);
     Vec3f source={position[0],position[1]+4.0f,position[2]};
-    if (kame_wall_blocked(&b->collision,source,b->pos)) {
-        b->pos[0]=source[0];
-        b->pos[2]=source[2];
-    }
+    Vec3f spawn={source[0]+fx*8.0f,source[1],source[2]+fz*8.0f};
+    struct Collision probe=target->collision;
+    if (kame_wall_blocked(&probe,source,spawn)) return false;
+    BonusBomb* b=allocate_bonus_bomb(owner);
+    if (!b) return false;
+    for (s32 axis=0;axis<3;++axis) b->pos[axis]=spawn[axis];
+    copy_collision(&target->collision,&b->collision);
+    const f32 speed=CLAMP(distance/14.0f,1.0f,6.0f);
+    b->vel[0]=fx*speed; b->vel[1]=2.0f; b->vel[2]=fz*speed;
     b->phase=1;
+    return true;
 }
 
 static void release_bonus_bomb(BonusBomb* b, Player* p, const struct Controller* c) {
@@ -123,8 +129,8 @@ static void release_bonus_bomb(BonusBomb* b, Player* p, const struct Controller*
     b->vel[2]=rear?0.0f:forward[2];
     copy_collision(&p->collision,&b->collision);
     Vec3f source={p->pos[0],p->pos[1]+2.0f,p->pos[2]};
-    if (kame_wall_blocked(&b->collision,source,b->pos)) {
-        b->pos[0]=source[0]; b->pos[2]=source[2];
+    if (!rear && kame_wall_blocked(&b->collision,source,b->pos)) {
+        position_held_bonus_bomb(b,p);
         b->vel[0]=b->vel[2]=0.0f;
     }
     func_800C9060((u8)b->owner,SOUND_ARG_LOAD(0x19,0x00,0x80,0x04));
@@ -185,7 +191,7 @@ static void update_bonus_bombs(void) {
             b->vel[0]*=-0.25f; b->vel[2]*=-0.25f;
         }
         b->vel[1]=MAX(-8.0f,b->vel[1]-0.24f);
-        check_bounding_collision(&b->collision,3.0f,next[0],next[1],next[2]);
+        check_bounding_collision(&b->collision,BONUS_BOMB_BODY_RADIUS,next[0],next[1],next[2]);
         if (b->vel[1]<=0.0f && b->collision.unk34 && b->collision.surfaceDistance[2]<=0.0f) {
             const f32 correction=-b->collision.surfaceDistance[2];
             for (s32 axis=0;axis<3;++axis) next[axis]+=b->collision.orientationVector[axis]*correction;
@@ -199,7 +205,7 @@ static void update_bonus_bombs(void) {
                 if (id==b->owner || !bonus_bomb_racer(id)) continue;
                 Player* p=&gPlayers[id];
                 const f32 dx=p->pos[0]-b->pos[0], dy=p->pos[1]-b->pos[1], dz=p->pos[2]-b->pos[2];
-                const f32 r=p->boundingBoxSize+5.0f;
+                const f32 r=p->boundingBoxSize+3.5f;
                 if (dx*dx+dy*dy+dz*dz<r*r) { hit=true; break; }
             }
         }

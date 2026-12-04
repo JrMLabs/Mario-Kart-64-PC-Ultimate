@@ -83,6 +83,13 @@ void HMAS::Play(HMAS_ChannelId channelId, HMAS_AudioId id, bool loop) {
 
     float pitch = 1.0f;
     float volume = channelId == HMAS_ChannelId::HMAS_MUSIC ? 0.9f : 1.0f;
+    // Leave headroom for the original engine, music and simultaneous custom SFX.
+    // Set gain before playback, so the first sample cannot start at full volume.
+    const int channelIndex = static_cast<int>(channelId);
+    if (channelIndex >= HMAS_KAME_BASE && channelIndex < HMAS_KAME_BASE + 16)
+        volume = (static_cast<int>(id) & 1) ? 0.45f : 0.55f;
+    else if (channelId == HMAS_THWOMP)
+        volume = 0.50f;
     ma_sound_set_pitch(&sample.sound, pitch);
     ma_sound_set_volume(&sample.sound, volume);
     ma_sound_set_looping(&sample.sound, loop);
