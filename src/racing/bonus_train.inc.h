@@ -3,10 +3,7 @@
 #define BONUS_TRAIN_INC_H
 #define BONUS_TRAIN_MAX_CARS 75
 #define BONUS_TRAIN_SCALE 0.65f
-#define BONUS_TRAIN_SPEED 12.0f
-#define BONUS_TRAIN_SWAY 11.0f
 #define BONUS_TRAIN_SWAY_PERIOD 420.0f
-#define BONUS_TRAIN_BOMB_INTERVAL 60
 #define BONUS_TRAIN_FIRST_GAP 90.0f
 #define BONUS_TRAIN_CAR_GAP 75.0f
 #define BONUS_TRAIN_LIFE 7200
@@ -29,6 +26,9 @@ typedef struct {
     s32 pathId;
     s32 cars;
     s32 ticks;
+    f32 speed;
+    f32 sway;
+    s32 bombInterval;
     f32 distance;
     f32 endDistance;
     BonusTrainCursor start;
@@ -146,6 +146,9 @@ static bool start_bonus_train(Player* player) {
     BonusTrain* t=&sBonusTrain[id];
     memset(t,0,sizeof(*t));
     t->active=true;
+    t->speed=bonus_option(BONUS_CFG_TRAIN_SPEED);
+    t->sway=bonus_option(BONUS_CFG_TRAIN_SWAY);
+    t->bombInterval=bonus_option(BONUS_CFG_TRAIN_BOMBS) ? bonus_option(BONUS_CFG_TRAIN_INTERVAL) : 0;
     t->pathId=path;
     t->cars=1+CLAMP(CVarGetInteger("gNumCarriages",5),0,BONUS_TRAIN_MAX_CARS-1);
     t->start.node=gNearestPathPointByPlayerId[id]%gPathCountByPathIndex[path];
@@ -175,7 +178,7 @@ static void bonus_train_hit(BonusTrain* t,s32 owner,s32 car) {
         const f32 dx=target->pos[0]-p->pos[0], dz=target->pos[2]-p->pos[2];
         const f32 longitudinal=dx*fx+dz*fz, lateral=dx*fz-dz*fx;
         const f32 radius=target->boundingBoxSize;
-        if(fabsf(longitudinal)>halfLength+radius+BONUS_TRAIN_SPEED*0.5f ||
+        if(fabsf(longitudinal)>halfLength+radius+t->speed*0.5f ||
            fabsf(lateral)>18.0f*BONUS_TRAIN_SCALE+radius ||
            target->pos[1]<p->pos[1]-radius-5.0f ||
            target->pos[1]>p->pos[1]+49.0f*BONUS_TRAIN_SCALE+radius) continue;
@@ -220,7 +223,7 @@ static void update_bonus_trains(void) {
         for(s32 i=0;i<NUM_RACERS;++i) if(t->cooldown[i]) --t->cooldown[i];
         t->engineHitLeader=false;
         const f32 previous=t->distance;
-        t->distance+=BONUS_TRAIN_SPEED;
+        t->distance+=t->speed;
         ++t->ticks;
         for(s32 car=0;car<t->cars;++car) {
             const f32 offset=bonus_train_offset(car);
@@ -235,7 +238,7 @@ static void update_bonus_trains(void) {
                 BonusTrainCursor* cursor = &t->cursor[car];
                 bonus_train_advance(cursor, t->pathId, step);
                 // Each wagon follows the same gentle sway as the engine at this point on the track.
-                const f32 sway = BONUS_TRAIN_SWAY * sinf((oldTravel + step) * (2.0f * M_PI / BONUS_TRAIN_SWAY_PERIOD));
+                const f32 sway = t->sway * sinf((oldTravel + step) * (2.0f * M_PI / BONUS_TRAIN_SWAY_PERIOD));
                 cursor->pos[0] += coss(cursor->yaw) * sway;
                 cursor->pos[2] -= sins(cursor->yaw) * sway;
             }
@@ -248,7 +251,7 @@ static void update_bonus_trains(void) {
             t->endDistance = t->distance;
             t->visible[0] = false;
         }
-        if (!t->ending && t->ticks % BONUS_TRAIN_BOMB_INTERVAL == 0) {
+        if (!t->ending && t->bombInterval > 0 && t->ticks % t->bombInterval == 0) {
             s32 tail=t->cars-1;
             while (tail>0 && !t->visible[tail]) --tail;
             drop_train_bonus_bomb(id,t->cursor[tail].pos,t->cursor[tail].yaw);

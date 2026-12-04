@@ -31,7 +31,7 @@ void update_actor_green_shell(struct ShellActor* shell) {
     UNUSED f32 pad7;
     UNUSED f32 pad8;
 
-    const bool giant = shell->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS;
+    const bool giant = shell->boundingBoxSize >= GIANT_GREEN_SHELL_MIN_RADIUS;
     height = shell->pos[0];
     y = shell->pos[1];
     z = shell->pos[2];
@@ -56,7 +56,7 @@ void update_actor_green_shell(struct ShellActor* shell) {
             if ((z < 5.0f) && (z > -5.0f)) {
                 shell->pos[1] = shell->boundingBoxSize + height;
             } else {
-                shell->pos[1] = pad2 + (giant ? GIANT_GREEN_SHELL_RADIUS : 0.0f);
+                shell->pos[1] = pad2 + (giant ? shell->boundingBoxSize : 0.0f);
             }
             if ((player->type & PLAYER_HUMAN) != 0) {
                 controller = &gControllers[shell->playerId];

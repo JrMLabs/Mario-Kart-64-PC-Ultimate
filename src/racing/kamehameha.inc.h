@@ -11,10 +11,10 @@
 // Switch from the charge sound to the full firing sound when the beam begins.
 #define KAME_AUDIO_CHARGE_TICKS 120
 #define KAME_AUDIO_FIRE_TICKS 342
-#define KAME_RANGE 1800
+#define KAME_MAX_RANGE 3000
 #define KAME_RADIUS 10.0f
 #define KAME_STEP 10
-#define KAME_STEPS (KAME_RANGE / KAME_STEP)
+#define KAME_STEPS (KAME_MAX_RANGE / KAME_STEP)
 #define KAME_VERTICAL_RADIUS 15.0f
 #define KAME_MAX_HEIGHT_STEP 18.0f
 #define KAME_MAX_GROUND_GAP_STEPS 3
@@ -25,6 +25,8 @@ typedef struct {
     s16 heading;
     Vec3f origin;
     f32 reach;
+    s32 rangeSteps;
+    f32 widthScale;
     f32 height[KAME_STEPS + 1];
     bool hit[NUM_RACERS];
 } KameState;
@@ -53,7 +55,10 @@ static void start_kamehameha(Player* player) {
     KameState* state = &sKame[id];
     memset(state, 0, sizeof(*state));
     state->phase = 1;
-    state->ticks = state->duration = kame_audio(id, false);
+    const s32 chargeTicks = kame_audio(id, false);
+    state->ticks = state->duration = MAX(1, chargeTicks * bonus_option(BONUS_CFG_KAME_CHARGE) / 100);
+    state->rangeSteps = bonus_option(BONUS_CFG_KAME_RANGE) / KAME_STEP;
+    state->widthScale = bonus_option(BONUS_CFG_KAME_WIDTH) / 100.0f;
     kame_pose(state, player);
 }
 
@@ -100,7 +105,7 @@ static void kame_apply_beam(KameState* state, Player* player, s32 id) {
     state->height[0] = state->origin[1];
     vec3f_copy_return(prev, state->origin);
     s32 gapSteps = 0;
-    for (s32 step = 1; step <= KAME_STEPS; ++step) {
+    for (s32 step = 1; step <= state->rangeSteps; ++step) {
         const f32 d = step * KAME_STEP;
         Vec3f next = {state->origin[0] + forward[0]*d, 0.0f,
                       state->origin[2] + forward[2]*d};
@@ -130,9 +135,9 @@ static void kame_apply_beam(KameState* state, Player* player, s32 id) {
         if (along < 0.0f || along > state->reach || state->reach <= 0.0f) continue;
         const f32 lateralX = dx - along*forward[0];
         const f32 lateralZ = dz - along*forward[2];
-        const f32 radius = KAME_RADIUS + target->boundingBoxSize;
+        const f32 radius = KAME_RADIUS * state->widthScale + target->boundingBoxSize;
         const f32 dy = target->pos[1] - kame_height_at(state, along);
-        const f32 vertical = KAME_VERTICAL_RADIUS + target->boundingBoxSize;
+        const f32 vertical = KAME_VERTICAL_RADIUS * state->widthScale + target->boundingBoxSize;
         if ((lateralX*lateralX + lateralZ*lateralZ)/(radius*radius) +
             dy*dy/(vertical*vertical) > 1.0f) continue;
         // Test a short lateral path too, so nearby walls shield racers.
@@ -237,7 +242,7 @@ void Kamehameha_Render(void) {
                 Vec3f origin={state->origin[0]+forward[0]*a*KAME_STEP,state->height[a],
                               state->origin[2]+forward[2]*a*KAME_STEP};
                 if(!kame_render_piece(origin,-state->heading,(s16)-atan2s(rise,run),
-                    KAME_RADIUS/100.0f,sqrtf(run*run+rise*rise)/100.0f,false))break;
+                    KAME_RADIUS*state->widthScale/100.0f,sqrtf(run*run+rise*rise)/100.0f,false))break;
             }
         }
         gDPPipeSync(gDisplayListHead++);
