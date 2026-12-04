@@ -21,7 +21,7 @@ void RenderBonusTrainCar(Camera* camera, Vec3f pos, s16 yaw, s16 pitch, bool eng
 #define SHELL_SPEED_MIN 0.5f
 #define SHELL_SPEED_MAX 2.0f
 #define SHELL_LIMIT_MIN 10
-#define SHELL_LIMIT_MAX 128
+#define SHELL_LIMIT_MAX 500
 #define SHELL_LIMIT_DEFAULT 64
 #define CVAR_DEADLY_RED_SHELLS "gItemPower.DeadlyRedShells"
 #define GIANT_GREEN_SHELL_SCALE 8.0f
@@ -31,7 +31,7 @@ void RenderBonusTrainCar(Camera* camera, Vec3f pos, s16 yaw, s16 pitch, bool eng
 #define GIANT_BANANA_SCALE 4.0f
 #define CVAR_GIANT_BANANA_BURST "gItemPower.GiantBananaBurstCount"
 #define GIANT_BANANA_BURST_MIN 10
-#define GIANT_BANANA_BURST_MAX 100
+#define GIANT_BANANA_BURST_MAX 200
 #define GIANT_BANANA_BURST_DEFAULT 15
 #define CVAR_BONUS_BOMB_RADIUS "gItemPower.BonusBombRadius"
 #define BONUS_BOMB_RADIUS_MIN 25
@@ -43,7 +43,7 @@ void RenderBonusTrainCar(Camera* camera, Vec3f pos, s16 yaw, s16 pitch, bool eng
 bool ShellOptions_DeadlyRed(void);
 #define CVAR_BANANA_LIMIT "gItemPower.BananaLimit"
 #define BANANA_LIMIT_MIN 10
-#define BANANA_LIMIT_MAX 128
+#define BANANA_LIMIT_MAX 500
 #define BANANA_LIMIT_DEFAULT 64
 void BananaOptions_EnforceLimit(void);
 f32 ShellOptions_Speed(s16 type);
