@@ -26,6 +26,7 @@ void adjust_pos_orthogonally(Vec3f, f32, Vec3f, f32);
 s32 detect_tyre_collision(KartTyre*);
 u16 actor_terrain_collision(struct Collision*, f32, f32, f32, f32, f32, f32, f32);
 u16 check_bounding_collision(struct Collision*, f32, f32, f32, f32);
+s32 find_track_surface_near_height(f32 x, f32 y, f32 z, f32 tolerance, f32* height);
 f32 spawn_actor_on_surface(f32, f32, f32);
 void set_vtx_buffer(uintptr_t, u32, u32);
 void add_vtx_from_quadrangle(Vtx* vert, size_t count);

@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <math.h>
 #include <libultraship.h>
 #include <macros.h>
 #include <libultra/gbi.h>
@@ -1397,6 +1398,38 @@ u16 check_bounding_collision(struct Collision* collision, f32 boundingBoxSize, f
         sectionIndex++;
     }
     return flags;
+}
+
+// Select the drivable surface closest to the requested level, including at overpasses.
+s32 find_track_surface_near_height(f32 x, f32 y, f32 z, f32 tolerance, f32* height) {
+    const s32 cellWidth = (gTrackMaxX - gTrackMinX) / GRID_SIZE;
+    const s32 cellDepth = (gTrackMaxZ - gTrackMinZ) / GRID_SIZE;
+    if (cellWidth <= 0 || cellDepth <= 0 || gCollisionMeshCount == 0 ||
+        x < gTrackMinX || x > gTrackMaxX || z < gTrackMinZ || z > gTrackMaxZ) return -1;
+
+    const s32 cellX = MIN((s32)((x - gTrackMinX) / cellWidth), GRID_SIZE - 1);
+    const s32 cellZ = MIN((s32)((z - gTrackMinZ) / cellDepth), GRID_SIZE - 1);
+    const s32 cell = cellX + cellZ * GRID_SIZE;
+    const s32 start = gCollisionGrid[cell].triangle;
+    const s32 end = start + gCollisionGrid[cell].numTriangles;
+    s32 best = -1;
+    f32 closest = tolerance;
+    for (s32 i = start; i < end; ++i) {
+        const u16 index = gCollisionIndices[i];
+        if (index >= gCollisionMeshCount) continue;
+        const CollisionTriangle* triangle = &gCollisionMesh[index];
+        if (!(triangle->flags & FACING_Y_AXIS) || triangle->normalY < 0.45f ||
+            !check_horizontally_colliding_with_triangle(x, z, index)) continue;
+
+        const f32 candidate = calculate_surface_height(x, y, z, index);
+        const f32 difference = fabsf(candidate - y);
+        if (difference <= tolerance && (best < 0 || difference < closest)) {
+            best = index;
+            closest = difference;
+            *height = candidate;
+        }
+    }
+    return best;
 }
 
 extern u8 D_8014F1110;
