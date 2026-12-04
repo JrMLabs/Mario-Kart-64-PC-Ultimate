@@ -24,8 +24,8 @@ void RenderBonusTrainCar(Camera* camera, Vec3f pos, s16 yaw, s16 pitch, bool eng
 #define SHELL_LIMIT_MAX 128
 #define SHELL_LIMIT_DEFAULT 64
 #define CVAR_DEADLY_RED_SHELLS "gItemPower.DeadlyRedShells"
-#define GIANT_GREEN_SHELL_SCALE 4.0f
-#define GIANT_GREEN_SHELL_RADIUS 16.0f
+#define GIANT_GREEN_SHELL_SCALE 8.0f
+#define GIANT_GREEN_SHELL_RADIUS (4.0f * GIANT_GREEN_SHELL_SCALE)
 #define GIANT_GREEN_SHELL_HITS 5
 #define GIANT_BANANA_RADIUS 8.0f
 #define GIANT_BANANA_SCALE 4.0f

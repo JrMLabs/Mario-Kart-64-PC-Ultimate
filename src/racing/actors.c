@@ -2486,7 +2486,7 @@ static bool shell_trail_is_flying(const struct Actor* actor) {
 // the lower part of its enlarged sprite as well.
 static f32 shell_trail_height(const struct Actor* actor) {
     const bool giant = actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS;
-    return actor->pos[1] - actor->boundingBoxSize + 1.0f + (giant ? 4.0f : 0.5f);
+    return actor->pos[1] - actor->boundingBoxSize + 1.0f + (giant ? GIANT_GREEN_SHELL_SCALE : 0.5f);
 }
 
 static void shell_trails_tick(void) {
@@ -2571,7 +2571,7 @@ void ShellTrails_Render(Camera* camera, s32 cameraId) {
                 // Preserve the original blue-white red-shell smoke.
                 set_color_render(0xE6, 0xFF, 0xFF, 0x00, 0x00, 0xFF, alpha);
             }
-            const f32 trailScale = giant ? 2.5f : 1.0f;
+            const f32 trailScale = giant ? GIANT_GREEN_SHELL_SCALE * 0.625f : 1.0f;
             func_800431B0(puff, orientation, (0.52f + 0.035f * k) * trailScale, (Vtx*)D_0D005AE0);
             FrameInterpolation_RecordCloseChild();
             ++drawn;
