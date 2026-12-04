@@ -77,6 +77,7 @@ int racers = 8; // Race snapshot: humans have screens; bots occupy the remaining
 int mode = 0; // 0: Grand Prix, 1: VS, 2: Battle, 3: Time Trials with bots.
 int engineClass = 1;
 int selectedCup = 0;
+bool selectedAmpedCup = false;
 int selectedTrack = 0;
 int selectedArena = 0;
 int battleRemaining = 0;
@@ -1079,6 +1080,7 @@ void NativeBox(int x, int y, int width, int height, bool selected) {
 int RaceCupCount() { return std::max(1, static_cast<int>(GetWorld()->Cups.size()) - 1); }
 
 void ClampCourseSelection() {
+    if (mode != 0 || !AmpedUp_IsAvailable()) selectedAmpedCup = false;
     if (mode == 2) {
         auto& cups = GetWorld()->Cups;
         auto battleCup = std::find(cups.begin(), cups.end(), static_cast<Cup*>(GetBattleCup()));
@@ -1151,6 +1153,7 @@ void StartTrack() {
     auto* world = GetWorld();
     auto* cup = world->Cups.at(selectedCup);
     world->SetCupIndex(selectedCup);
+    world->AmpedCupSelected = selectedAmpedCup;
     world->SetCurrentCup(cup);
     cup->CursorPosition = mode == 0 ? raceInCup : selectedTrack;
     gCupSelection = selectedCup;
@@ -1540,6 +1543,7 @@ extern "C" int LocalMP_GameMenuTick(void) {
                 MoveCharacterCursor(player, input);
                 if (input & (A_BUTTON | START_BUTTON)) {
                     if (wasAllReady && AllCharactersReady()) {
+                        selectedAmpedCup = false;
                         ClampCourseSelection();
                         courseField = 0;
                         coursePreviewCup = -1;
@@ -1586,8 +1590,10 @@ extern "C" int LocalMP_GameMenuTick(void) {
                 reset_cycle_flash_menu();
                 play_sound2(SOUND_MENU_GO_BACK);
             } else if (mode != 2 && courseField == 0 && (courseButtons & (L_JPAD | R_JPAD))) {
-                const int nextCup = std::clamp(selectedCup + ((courseButtons & R_JPAD) ? 1 : -1), 0, RaceCupCount() - 1);
-                if (nextCup != selectedCup) {
+                const bool wasAmped = selectedAmpedCup;
+                const int direction = (courseButtons & R_JPAD) ? 1 : -1;
+                const int nextCup = AmpedUp_MoveCup(selectedCup, &selectedAmpedCup, direction, RaceCupCount(), mode == 0);
+                if (nextCup != selectedCup || wasAmped != selectedAmpedCup) {
                     selectedCup = nextCup;
                     selectedTrack = coursePreviewTrack = coursePreviewTimer = 0;
                     coursePreviewCup = selectedCup;
@@ -1677,7 +1683,7 @@ extern "C" void LocalMP_DrawGameMenu(void) {
         } else NativeText(160, 234, "A / START: OK   B: CHANGE CHARACTER", TEXT_YELLOW, .33f);
     } else {
         ClampCourseSelection();
-        draw_expanded_course_select(selectedCup, coursePreviewTrack, mode, courseField, engineClass);
+        draw_expanded_course_select(selectedCup, coursePreviewTrack, mode, courseField, engineClass, selectedAmpedCup);
     }
     if (gameMenuStep != GameMenuStep::Characters) NativeText(160, 234,
         gameMenuStep == GameMenuStep::Class ?
@@ -1752,6 +1758,7 @@ extern "C" void LocalMP_ProcessRequest(void) {
             mode = 0;
             engineClass = gCCSelection;
             selectedCup = static_cast<int>(GetWorld()->GetCupIndex());
+            selectedAmpedCup = AmpedUp_IsActive();
             for (int player = 0; player < NUM_PLAYERS; ++player) {
                 characters[player] = gPlayers[player].characterId;
                 points[player] = gGPPointsByCharacterId[characters[player]];
@@ -1835,6 +1842,7 @@ extern "C" void LocalMP_ResetRace(void) {
         mode = nativeMode;
         engineClass = gCCSelection;
         selectedCup = static_cast<int>(GetWorld()->GetCupIndex());
+        selectedAmpedCup = AmpedUp_IsActive();
         selectedTrack = raceInCup = static_cast<int>(GetWorld()->GetCurrentCup()->CursorPosition);
         if (mode == 2) selectedArena = static_cast<int>(static_cast<Cup*>(GetBattleCup())->CursorPosition);
         points.fill(0);
@@ -2178,7 +2186,7 @@ extern "C" void LocalMP_DrawPauseMenu(void) {
     gDisplayListHead = draw_box_wide(gDisplayListHead, OTRGetDimensionFromLeftEdge(0), 0,
                                     OTRGetDimensionFromRightEdge(SCREEN_WIDTH), SCREEN_HEIGHT, 0, 0, 0, 140);
     char title[160];
-    std::snprintf(title, sizeof(title), "%s  %s", GetWorld()->Cups[selectedCup]->Name, D_800E76CC[gCCSelection]);
+    std::snprintf(title, sizeof(title), "%s  %s", GetCupName(), D_800E76CC[gCCSelection]);
     NativeText(160, 55, mode == 0 ? title : mode == 1 ? "VS RACE" : mode == 3 ? "TIME TRIALS" : "BALLOON BATTLE", TEXT_YELLOW, .7f, 296);
     if (auto* properties = CM_GetProps()) NativeText(160, 82, properties->Name, TEXT_YELLOW, .7f, 296);
     const int labels[] = {0, 1, 4}; // Original CONTINUE GAME / RETRY / QUIT strings.
@@ -2420,9 +2428,23 @@ extern "C" void LocalMP_DrawUI(void) {
             auto& cups = GetWorld()->Cups;
             const int raceCupCount = std::max(1, static_cast<int>(cups.size()) - 1);
             ClampCourseSelection();
-            if (mode != 2 && ImGui::BeginCombo("Cup", cups[selectedCup]->Name)) {
+            const char* selectedCupName = selectedAmpedCup ? AmpedUp_GetCupName(selectedCup) : cups[selectedCup]->Name;
+            if (mode != 2 && ImGui::BeginCombo("Cup", selectedCupName)) {
                 for (int i = 0; i < raceCupCount; i++) {
-                    if (ImGui::Selectable(cups[i]->Name, selectedCup == i)) { selectedCup = i; selectedTrack = 0; }
+                    if (ImGui::Selectable(cups[i]->Name, !selectedAmpedCup && selectedCup == i)) {
+                        selectedCup = i;
+                        selectedAmpedCup = false;
+                        selectedTrack = 0;
+                    }
+                }
+                if (mode == 0 && AmpedUp_IsAvailable()) {
+                    for (int i = 0; i < AMPED_UP_CUP_COUNT; ++i) {
+                        if (ImGui::Selectable(AmpedUp_GetCupName(i), selectedAmpedCup && selectedCup == i)) {
+                            selectedCup = i;
+                            selectedAmpedCup = true;
+                            selectedTrack = 0;
+                        }
+                    }
                 }
                 ImGui::EndCombo();
             }

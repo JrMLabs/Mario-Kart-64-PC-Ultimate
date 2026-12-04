@@ -427,15 +427,6 @@ void PortMenu::AddMultiplayer() {
         info.options->disabled = !MultiplayerOptions_CanChange();
         info.options->disabledTooltip = "Return to the game menu to change multiplayer options.";
     };
-    AddWidget(path, "Amped Up championship", WIDGET_CVAR_CHECKBOX)
-        .CVar(CVAR_AMPED_UP_GP)
-        .PreFunc([](WidgetInfo& info) {
-            info.options->disabled = !MultiplayerOptions_CanChange() || !AmpedUp_IsAvailable();
-            info.options->disabledTooltip = AmpedUp_IsAvailable() ? "Return to the game menu to switch championships."
-                : "Import the full AmpedUpExtras folder in Mods, then restart the game.";
-        })
-        .Options(CheckboxOptions().DefaultValue(false)
-            .Tooltip("Replaces all four Grand Prix cups with the 16 Amped Up tracks."));
     AddWidget(path, "Enable 8 players", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_MULTIPLAYER_EIGHT)
         .PreFunc(outsideRace)

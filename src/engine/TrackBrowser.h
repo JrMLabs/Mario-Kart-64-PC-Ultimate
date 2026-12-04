@@ -189,9 +189,9 @@ public:
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
-#define CVAR_AMPED_UP_GP "gAmpedUpChampionship"
+enum { AMPED_UP_CUP_COUNT = 4 };
 bool AmpedUp_IsAvailable(void);
-bool AmpedUp_IsEnabled(void);
+int AmpedUp_MoveCup(int cup, bool* amped, int direction, int normalCount, bool grandPrix);
 bool AmpedUp_IsActive(void);
 const char* AmpedUp_GetCupName(size_t cup);
 const char* AmpedUp_GetCourseName(size_t cup, size_t course);
