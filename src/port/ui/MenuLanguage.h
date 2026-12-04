@@ -31,6 +31,7 @@ inline const char* Tr(const char* source) {
         {"Follow time (frames)", "Temps de suivi (images)"},
         {"Ground hold (frames)", "Temps au sol (images)"},
         {"Fuse (frames)", "Mèche (images)"},
+        {"Forward throw power (percent)", "Puissance du lancer avant (%)"},
         {"Blast radius", "Rayon de l’explosion"},
         {"Explosion size (percent)", "Taille visuelle de l’explosion (%)"},
         {"General", "Général"},
