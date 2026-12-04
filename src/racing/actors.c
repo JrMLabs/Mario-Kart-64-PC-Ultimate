@@ -24,6 +24,7 @@
 #include "code_80005FD0.h"
 #include "update_objects.h"
 #include "render_objects.h"
+#include "code_80057C60.h"
 #include "math_util_2.h"
 #include <assets/textures/common_data.h>
 #include "effects.h"
@@ -2529,7 +2530,7 @@ void ShellTrails_Render(Camera* camera, s32 cameraId) {
         for (s32 j = 0; j < SHELL_LIMIT_MAX; ++j) {
             ShellTrail* t = &sShellTrails[j];
             if (!t->active || t->actorIndex >= actorCount || t->count <= k) continue;
-            const struct Actor* actor = GET_ACTOR(t->actorIndex);
+            struct Actor* actor = GET_ACTOR(t->actorIndex);
             if (!shell_trail_is_flying(actor) || actor->type != t->actorType) continue;
             if (is_within_render_distance(camera->pos, actor->pos, camera->rot[1], 0,
                                           camera->fieldOfView, 490000.0f) < 0.0f) continue;
@@ -2546,7 +2547,7 @@ void ShellTrails_Render(Camera* camera, s32 cameraId) {
                 set_color_render(0xE6, 0xFF, 0xFF, 0x00, 0x00, 0xFF, alpha);
             }
             const f32 trailScale = actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS ? 2.5f : 1.0f;
-            func_800431B0(t->points[k], orientation, (0.52f + 0.035f * k) * trailScale, D_0D005AE0);
+            func_800431B0(t->points[k], orientation, (0.52f + 0.035f * k) * trailScale, (Vtx*)D_0D005AE0);
             FrameInterpolation_RecordCloseChild();
             ++drawn;
         }
