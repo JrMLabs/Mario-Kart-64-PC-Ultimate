@@ -288,11 +288,17 @@ void CustomTrack::BeginPlay() {
 void CustomTrack::Draw(ScreenContext* arg0) {
     if (arg0 == nullptr || arg0->camera == nullptr) return;
     UpdateRaceScreens();
+    const bool ampedMaterials = ResourceName.starts_with("amped:course_");
+    if (ampedMaterials || bFog) {
+        // Amped Up's materials combine a texture and vertex shading in cycle 1,
+        // then use that result with the material colour in cycle 2.
+        gDPPipeSync(gDisplayListHead++);
+        gDPSetCycleType(gDisplayListHead++, G_CYC_2CYCLE);
+    }
     gSPSetGeometryMode(gDisplayListHead++, G_SHADING_SMOOTH);
     gSPClearGeometryMode(gDisplayListHead++, G_LIGHTING);
 
     if (bFog) {
-        gDPSetCycleType(gDisplayListHead++, G_CYC_2CYCLE);
         gDPSetRenderMode(gDisplayListHead++, G_RM_FOG_SHADE_A, G_RM_AA_ZB_OPA_SURF2);
         gSPSetGeometryMode(gDisplayListHead++, G_FOG);
 
@@ -320,6 +326,12 @@ void CustomTrack::Draw(ScreenContext* arg0) {
         }
     }
     Objects.Draw(arg0, false);
+    if (ampedMaterials) {
+        gDPPipeSync(gDisplayListHead++);
+        gDPSetCycleType(gDisplayListHead++, G_CYC_1CYCLE);
+        gSPClearGeometryMode(gDisplayListHead++, G_FOG);
+        gDPSetRenderMode(gDisplayListHead++, G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2);
+    }
 }
 
 void CustomTrack::ApplyCloudSet() {
@@ -548,12 +560,19 @@ void CustomTrack::DrawWeather(const ScreenContext* screen) {
 
 void CustomTrack::DrawTransparency(ScreenContext* screen, uint16_t pathCounter, uint16_t cameraRot, uint16_t playerDirection) {
     if (screen == nullptr || screen->camera == nullptr) return;
+    const bool ampedMaterials = ResourceName.starts_with("amped:course_");
+    if (ampedMaterials) {
+        gDPPipeSync(gDisplayListHead++);
+        gDPSetCycleType(gDisplayListHead++, G_CYC_2CYCLE);
+    }
     // Original translucent table (lake water): drawn after the karts so it blends over anything submerged.
     if (!mSectionViewsXlu.empty()) {
         gSPSetGeometryMode(gDisplayListHead++, G_ZBUFFER | G_SHADING_SMOOTH);
         gSPClearGeometryMode(gDisplayListHead++, G_LIGHTING);
         if (bFog) {
-            gDPSetCycleType(gDisplayListHead++, G_CYC_2CYCLE);
+            if (!ampedMaterials) {
+                gDPSetCycleType(gDisplayListHead++, G_CYC_2CYCLE);
+            }
             gSPSetGeometryMode(gDisplayListHead++, G_FOG);
             gDPSetFogColor(gDisplayListHead++, gFogColour.r, gFogColour.g, gFogColour.b, gFogColour.a);
             gSPFogPosition(gDisplayListHead++, gFogMin, gFogMax);
@@ -599,5 +618,10 @@ void CustomTrack::DrawTransparency(ScreenContext* screen, uint16_t pathCounter, 
     }
     gSPSetGeometryMode(gDisplayListHead++, G_ZBUFFER);
     Objects.Draw(screen, true);
+    if (ampedMaterials) {
+        gDPPipeSync(gDisplayListHead++);
+        gDPSetCycleType(gDisplayListHead++, G_CYC_1CYCLE);
+        gSPClearGeometryMode(gDisplayListHead++, G_FOG);
+    }
     DrawWeather(screen);
 }
