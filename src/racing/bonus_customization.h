@@ -9,7 +9,7 @@
 #define BONUS_CFG_SCATTER_ARC "gItemPower.ScatterArc", 30, 360, 360
 #define BONUS_CFG_BURST_COUNT "gItemPower.BurstCount", 2, 200, 10
 #define BONUS_CFG_BURST_INTERVAL "gItemPower.BurstInterval", 1, 20, 4
-#define BONUS_CFG_BURST_SPREAD "gItemPower.BurstSpread", 0, 300, 100
+#define BONUS_CFG_BURST_CONE "gItemPower.BurstConeDegrees", 0, 180, 30
 #define BONUS_CFG_KAME_CHARGE "gItemPower.KameCharge", 25, 200, 50
 #define BONUS_CFG_KAME_RANGE "gItemPower.KameRange", 300, 3000, 1000
 #define BONUS_CFG_KAME_WIDTH "gItemPower.KameWidth", 50, 250, 150
