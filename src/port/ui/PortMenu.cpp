@@ -825,6 +825,31 @@ void PortMenu::AddEnhancements() {
                 if (const char* cvar = ItemSelection_CVar(item)) CVarSetInteger(cvar, 0);
             Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
         });
+    constexpr std::pair<ITEMS, const char*> items[] = {
+        { ITEM_BANANA, "Banana" },
+        { ITEM_BANANA_BUNCH, "Banana bunch" },
+        { ITEM_GIANT_BANANA, "Giant banana" },
+        { ITEM_GIANT_GREEN_SHELL, "Giant green shell" },
+        { ITEM_KAMEHAMEHA, "Kamehameha" },
+        { ITEM_BONUS_TRAIN, "Freight train" },
+        { ITEM_BONUS_THWOMP, "Thwomp" },
+        { ITEM_BONUS_BOMB, "Bob-omb" },
+        { ITEM_GREEN_SHELL, "Green shell" },
+        { ITEM_TRIPLE_GREEN_SHELL, "Five green shells" },
+        { ITEM_GREEN_SHELL_SCATTER, "Green shell scatter (10)" },
+        { ITEM_GREEN_SHELL_BURST, "Green shell burst (10)" },
+        { ITEM_RED_SHELL, "Red shell" },
+        { ITEM_TRIPLE_RED_SHELL, "Five red shells" },
+        { ITEM_BLUE_SPINY_SHELL, "Blue shell" },
+        { ITEM_THUNDERBOLT, "Lightning" },
+        { ITEM_FAKE_ITEM_BOX, "Fake item box" },
+        { ITEM_STAR, "Star" },
+        { ITEM_BOO, "Boo" },
+        { ITEM_MUSHROOM, "Mushroom" },
+        { ITEM_DOUBLE_MUSHROOM, "Double mushrooms" },
+        { ITEM_TRIPLE_MUSHROOM, "Triple mushrooms" },
+        { ITEM_SUPER_MUSHROOM, "Golden mushroom duration" },
+    };
     for (const auto& [item, label] : items) {
         AddWidget(path, item == ITEM_SUPER_MUSHROOM ? "Golden mushroom" : label, WIDGET_CVAR_CHECKBOX)
             .CVar(ItemSelection_CVar(item))
