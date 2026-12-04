@@ -31,6 +31,7 @@ void update_actor_green_shell(struct ShellActor* shell) {
     UNUSED f32 pad7;
     UNUSED f32 pad8;
 
+    const bool giant = shell->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS;
     height = shell->pos[0];
     y = shell->pos[1];
     z = shell->pos[2];
@@ -55,7 +56,7 @@ void update_actor_green_shell(struct ShellActor* shell) {
             if ((z < 5.0f) && (z > -5.0f)) {
                 shell->pos[1] = shell->boundingBoxSize + height;
             } else {
-                shell->pos[1] = pad2;
+                shell->pos[1] = pad2 + (giant ? GIANT_GREEN_SHELL_RADIUS : 0.0f);
             }
             if ((player->type & PLAYER_HUMAN) != 0) {
                 controller = &gControllers[shell->playerId];
@@ -74,6 +75,7 @@ void update_actor_green_shell(struct ShellActor* shell) {
                         shell->velocity[1] = somePosVel[1];
                         shell->velocity[2] = somePosVel[2];
                         shell->state = MOVING_SHELL;
+                        if (giant) shell->someTimer = 30;
                         func_800C9060(shell->playerId, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x04));
                         func_800C90F4(shell->playerId,
                                       (player->characterId * 0x10) + SOUND_ARG_LOAD(0x29, 0x00, 0x80, 0x00));
@@ -126,9 +128,10 @@ void update_actor_green_shell(struct ShellActor* shell) {
                 shell->velocity[1] = somePosVel[1];
                 shell->velocity[2] = somePosVel[2];
             } else {
-                somePosVel[0] = sins(shell->rotAngle) * 6.0f;
+                const f32 orbit = giant ? player->boundingBoxSize + shell->boundingBoxSize + 2.0f : 6.0f;
+                somePosVel[0] = sins(shell->rotAngle) * orbit;
                 somePosVel[1] = shell->boundingBoxSize - player->boundingBoxSize;
-                somePosVel[2] = coss(shell->rotAngle) * 6.0f;
+                somePosVel[2] = coss(shell->rotAngle) * orbit;
                 mtxf_translate_vec3f_mat3(somePosVel, player->orientationMatrix);
                 shell->pos[0] = player->pos[0] + somePosVel[0];
                 shell->pos[1] = player->pos[1] + somePosVel[1];
@@ -153,7 +156,7 @@ void update_actor_green_shell(struct ShellActor* shell) {
             shell->pos[0] += shell->velocity[0] * speed;
             shell->pos[1] += shell->velocity[1];
             shell->pos[2] += shell->velocity[2] * speed;
-            actor_terrain_collision(&shell->unk30, 4.0f, shell->pos[0], shell->pos[1], shell->pos[2], somePos2[0],
+            actor_terrain_collision(&shell->unk30, shell->boundingBoxSize, shell->pos[0], shell->pos[1], shell->pos[2], somePos2[0],
                                     somePos2[1], somePos2[2]);
             func_802B4E30((struct Actor*) shell);
             if ((shell->unk30.surfaceDistance[0] < 0.0f) || (shell->unk30.surfaceDistance[1] < 0.0f)) {

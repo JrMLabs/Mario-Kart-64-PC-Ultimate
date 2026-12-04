@@ -322,7 +322,7 @@ enum ITEMS {
     /* 0x10 */ ITEM_GREEN_SHELL_SCATTER,
     /* 0x11 */ ITEM_GREEN_SHELL_BURST,
     /* 0x12 */ ITEM_GIANT_BANANA,
-    /* 0x13 */ ITEM_GIANT_BANANA_BUNCH, // Reserved legacy ID; never awarded.
+    /* 0x13 */ ITEM_GIANT_GREEN_SHELL,
     /* 0x14 */ ITEM_KAMEHAMEHA,
     /* 0x15 */ ITEM_BONUS_TRAIN,
     /* 0x16 */ ITEM_BONUS_THWOMP,

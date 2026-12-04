@@ -70,7 +70,7 @@ uint8_t RandomItemTable::Roll(uint32_t rank, bool excludeLightning, bool special
         if (tripleWeight > 0) {
             for (const uint32_t id : { (uint32_t)ITEM_GREEN_SHELL_SCATTER,
                     (uint32_t)ITEM_GREEN_SHELL_BURST, (uint32_t)ITEM_GIANT_BANANA,
-                    (uint32_t)ITEM_KAMEHAMEHA }) {
+                    (uint32_t)ITEM_GIANT_GREEN_SHELL, (uint32_t)ITEM_KAMEHAMEHA }) {
                 // The new beam uses race tumble physics, not battle balloons.
                 if (id == ITEM_KAMEHAMEHA && gModeSelection == BATTLE) continue;
                 bool present = false;
