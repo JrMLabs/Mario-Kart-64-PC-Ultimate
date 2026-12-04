@@ -4105,6 +4105,7 @@ void render_object_smoke_particles(s32 cameraId) {
         }
     }
     ShellTrails_Render(sp54, cameraId);
+    BonusBomb_RenderExplosion(sp54, cameraId);
 }
 
 UNUSED void func_800557AC() {

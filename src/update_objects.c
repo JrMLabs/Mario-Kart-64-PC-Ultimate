@@ -106,7 +106,8 @@ const char* gItemWindowTLUTs[] = { common_tlut_item_window_none,
                                    common_tlut_item_window_green_shell,
                                    (const char*)sKamehamehaTLUT,
                                    (const char*)sBonusTrainTLUT,
-                                   (const char*)sBonusThwompTLUT };
+                                   (const char*)sBonusThwompTLUT,
+                                   common_tlut_item_window_none };
 
 const char* gItemWindowTextures[] = { common_texture_item_window_none,
                                       common_texture_item_window_banana,
@@ -130,7 +131,8 @@ const char* gItemWindowTextures[] = { common_texture_item_window_none,
                                       common_texture_item_window_green_shell,
                                       (const char*)sKamehamehaTexture,
                                       (const char*)sBonusTrainTexture,
-                                      (const char*)sBonusThwompTexture };
+                                      (const char*)sBonusThwompTexture,
+                                      common_texture_item_window_none };
 
 #include "native_special_item_icons.h"
 
@@ -2388,6 +2390,7 @@ const char* ItemSelection_CVar(s32 item) {
         [ITEM_KAMEHAMEHA] = "gItemEnabled.Kamehameha",
         [ITEM_BONUS_TRAIN] = "gItemEnabled.BonusTrain",
         [ITEM_BONUS_THWOMP] = "gItemEnabled.BonusThwomp",
+        [ITEM_BONUS_BOMB] = "gItemEnabled.BonusBomb",
     };
     return item > ITEM_NONE && item < ITEM_MAX ? cvars[item] : NULL;
 }
@@ -2400,7 +2403,7 @@ bool ItemSelection_IsEnabled(s32 item) {
 static bool item_selection_available(s32 item) {
     if (!ItemSelection_IsEnabled(item)) return false;
     return gModeSelection != BATTLE ||
-        (item != ITEM_KAMEHAMEHA && item != ITEM_BONUS_TRAIN && item != ITEM_BONUS_THWOMP);
+        (item != ITEM_KAMEHAMEHA && item != ITEM_BONUS_TRAIN && item != ITEM_BONUS_THWOMP && item != ITEM_BONUS_BOMB);
 }
 
 // Bounded traversal: all unchecked is a valid configuration.
@@ -2585,6 +2588,7 @@ const char* ItemUse_MultiplierCVar(s32 item) {
         [ITEM_KAMEHAMEHA] = "gItemUse.Kamehameha",
         [ITEM_BONUS_TRAIN] = "gItemUse.BonusTrain",
         [ITEM_BONUS_THWOMP] = "gItemUse.BonusThwomp",
+        [ITEM_BONUS_BOMB] = "gItemUse.BonusBomb",
     };
     return item > ITEM_NONE && item < ITEM_MAX ? cvars[item] : NULL;
 }

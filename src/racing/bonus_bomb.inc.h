@@ -1,0 +1,253 @@
+/* Throwing item based on the original animated ceremony Bob-omb.
+ * The explosion is visual-only after one radial impact; it never creates
+ * collidable actors or consumes the shell/banana budgets. */
+#ifndef BONUS_BOMB_INC_H
+#define BONUS_BOMB_INC_H
+#include "math_util_2.h"
+#include "code_80057C60.h"
+#include "port/interpolation/FrameInterpolation.h"
+#include <assets/textures/common_data.h>
+#include <assets/models/common_data.h>
+
+#define BONUS_BOMB_POOL 24
+#define BONUS_BOMB_FUSE 180
+#define BONUS_BOMB_EFFECT 72
+#define BONUS_BOMB_ARM 12
+typedef struct {
+    s32 phase; // 0 free, 1 live, 2 exploded
+    s32 age;
+    s32 owner;
+    f32 radius;
+    Vec3f pos;
+    Vec3f vel;
+    struct Collision collision;
+} BonusBomb;
+static BonusBomb sBonusBombs[BONUS_BOMB_POOL];
+static Vec3f sBombAudioVelocity = {0.0f,0.0f,0.0f};
+
+static void bonus_bombs_reset(void) {
+    for (s32 i=0;i<BONUS_BOMB_POOL;++i)
+        if (sBonusBombs[i].phase == 2)
+            func_800C99E0(sBonusBombs[i].pos, SOUND_ACTION_EXPLOSION);
+    memset(sBonusBombs,0,sizeof(sBonusBombs));
+}
+
+static bool bonus_bomb_racer(s32 id) {
+    const Player* p=&gPlayers[id];
+    return (p->type & PLAYER_EXISTS) &&
+        !(p->type & (PLAYER_START_SEQUENCE | PLAYER_CINEMATIC_MODE | PLAYER_INVISIBLE_OR_BOMB)) &&
+        !(p->lakituProps & (HELD_BY_LAKITU | LAKITU_SCENE)) && !LocalMP_IsFinished(id);
+}
+
+static bool start_bonus_bomb(Player* p, const struct Controller* c) {
+    if (!ItemRules_Active() || gModeSelection == BATTLE) return false;
+    s32 slot=0;
+    while (slot<BONUS_BOMB_POOL && sBonusBombs[slot].phase) ++slot;
+    if (slot==BONUS_BOMB_POOL) return false;
+    BonusBomb* b=&sBonusBombs[slot];
+    memset(b,0,sizeof(*b));
+    b->phase=1;
+    b->owner=p-gPlayerOne;
+    b->radius=(f32)CLAMP(CVarGetInteger(CVAR_BONUS_BOMB_RADIUS,BONUS_BOMB_RADIUS_DEFAULT),
+                         BONUS_BOMB_RADIUS_MIN,BONUS_BOMB_RADIUS_MAX);
+    const bool rear=c->rawStickY < THROW_SHELL_BACKWARDS;
+    const s16 heading=(s16)(p->rotation[1]+p->unk_0C0+(rear?0x8000:0));
+    const f32 launch=rear?5.0f:MAX(6.5f,p->speed+3.0f);
+    Vec3f offset={0.0f,0.0f,p->boundingBoxSize+6.0f};
+    Vec3f forward={0.0f,0.0f,launch};
+    func_802B64C4(offset,heading);
+    func_802B64C4(forward,heading);
+    b->pos[0]=p->pos[0]+offset[0];
+    b->pos[1]=p->pos[1]+2.0f;
+    b->pos[2]=p->pos[2]+offset[2];
+    b->vel[0]=forward[0]; b->vel[1]=3.4f; b->vel[2]=forward[2];
+    copy_collision(&p->collision,&b->collision);
+    Vec3f source={p->pos[0],p->pos[1]+2.0f,p->pos[2]};
+    if (kame_wall_blocked(&b->collision,source,b->pos)) {
+        b->pos[0]=source[0]; b->pos[2]=source[2];
+        b->vel[0]=b->vel[2]=0.0f;
+    }
+    func_800C9060((u8)b->owner,SOUND_ARG_LOAD(0x19,0x00,0x80,0x04));
+    return true;
+}
+
+static void bonus_bomb_explode(BonusBomb* b) {
+    b->phase=2;
+    b->age=0;
+    b->vel[0]=b->vel[1]=b->vel[2]=0.0f;
+    func_800C98B8(b->pos,sBombAudioVelocity,SOUND_ACTION_EXPLOSION);
+    const s32 count=MIN(NUM_RACERS,LocalMP_RacerCount());
+    for (s32 id=0;id<count;++id) {
+        if (!bonus_bomb_racer(id)) continue;
+        Player* p=&gPlayers[id];
+        if (p->effects & (STAR_EFFECT | BOO_EFFECT)) continue;
+        const f32 dx=p->pos[0]-b->pos[0], dy=p->pos[1]-b->pos[1], dz=p->pos[2]-b->pos[2];
+        const f32 distance=sqrtf(dx*dx+dz*dz);
+        if (distance > b->radius+p->boundingBoxSize || fabsf(dy) > b->radius*0.45f+p->boundingBoxSize) continue;
+        struct Collision probe=b->collision;
+        Vec3f target={p->pos[0],p->pos[1],p->pos[2]};
+        if (kame_wall_blocked(&probe,b->pos,target)) continue;
+        const f32 fx=distance>0.01f?dx/distance:0.0f;
+        const f32 fz=distance>0.01f?dz/distance:0.0f;
+        bonus_train_style_impact(p,(s8)id,fx,fz);
+    }
+}
+
+static void update_bonus_bombs(void) {
+    if (!ItemRules_Active() || gModeSelection==BATTLE) {
+        bonus_bombs_reset();
+        return;
+    }
+    for (s32 i=0;i<BONUS_BOMB_POOL;++i) {
+        BonusBomb* b=&sBonusBombs[i];
+        if (!b->phase) continue;
+        ++b->age;
+        if (b->phase==2) {
+            if (b->age>=BONUS_BOMB_EFFECT) {
+                func_800C99E0(b->pos,SOUND_ACTION_EXPLOSION);
+                b->phase=0;
+            }
+            continue;
+        }
+        Vec3f next={b->pos[0]+b->vel[0],b->pos[1]+b->vel[1],b->pos[2]+b->vel[2]};
+        if (kame_wall_blocked(&b->collision,b->pos,next)) {
+            next[0]=b->pos[0]; next[2]=b->pos[2];
+            b->vel[0]*=-0.25f; b->vel[2]*=-0.25f;
+        }
+        b->vel[1]=MAX(-8.0f,b->vel[1]-0.24f);
+        check_bounding_collision(&b->collision,3.0f,next[0],next[1],next[2]);
+        if (b->vel[1]<=0.0f && b->collision.unk34 && b->collision.surfaceDistance[2]<=0.0f) {
+            const f32 correction=-b->collision.surfaceDistance[2];
+            for (s32 axis=0;axis<3;++axis) next[axis]+=b->collision.orientationVector[axis]*correction;
+            b->vel[1]=fabsf(b->vel[1])>1.3f?-b->vel[1]*0.30f:0.0f;
+            b->vel[0]*=0.70f; b->vel[2]*=0.70f;
+        }
+        for (s32 axis=0;axis<3;++axis) b->pos[axis]=next[axis];
+        bool hit=b->age>=BONUS_BOMB_FUSE;
+        if (b->age>=BONUS_BOMB_ARM && !hit) {
+            for (s32 id=0;id<MIN(NUM_RACERS,LocalMP_RacerCount());++id) {
+                if (id==b->owner || !bonus_bomb_racer(id)) continue;
+                Player* p=&gPlayers[id];
+                const f32 dx=p->pos[0]-b->pos[0], dy=p->pos[1]-b->pos[1], dz=p->pos[2]-b->pos[2];
+                const f32 r=p->boundingBoxSize+5.0f;
+                if (dx*dx+dy*dy+dz*dz<r*r) { hit=true; break; }
+            }
+        }
+        if (hit) bonus_bomb_explode(b);
+    }
+}
+
+static bool bonus_bomb_visible(const BonusBomb* b, Camera* camera) {
+    const f32 dx=b->pos[0]-camera->pos[0], dz=b->pos[2]-camera->pos[2];
+    return dx*dx+dz*dz<1600000.0f;
+}
+
+void BonusBomb_Render(Camera* camera,s32 cameraId) {
+    if (!ItemRules_Active()) return;
+    for (s32 i=0;i<BONUS_BOMB_POOL;++i) {
+        BonusBomb* b=&sBonusBombs[i];
+        if (b->phase!=1 || !bonus_bomb_visible(b,camera)) continue;
+        if (gMatrixHudCount>=MTX_HUD_POOL_SIZE_MAX-2) return;
+        Vec3f pos={b->pos[0],b->pos[1]+1.0f,b->pos[2]};
+        Vec3su rot={0,(u16)func_800418AC(pos[0],pos[2],camera->pos),0x8000};
+        FrameInterpolation_RecordOpenChild("bonus_bomb",(uintptr_t)((i<<8)|cameraId));
+        gDPPipeSync(gDisplayListHead++);
+        gSPDisplayList(gDisplayListHead++,(Gfx*)D_0D007E98);
+        gDPSetTextureLUT(gDisplayListHead++,G_TT_RGBA16);
+        gSPTexture(gDisplayListHead++,0xFFFF,0xFFFF,0,G_TX_RENDERTILE,G_ON);
+        func_8004B310(255);
+        gDPLoadTLUT_pal256(gDisplayListHead++,common_tlut_bomb);
+        rsp_load_texture((u8*)common_texture_bomb[(b->age/4)%4],32,32);
+        func_800431B0(pos,rot,0.34f,(Vtx*)D_0D005AE0);
+        gDPPipeSync(gDisplayListHead++);
+        gSPDisplayList(gDisplayListHead++,(Gfx*)D_0D007B00);
+        gDPSetTextureLUT(gDisplayListHead++,G_TT_NONE);
+        FrameInterpolation_RecordCloseChild();
+    }
+}
+
+static void bonus_bomb_puff(Camera* camera,Vec3f pos,f32 scale,s32 alpha,
+                            s32 pr,s32 pg,s32 pb,s32 er,s32 eg,s32 eb,uintptr_t tag) {
+    if (gMatrixHudCount>=MTX_HUD_POOL_SIZE_MAX || alpha<=0) return;
+    Vec3su rot={0,(u16)func_800418AC(pos[0],pos[2],camera->pos),0x8000};
+    FrameInterpolation_RecordOpenChild("bonus_bomb_fx",tag);
+    set_color_render(pr,pg,pb,er,eg,eb,CLAMP(alpha,0,255));
+    func_800431B0(pos,rot,scale,(Vtx*)D_0D005AE0);
+    FrameInterpolation_RecordCloseChild();
+}
+
+// The shared native smoke pass already has a depth-tested translucent
+// intensity-texture pipeline. Render fire and smoke with the original
+// soft-edged textures, then native sparks on top; no custom archive needed.
+void BonusBomb_RenderExplosion(Camera* camera,s32 cameraId) {
+    if (!ItemRules_Active()) return;
+    bool sparks=false;
+    s32 budget=192;
+    for (s32 i=0;i<BONUS_BOMB_POOL && budget>0;++i) {
+        BonusBomb* b=&sBonusBombs[i];
+        if (b->phase!=2 || !bonus_bomb_visible(b,camera)) continue;
+        const f32 age=(f32)b->age;
+        const f32 reach=b->radius;
+        const uintptr_t base=(uintptr_t)((i<<16)|(cameraId<<8));
+        if (age<28.0f) {
+            // White/yellow core followed by six orange lobes expanding outward.
+            const f32 p=MIN(1.0f,(age+1.0f)/14.0f);
+            const s32 alpha=(s32)(255.0f*MAX(0.0f,1.0f-age/28.0f));
+            Vec3f center={b->pos[0],b->pos[1]+reach*0.22f*p,b->pos[2]};
+            bonus_bomb_puff(camera,center,reach*(0.012f+0.026f*p),alpha,
+                255,255,190,255,85,0,base);
+            --budget;
+            for (s32 j=0;j<6 && budget>0;++j) {
+                const s16 yaw=(s16)(j*65536/6+i*941);
+                Vec3f pos={b->pos[0]+sins(yaw)*reach*0.48f*p,
+                           b->pos[1]+reach*(0.12f+0.11f*(j%3))*p,
+                           b->pos[2]+coss(yaw)*reach*0.48f*p};
+                bonus_bomb_puff(camera,pos,reach*(0.010f+0.014f*p),alpha,
+                    255,211,70,230,38,0,base+1+j);
+                --budget;
+            }
+            // Short-lived ring at the edge of the growing blast.
+            if (age<18.0f) for (s32 j=0;j<10 && budget>0;++j) {
+                const s16 yaw=(s16)(j*65536/10);
+                const f32 r=reach*MIN(1.0f,(age+1.0f)/10.0f);
+                Vec3f pos={b->pos[0]+sins(yaw)*r,b->pos[1]+2.0f,b->pos[2]+coss(yaw)*r};
+                bonus_bomb_puff(camera,pos,reach*0.008f,(s32)(170*(1-age/18)),
+                    255,235,130,255,110,15,base+16+j);
+                --budget;
+            }
+        }
+        if (age>=10.0f) {
+            const f32 p=CLAMP((age-10.0f)/62.0f,0.0f,1.0f);
+            const s32 alpha=(s32)(190.0f*MIN(1.0f,(age-10.0f)/10.0f)*(1.0f-p));
+            for (s32 j=0;j<6 && budget>0;++j) {
+                const s16 yaw=(s16)(j*65536/6+i*1877);
+                const f32 r=reach*(0.27f+0.38f*p);
+                Vec3f pos={b->pos[0]+sins(yaw)*r,
+                           b->pos[1]+reach*(0.22f+0.65f*p+0.07f*(j%3)),
+                           b->pos[2]+coss(yaw)*r};
+                bonus_bomb_puff(camera,pos,reach*(0.014f+0.010f*p),alpha,
+                    145,135,125,43,38,36,base+32+j);
+                --budget;
+            }
+        }
+        if (age<25.0f) sparks=true;
+    }
+    if (!sparks || budget<=0) return;
+    load_texture_block_i8_nomirror((u8*)common_texture_particle_spark[0],32,32);
+    for (s32 i=0;i<BONUS_BOMB_POOL && budget>0;++i) {
+        BonusBomb* b=&sBonusBombs[i];
+        if (b->phase!=2 || b->age>=25 || !bonus_bomb_visible(b,camera)) continue;
+        const f32 p=(b->age+1)/25.0f;
+        for (s32 j=0;j<8 && budget>0;++j) {
+            const s16 yaw=(s16)(j*8192+i*1613);
+            const f32 r=b->radius*(0.15f+0.9f*p);
+            Vec3f pos={b->pos[0]+sins(yaw)*r,
+                       b->pos[1]+b->radius*(0.15f+0.6f*p*(1.0f-p)*4.0f),
+                       b->pos[2]+coss(yaw)*r};
+            bonus_bomb_puff(camera,pos,0.25f+0.25f*(1.0f-p),(s32)(255*(1.0f-p)),
+                255,255,180,255,80,0,(uintptr_t)((i<<16)|(cameraId<<8)|48|j));
+            --budget;
+        }
+    }
+}
+#endif
