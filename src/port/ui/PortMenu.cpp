@@ -673,6 +673,7 @@ void PortMenu::AddEnhancements() {
         { ITEM_KAMEHAMEHA, "Kamehameha" },
         { ITEM_BONUS_TRAIN, "Freight train" },
         { ITEM_BONUS_THWOMP, "Thwomp" },
+        { ITEM_BONUS_BOMB, "Bob-omb" },
         { ITEM_GREEN_SHELL, "Green shell" },
         { ITEM_TRIPLE_GREEN_SHELL, "Five green shells" },
         { ITEM_GREEN_SHELL_SCATTER, "Green shell scatter (10)" },
@@ -738,6 +739,11 @@ void PortMenu::AddEnhancements() {
         .CVar(CVAR_DEADLY_RED_SHELLS)
         .Options(CheckboxOptions().DefaultValue(true)
             .Tooltip("Red shells can chase airborne racers and restart a low or high tumble on every hit. Star and Boo still protect. Race modes only."));
+    AddWidget(path, "Bob-omb blast radius: %d", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_BONUS_BOMB_RADIUS)
+        .Options(IntSliderOptions().Min(BONUS_BOMB_RADIUS_MIN).Max(BONUS_BOMB_RADIUS_MAX)
+            .Step(5).DefaultValue(BONUS_BOMB_RADIUS_DEFAULT)
+            .Tooltip("Radius of the Bob-omb explosion. All unprotected racers within it may be hit."));
     AddWidget(path, "Giant banana burst: %d", WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_GIANT_BANANA_BURST)
         .Options(IntSliderOptions().Min(GIANT_BANANA_BURST_MIN).Max(GIANT_BANANA_BURST_MAX)

@@ -33,6 +33,10 @@ void RenderBonusTrainCar(Camera* camera, Vec3f pos, s16 yaw, s16 pitch, bool eng
 #define GIANT_BANANA_BURST_MIN 10
 #define GIANT_BANANA_BURST_MAX 100
 #define GIANT_BANANA_BURST_DEFAULT 15
+#define CVAR_BONUS_BOMB_RADIUS "gItemPower.BonusBombRadius"
+#define BONUS_BOMB_RADIUS_MIN 25
+#define BONUS_BOMB_RADIUS_MAX 120
+#define BONUS_BOMB_RADIUS_DEFAULT 60
 // Original model spans x/z +/-4 and starts at y=-3.
 #define GIANT_BANANA_MODEL_RADIUS (4.0f * GIANT_BANANA_SCALE)
 #define GIANT_BANANA_RENDER_LIFT (3.0f * (GIANT_BANANA_SCALE - 1.0f))

@@ -2737,6 +2737,7 @@ void render_course_actors(ScreenContext* screen) {
     Kamehameha_Render();
     BonusTrain_Render(camera);
     BonusThwomp_Render(camera);
+    BonusBomb_Render(camera, (s32)(camera - cameras));
 }
 
 void update_course_actors(void) {

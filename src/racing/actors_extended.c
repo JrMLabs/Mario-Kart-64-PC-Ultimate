@@ -855,8 +855,10 @@ static void bonus_train_style_impact(Player* target, s8 playerId, f32 fx, f32 fz
 #include "kamehameha.inc.h"
 #include "bonus_train.inc.h"
 #include "bonus_thwomp.inc.h"
+#include "bonus_bomb.inc.h"
 
 void SpecialShell_Reset(void) {
+    bonus_bombs_reset();
     KameAudio_StopAll();
     memset(sKame, 0, sizeof(sKame));
     for (s32 i = 0; i < MAX_HUMAN_PLAYERS; ++i)
@@ -961,6 +963,10 @@ void player_use_item(Player* player) {
     s32 playerId = player - gPlayerOne;
 
     switch (player->currentItemCopy) {
+        case ITEM_BONUS_BOMB:
+            if (playerId >= 0 && playerId < MAX_HUMAN_PLAYERS && start_bonus_bomb(player, &gControllers[playerId]))
+                ItemUse_Consume(playerId);
+            return;
         case ITEM_BONUS_THWOMP:
             if (start_bonus_thwomp(player)) ItemUse_Consume(playerId);
             return;
@@ -1055,6 +1061,7 @@ void check_player_use_item(void) {
     BananaOptions_EnforceLimit();
     update_bonus_trains();
     update_bonus_thwomps();
+    update_bonus_bombs();
     const s32 humanCount = LocalMP_IsActive() ? LocalMP_Count() : 4;
     for (player = &gPlayers[0], loopController = &gControllers[0], target = &gControllers[humanCount]; loopController != target;
          player++, loopController++) {

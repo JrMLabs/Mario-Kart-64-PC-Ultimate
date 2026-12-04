@@ -11,8 +11,8 @@ typedef struct {
     u8 mask[SI_PIXELS];
     s32 x, y, w, h;
 } NativeItemArt;
-static ALIGNED16 u8 sNativeSpecialTex[6][SI_PIXELS];
-static ALIGNED16 u8 sNativeSpecialPal[6][512];
+static ALIGNED16 u8 sNativeSpecialTex[7][SI_PIXELS];
+static ALIGNED16 u8 sNativeSpecialPal[7][512];
 static bool sNativeSpecialAttempted;
 
 static u16 si_color(const u8* pal, u8 index) {
@@ -129,6 +129,28 @@ static void si_encode(s32 slot,const u16* dst) {
         sNativeSpecialTex[slot][i]=(u8)j;
     }
 }
+static void si_bomb(u16* dst) {
+    // The original ceremony Bob-omb is a 32x32 CI8 sprite, unlike 40x32 item HUD images.
+    const u8* tex = (const u8*)LOAD_ASSET(common_texture_bomb_1);
+    const u8* pal = (const u8*)LOAD_ASSET(common_tlut_bomb);
+    if (tex && pal && ResourceGetTexWidthByName(common_texture_bomb_1) == 32 &&
+        ResourceGetTexHeightByName(common_texture_bomb_1) == 32) {
+        for (s32 y=0;y<26;++y) for (s32 x=0;x<26;++x) {
+            u16 color = si_color(pal, tex[(y*32/26)*32+x*32/26]);
+            if (color & 1) si_pixel(dst,7+x,3+y,color);
+        }
+    } else {
+        // Readable fallback when an archive lacks the original texture.
+        for (s32 y=5;y<21;++y) for (s32 x=5;x<27;++x) {
+            const s32 dx=x-16, dy=y-14;
+            if (dx*dx+dy*dy<80) si_pixel(dst,x+4,y+3,0x2109);
+        }
+        si_rect(dst,17,13,2,5,0xFFFF);
+        si_rect(dst,23,13,2,5,0xFFFF);
+        si_rect(dst,20,5,2,4,0xB4C1);
+        si_rect(dst,22,4,3,2,0xFFC1);
+    }
+}
 static void ItemIcons_InitNative(void) {
     if(sNativeSpecialAttempted) return;
     sNativeSpecialAttempted=true;
@@ -137,10 +159,10 @@ static void ItemIcons_InitNative(void) {
        !si_read(common_texture_item_window_green_shell,common_tlut_item_window_green_shell,&green,&blank) ||
        !si_read(common_texture_item_window_red_shell,common_tlut_item_window_red_shell,&red,&blank) ||
        !si_read(common_texture_item_window_banana,common_tlut_item_window_banana,&banana,&blank)) return;
-    static const s32 ids[6]={ITEM_TRIPLE_GREEN_SHELL,ITEM_TRIPLE_RED_SHELL,ITEM_GREEN_SHELL_SCATTER,
-        ITEM_GREEN_SHELL_BURST,ITEM_GIANT_BANANA,ITEM_GIANT_GREEN_SHELL};
+    static const s32 ids[7]={ITEM_TRIPLE_GREEN_SHELL,ITEM_TRIPLE_RED_SHELL,ITEM_GREEN_SHELL_SCATTER,
+        ITEM_GREEN_SHELL_BURST,ITEM_GIANT_BANANA,ITEM_GIANT_GREEN_SHELL,ITEM_BONUS_BOMB};
     u16 dst[SI_PIXELS];
-    for(s32 slot=0;slot<6;++slot) {
+    for(s32 slot=0;slot<7;++slot) {
         memcpy(dst,blank.color,sizeof(dst));
         if(slot<2) {
             const NativeItemArt* shell=slot==0?&green:&red;
@@ -159,8 +181,10 @@ static void ItemIcons_InitNative(void) {
             si_badge(dst,29,23,true);
         } else if(slot==4) {
             si_stamp(dst,&banana,3,3,34,26);
-        } else {
+        } else if (slot == 5) {
             si_stamp(dst,&green,3,3,34,26);
+        } else {
+            si_bomb(dst);
         }
         if (slot == 4 || slot == 5) si_special(dst);
         si_encode(slot,dst);

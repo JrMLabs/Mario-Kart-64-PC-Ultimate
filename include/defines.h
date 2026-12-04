@@ -326,7 +326,8 @@ enum ITEMS {
     /* 0x14 */ ITEM_KAMEHAMEHA,
     /* 0x15 */ ITEM_BONUS_TRAIN,
     /* 0x16 */ ITEM_BONUS_THWOMP,
-    /* 0x17 */ ITEM_MAX,
+    /* 0x17 */ ITEM_BONUS_BOMB,
+    /* 0x18 */ ITEM_MAX,
 };
 
 enum CPU_BEHAVIOURS {
