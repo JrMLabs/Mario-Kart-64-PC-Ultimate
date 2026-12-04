@@ -747,6 +747,11 @@ void PortMenu::AddEnhancements() {
         .CVar(CVAR_DEADLY_RED_SHELLS)
         .Options(CheckboxOptions().DefaultValue(true)
             .Tooltip("Red shells can chase airborne racers and restart a low or high tumble on every hit. Star and Boo still protect. Race modes only."));
+    AddWidget(path, "Giant banana burst: %d", WIDGET_CVAR_SLIDER_INT)
+        .CVar(CVAR_GIANT_BANANA_BURST)
+        .Options(IntSliderOptions().Min(GIANT_BANANA_BURST_MIN).Max(GIANT_BANANA_BURST_MAX)
+            .Step(1).DefaultValue(GIANT_BANANA_BURST_DEFAULT)
+            .Tooltip("Number of normal bananas scattered when a giant banana is hit. The ground banana limit still applies."));
     AddWidget(path, "Maximum bananas on track: %d", WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_BANANA_LIMIT)
         .Options(IntSliderOptions().Min(BANANA_LIMIT_MIN).Max(BANANA_LIMIT_MAX).DefaultValue(BANANA_LIMIT_DEFAULT)
