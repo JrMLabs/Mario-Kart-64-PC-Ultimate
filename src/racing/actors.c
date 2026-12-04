@@ -2449,7 +2449,7 @@ void render_item_boxes(ScreenContext* arg0) {
 
 // Shell trails use the native smoke pass, not the shared particle pool.
 // Keep independent position histories so bursts and guided shells also work.
-#define SHELL_TRAIL_SAMPLES 6
+#define SHELL_TRAIL_SAMPLES 7
 typedef struct {
     bool active;
     size_t actorIndex;
@@ -2486,7 +2486,7 @@ static bool shell_trail_is_flying(const struct Actor* actor) {
 // the lower part of its enlarged sprite as well.
 static f32 shell_trail_height(const struct Actor* actor) {
     const bool giant = actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS;
-    return actor->pos[1] - actor->boundingBoxSize + 1.0f + (giant ? GIANT_GREEN_SHELL_SCALE : 0.5f);
+    return actor->pos[1] - actor->boundingBoxSize + (giant ? 1.0f + 0.5f * GIANT_GREEN_SHELL_SCALE : 0.0f);
 }
 
 static void shell_trails_tick(void) {
@@ -2542,7 +2542,7 @@ void ShellTrails_Render(Camera* camera, s32 cameraId) {
     // Give each visible shell its closest puff first, then extend the trails.
     // Bound the extra rendering cost on split-screen and large shell bursts.
     s32 drawn = 0;
-    for (s32 k = 1; k < SHELL_TRAIL_SAMPLES; ++k) {
+    for (s32 k = 2; k < SHELL_TRAIL_SAMPLES; ++k) {
         for (s32 j = 0; j < SHELL_LIMIT_MAX; ++j) {
             ShellTrail* t = &sShellTrails[j];
             if (!t->active || t->actorIndex >= actorCount || t->count <= k) continue;
@@ -2553,16 +2553,9 @@ void ShellTrails_Render(Camera* camera, s32 cameraId) {
             if (gMatrixHudCount >= MTX_HUD_POOL_SIZE_MAX || drawn >= 192) return;
             Vec3f puff = {t->points[k][0], t->points[k][1], t->points[k][2]};
             const bool giant = actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS;
-            // Close the visible gap at the first puff on ordinary shells;
-            // retain the wider clearance for the giant shell.
-            if (k == 1 && !giant) {
-                puff[0] = actor->pos[0] + (puff[0] - actor->pos[0]) * 0.75f;
-                puff[1] = shell_trail_height(actor) + (puff[1] - shell_trail_height(actor)) * 0.75f;
-                puff[2] = actor->pos[2] + (puff[2] - actor->pos[2]) * 0.75f;
-            }
             Vec3su orientation = {0, 0, 0x8000};
             orientation[1] = func_800418AC(puff[0], puff[2], camera->pos);
-            const s32 alpha = 245 - k * 32;
+            const s32 alpha = 245 - (k - 1) * 32;
             FrameInterpolation_RecordOpenChild("shell_trail",
                 (uintptr_t)((t->actorIndex << 8) | ((size_t)cameraId << 3) | k));
             if (t->actorType == ACTOR_GREEN_SHELL) {
@@ -2572,7 +2565,7 @@ void ShellTrails_Render(Camera* camera, s32 cameraId) {
                 set_color_render(0xE6, 0xFF, 0xFF, 0x00, 0x00, 0xFF, alpha);
             }
             const f32 trailScale = giant ? GIANT_GREEN_SHELL_SCALE * 0.625f : 1.0f;
-            func_800431B0(puff, orientation, (0.52f + 0.035f * k) * trailScale, (Vtx*)D_0D005AE0);
+            func_800431B0(puff, orientation, (0.52f + 0.035f * (k - 1)) * trailScale, (Vtx*)D_0D005AE0);
             FrameInterpolation_RecordCloseChild();
             ++drawn;
         }
