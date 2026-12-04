@@ -98,14 +98,13 @@ static void si_encode(s32 slot,const u16* dst) {
 static void ItemIcons_InitNative(void) {
     if(sNativeSpecialAttempted) return;
     sNativeSpecialAttempted=true;
-    static NativeItemArt blank,green,red,banana,bunch;
+    static NativeItemArt blank,green,red,banana;
     if(!si_read(common_texture_item_window_none,common_tlut_item_window_none,&blank,NULL) ||
        !si_read(common_texture_item_window_green_shell,common_tlut_item_window_green_shell,&green,&blank) ||
        !si_read(common_texture_item_window_red_shell,common_tlut_item_window_red_shell,&red,&blank) ||
-       !si_read(common_texture_item_window_banana,common_tlut_item_window_banana,&banana,&blank) ||
-       !si_read(common_texture_item_window_banana_bunch,common_tlut_item_window_banana_bunch,&bunch,&blank)) return;
+       !si_read(common_texture_item_window_banana,common_tlut_item_window_banana,&banana,&blank)) return;
     static const s32 ids[6]={ITEM_TRIPLE_GREEN_SHELL,ITEM_TRIPLE_RED_SHELL,ITEM_GREEN_SHELL_SCATTER,
-        ITEM_GREEN_SHELL_BURST,ITEM_GIANT_BANANA,ITEM_GIANT_BANANA_BUNCH};
+        ITEM_GREEN_SHELL_BURST,ITEM_GIANT_BANANA,ITEM_GIANT_GREEN_SHELL};
     u16 dst[SI_PIXELS];
     for(s32 slot=0;slot<6;++slot) {
         memcpy(dst,blank.color,sizeof(dst));
@@ -127,8 +126,7 @@ static void ItemIcons_InitNative(void) {
         } else if(slot==4) {
             si_stamp(dst,&banana,3,3,34,26);
         } else {
-            si_stamp(dst,&bunch,3,3,33,26);
-            si_badge(dst,32,23,false);
+            si_stamp(dst,&green,3,3,34,26);
         }
         si_encode(slot,dst);
         gItemWindowTextures[ids[slot]]=(const char*)sNativeSpecialTex[slot];

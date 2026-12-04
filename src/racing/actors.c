@@ -82,6 +82,8 @@ f32 ShellOptions_Speed(s16 type) {
 }
 
 static bool shell_has_been_fired(const struct Actor* actor) {
+    // Do not evict a giant shell before its five impacts.
+    if (actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS) return false;
     if (actor->type == ACTOR_GREEN_SHELL) return actor->state == MOVING_SHELL;
     return actor->state == MOVING_SHELL || actor->state == RED_SHELL_LOCK_ON ||
            actor->state == TRIPLE_GREEN_SHELL || actor->state == GREEN_SHELL_HIT_A_RACER ||
@@ -770,8 +772,17 @@ void render_actor_shell(Camera* camera, Mat4 matrix, struct ShellActor* shell) {
     matrix[3][1] = (shell->pos[1] - shell->boundingBoxSize) + 1.0f;
     matrix[3][2] = shell->pos[2];
 
-    maxObjectsReached = render_set_position(matrix, 0) == 0;
+    Mat4 giantMatrix;
+    const bool giant = shell->type == ACTOR_GREEN_SHELL && shell->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS;
+    if (giant) {
+        for (s32 row = 0; row < 4; ++row)
+            for (s32 col = 0; col < 4; ++col)
+                giantMatrix[row][col] = matrix[row][col];
+        mtxf_scale(giantMatrix, GIANT_GREEN_SHELL_SCALE);
+    }
+    maxObjectsReached = render_set_position(giant ? giantMatrix : matrix, 0) == 0;
     if (maxObjectsReached) {
+        FrameInterpolation_RecordCloseChild();
         return;
     }
 
@@ -1674,7 +1685,7 @@ bool query_collision_player_vs_actor_item(Player* player, struct Actor* arg1) {
     }
     dist = (xDist * xDist) + (yDist * yDist) + (zDist * zDist);
     // Guided red shells can land exactly at the target centre: a genuine overlap.
-    if (dist < 0.1f && !(arg1->type == ACTOR_RED_SHELL &&
+    if (dist < 0.1f && !(arg1->type == ACTOR_GREEN_SHELL && arg1->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS) && !(arg1->type == ACTOR_RED_SHELL &&
         (((const struct ShellActor*)arg1)->guidedPath >= 0 || ShellOptions_DeadlyRed()) && arg1->state == RED_SHELL_LOCK_ON)) {
         return NO_COLLISION;
     }
@@ -1914,6 +1925,8 @@ void play_sound_on_destructible_actor_collision(struct Actor* arg0, struct Actor
 #define GIANT_BANANA_BURST_PENDING 61
 
 static void destroy_colliding_item(struct Actor* actor) {
+    // Item collisions cannot consume a giant shell's player-hit budget.
+    if (actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS) return;
     if (actor->type == ACTOR_BANANA && actor->boundingBoxSize >= GIANT_BANANA_RADIUS &&
         (actor->flags & 0x4000) &&
         (actor->state == HELD_BANANA || actor->state == DROPPED_BANANA ||
@@ -2041,6 +2054,30 @@ void evaluate_collision_between_player_actor(Player* player, struct Actor* actor
             destroy_colliding_item(actor);
             break;
         case ACTOR_GREEN_SHELL:
+            if (actor->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS) {
+                struct ShellActor* giant = (struct ShellActor*)actor;
+                // Normal tumble immunity plus explicit Star/Boo protection.
+                if (giant->state == GREEN_SHELL_HIT_A_RACER ||
+                    (player->effects & (0x80000400 | STAR_EFFECT | BOO_EFFECT)) ||
+                    (player->triggers & LOW_TUMBLE_TRIGGER) ||
+                    (player->type & (PLAYER_CINEMATIC_MODE | PLAYER_INVISIBLE_OR_BOMB)) ||
+                    (player->lakituProps & (HELD_BY_LAKITU | LAKITU_SCENE))) break;
+                temp_v1 = giant->playerId;
+                if (temp_lo == temp_v1 && (giant->state != MOVING_SHELL || (actor->flags & 0x1000))) break;
+                if (query_collision_player_vs_actor_item(player, actor) != COLLISION) break;
+                // Double both the original green-shell launch and tumble cycles.
+                player->triggers &= ~(HIGH_TUMBLE_TRIGGER | VERTICAL_TUMBLE_TRIGGER);
+                func_8008C528(player, (s8)temp_lo);
+                player->kartHopVelocity *= 2.0f;
+                player->unk_236 *= 2;
+                func_800C98B8(player->pos, player->velocity, SOUND_ARG_LOAD(0x19, 0x01, 0x80, 0x10));
+                owner = &gPlayers[temp_v1];
+                if ((owner->type & PLAYER_HUMAN) && temp_lo != temp_v1)
+                    func_800C90F4(temp_v1, (owner->characterId * 0x10) + SOUND_ARG_LOAD(0x29, 0x00, 0x80, 0x06));
+                giant->shellId -= 1.0f;
+                if (giant->shellId <= 0.0f) destroy_destructable_actor(actor);
+                break;
+            }
             if (player->effects & 0x80000400) {
                 break;
             }
@@ -2508,7 +2545,8 @@ void ShellTrails_Render(Camera* camera, s32 cameraId) {
                 // Preserve the original blue-white red-shell smoke.
                 set_color_render(0xE6, 0xFF, 0xFF, 0x00, 0x00, 0xFF, alpha);
             }
-            func_800431B0(t->points[k], orientation, 0.52f + 0.035f * k, D_0D005AE0);
+            const f32 trailScale = actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_RADIUS ? 2.5f : 1.0f;
+            func_800431B0(t->points[k], orientation, (0.52f + 0.035f * k) * trailScale, D_0D005AE0);
             FrameInterpolation_RecordCloseChild();
             ++drawn;
         }

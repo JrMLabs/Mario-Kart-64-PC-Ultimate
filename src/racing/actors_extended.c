@@ -522,10 +522,11 @@ s32 use_green_shell_item(Player* player) {
     s16 actorIndex;
     struct ShellActor* shell;
 
+    const bool giant = player->currentItemCopy == ITEM_GIANT_GREEN_SHELL;
     // place behind player
     startingPos[0] = 0.0f;
     startingPos[1] = -player->boundingBoxSize;
-    startingPos[2] = player->boundingBoxSize - 4.0f;
+    startingPos[2] = giant ? -(player->boundingBoxSize + GIANT_GREEN_SHELL_RADIUS + 2.0f) : player->boundingBoxSize - 4.0f;
 
     // rotate to match player orientation
     mtxf_translate_vec3f_mat3(startingPos, player->orientationMatrix);
@@ -542,6 +543,11 @@ s32 use_green_shell_item(Player* player) {
     }
 
     shell = (struct ShellActor*) GET_ACTOR(actorIndex);
+    if (giant) {
+        shell->boundingBoxSize = GIANT_GREEN_SHELL_RADIUS;
+        shell->shellId = GIANT_GREEN_SHELL_HITS;
+        shell->pos[1] += GIANT_GREEN_SHELL_RADIUS;
+    }
     startingPos[0] = player->pos[0];
     startingPos[1] = player->pos[1];
     startingPos[2] = player->pos[2];
@@ -789,7 +795,7 @@ s32 use_banana_item(Player* player) {
     }
     banana = (struct BananaActor*) GET_ACTOR(actorIndex);
     banana->playerId = playerId;
-    if (player->currentItemCopy == ITEM_GIANT_BANANA || player->currentItemCopy == ITEM_GIANT_BANANA_BUNCH) {
+    if (player->currentItemCopy == ITEM_GIANT_BANANA) {
         banana->boundingBoxSize = GIANT_BANANA_RADIUS;
         Vec3f offset = {0.0f, 0.0f, -(player->boundingBoxSize + GIANT_BANANA_MODEL_RADIUS + 2.0f)};
         func_802B64C4(offset, player->rotation[1] + player->unk_0C0);
@@ -970,6 +976,7 @@ void player_use_item(Player* player) {
                 start_special_green_item(player, &gControllers[playerId]);
             return;
         case ITEM_GREEN_SHELL:
+        case ITEM_GIANT_GREEN_SHELL:
             if (use_green_shell_item(player) < 0) return;
             break;
         case ITEM_RED_SHELL:
@@ -980,7 +987,6 @@ void player_use_item(Player* player) {
             break;
         case ITEM_BANANA:
         case ITEM_GIANT_BANANA:
-        case ITEM_GIANT_BANANA_BUNCH: // Legacy item ID: use a single giant instead.
             if (use_banana_item(player) < 0) return;
             break;
         case ITEM_BANANA_BUNCH:
