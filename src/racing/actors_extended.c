@@ -837,15 +837,14 @@ void use_thunder_item(Player* player) {
     }
 }
 
-// A burst owns one inventory use until its last shot. Direction is latched
-// at activation, but every shot follows the current kart heading.
+// A burst owns one inventory use until its last salvo. Direction is latched
+// at activation, but every salvo follows the current kart heading.
 typedef struct {
     s16 remaining;
     s16 delay;
     s16 direction;
-    s16 count;
     s16 interval;
-    s16 spread;
+    s16 coneDegrees;
 } GreenShellBurst;
 static GreenShellBurst sGreenShellBursts[MAX_HUMAN_PLAYERS];
 
@@ -879,7 +878,7 @@ void SpecialShell_Reset(void) {
 
 // Use ordinary moving shells: collision, speed, pinball and actor budget
 // are shared with the original green shell.
-static bool fire_special_green_shell(Player* player, s16 heading) {
+static bool fire_special_green_shell(Player* player, s16 heading, bool playSound) {
     const s32 playerId = player - gPlayerOne;
     const f32 speed = player->speed > 8.0f ? player->speed * 1.2f : 8.0f;
     Vec3f velocity = { 0.0f, 0.0f, speed };
@@ -905,15 +904,25 @@ static bool fire_special_green_shell(Player* player, s16 heading) {
     shell->rotAngle = 0;
     shell->someTimer = 0x001E;
     add_green_shell_in_unexpired_actor_list(index);
-    func_800C9060(playerId, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x04));
+    if (playSound) func_800C9060(playerId, SOUND_ARG_LOAD(0x19, 0x00, 0x80, 0x04));
     return true;
 }
 
-static bool fire_green_shell_burst_shot(Player* player, const GreenShellBurst* burst, s32 shot) {
-    const s32 aim = player->rotation[1] + CLAMP(player->unk_0C0, -512, 512);
-    const s32 offset = shot == burst->count - 1 ? 0 : ((shot + 1) / 2) * ((shot % 2) ? 128 : -128);
-    const s32 scaledOffset = offset * burst->spread / 100;
-    return fire_special_green_shell(player, (s16)(aim + burst->direction + scaledOffset));
+// Distribute the remaining shells into balanced rows. Each row spans the
+// same cone; a zero-degree cone naturally fires one shell per salvo.
+static s32 fire_green_shell_burst_salvo(Player* player, const GreenShellBurst* burst) {
+    const s32 maxPerSalvo = 1 + (burst->coneDegrees + 14) / 15;
+    const s32 rows = (burst->remaining + maxPerSalvo - 1) / maxPerSalvo;
+    const s32 count = (burst->remaining + rows - 1) / rows;
+    const s32 arc = burst->coneDegrees * 65536 / 360;
+    const s32 aim = player->rotation[1] + CLAMP(player->unk_0C0, -512, 512) + burst->direction;
+    s32 fired = 0;
+    for (s32 i = 0; i < count; ++i) {
+        const s32 offset = count == 1 ? 0 : i * arc / (count - 1) - arc / 2;
+        if (!fire_special_green_shell(player, (s16)(aim + offset), fired == 0)) break;
+        ++fired;
+    }
+    return fired;
 }
 
 static void start_special_green_item(Player* player, const struct Controller* controller) {
@@ -927,18 +936,23 @@ static void start_special_green_item(Player* player, const struct Controller* co
         const s32 heading = player->rotation[1] + player->unk_0C0;
         for (s32 i = 0; i < count; ++i) {
             const s32 offset = arc == 65536 ? i * arc / count : i * arc / (count - 1) - arc / 2;
-            if (fire_special_green_shell(player, (s16)(heading + offset))) fired = true;
+            if (fire_special_green_shell(player, (s16)(heading + offset), true)) fired = true;
         }
         if (fired) ItemUse_Consume(playerId);
     } else if (player->currentItemCopy == ITEM_GREEN_SHELL_BURST) {
         const s16 direction = controller->rawStickY < THROW_SHELL_BACKWARDS ? (s16)0x8000 : 0;
         const s16 count = bonus_option(BONUS_CFG_BURST_COUNT);
         const s16 interval = bonus_option(BONUS_CFG_BURST_INTERVAL);
-        const GreenShellBurst burst = {
-            .remaining = count - 1, .delay = interval, .direction = direction,
-            .count = count, .interval = interval, .spread = bonus_option(BONUS_CFG_BURST_SPREAD),
+        GreenShellBurst burst = {
+            .remaining = count, .delay = interval, .direction = direction,
+            .interval = interval, .coneDegrees = bonus_option(BONUS_CFG_BURST_CONE),
         };
-        if (fire_green_shell_burst_shot(player, &burst, 0)) sGreenShellBursts[playerId] = burst;
+        const s32 fired = fire_green_shell_burst_salvo(player, &burst);
+        if (fired > 0) {
+            burst.remaining -= fired;
+            if (burst.remaining == 0) ItemUse_Consume(playerId);
+            else sGreenShellBursts[playerId] = burst;
+        }
     }
 }
 
@@ -957,12 +971,12 @@ static bool update_green_shell_burst(Player* player) {
     }
     if (prevent_item_use(player)) return true;
     if (--burst->delay <= 0) {
-        // If every slot is occupied by a held shell, wait for a free slot.
-        if (fire_green_shell_burst_shot(player, burst, burst->count - burst->remaining)) {
-            if (--burst->remaining == 0) {
-                ItemUse_Consume(playerId);
-                return true;
-            }
+        // Count only successfully spawned shells. Retry any remainder if
+        // the actor budget is temporarily full of protected items.
+        burst->remaining -= fire_green_shell_burst_salvo(player, burst);
+        if (burst->remaining == 0) {
+            ItemUse_Consume(playerId);
+            return true;
         }
         burst->delay = burst->interval;
     }
