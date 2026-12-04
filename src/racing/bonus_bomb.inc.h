@@ -14,7 +14,6 @@
 #define BONUS_BOMB_HELD 3
 #define BONUS_BOMB_SIZE 0.40f
 #define BONUS_BOMB_BODY_RADIUS 2.2f
-#define BONUS_BOMB_ARM 12
 typedef struct {
     s32 phase; // 0 free, 1 live, 2 exploded, 3 held
     s32 age;
@@ -176,13 +175,15 @@ static void bonus_bomb_reflect_wall(BonusBomb* b, const f32* normal, f32 distanc
 }
 
 static bool bonus_bomb_hits_racer(const BonusBomb* b) {
-    if (b->age<BONUS_BOMB_ARM) return false;
     for (s32 id=0;id<MIN(NUM_RACERS,LocalMP_RacerCount());++id) {
         if (id==b->owner || !bonus_bomb_racer(id)) continue;
         const Player* p=&gPlayers[id];
         const f32 dx=p->pos[0]-b->pos[0], dy=p->pos[1]-b->pos[1], dz=p->pos[2]-b->pos[2];
         const f32 r=p->boundingBoxSize+3.5f;
-        if (dx*dx+dy*dy+dz*dz<r*r) return true;
+        if (dx*dx+dy*dy+dz*dz<r*r) {
+            struct Collision probe=b->collision;
+            if (!kame_wall_blocked(&probe,b->pos,p->pos)) return true;
+        }
     }
     return false;
 }
@@ -239,7 +240,8 @@ static void update_bonus_bombs(void) {
             Player* owner=&gPlayers[b->owner];
             const struct Controller* controller=&gControllers[b->owner];
             position_held_bonus_bomb(b,owner);
-            if (!(controller->button & Z_TRIG)) release_bonus_bomb(b,owner,controller);
+            if (bonus_bomb_hits_racer(b)) bonus_bomb_explode(b);
+            else if (!(controller->button & Z_TRIG)) release_bonus_bomb(b,owner,controller);
             continue;
         }
         if (b->phase==2) {
