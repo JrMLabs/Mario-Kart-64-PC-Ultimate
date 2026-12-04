@@ -747,6 +747,7 @@ void PortMenu::AddEnhancements() {
             });
             group("Bob-omb", {
                 {"Fuse (frames)", BONUS_CFG_BOMB_FUSE},
+                {"Forward throw power (percent)", BONUS_CFG_BOMB_THROW},
                 {"Blast radius", BONUS_CFG_BOMB_RADIUS},
                 {"Explosion size (percent)", BONUS_CFG_BOMB_VISUAL},
             });
