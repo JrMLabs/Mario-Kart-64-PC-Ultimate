@@ -22,7 +22,8 @@ const char* ExtraRacers_KartFrame(int player, const char* original);
 const char* ExtraRacers_KartPalette(int player, const char* original, size_t size);
 const char* ExtraRacers_Name(int player, const char* original);
 bool ExtraRacers_HasVoice(int player);
-int ExtraRacers_SetVoiceChannel(int channel, int player, int soundId);
+unsigned int ExtraRacers_ResolveVoice(int player, int soundId);
+void ExtraRacers_ApplyVoiceCommand(int channel, unsigned int command);
 struct Instrument* ExtraRacers_VoiceInstrument(const struct SequenceChannel* channel);
 
 #ifdef __cplusplus
