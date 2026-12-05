@@ -658,7 +658,7 @@ void PortMenu::AddEnhancements() {
     AddWidget(path, "CPU difficulty: %d%%", WIDGET_CVAR_SLIDER_INT)
         .CVar("gCPUDifficultyPercent")
         .Options(IntSliderOptions().Min(100).Max(500).Step(5).DefaultValue(100)
-            .Tooltip("100% is original CPU difficulty. 150% matches the former Harder CPU option. Higher values improve acceleration and item frequency."))
+            .Tooltip("100% is original CPU difficulty. Higher values increase CPU target speed, speed limit, acceleration and item frequency. Applies during races."))
         .PreFunc([](WidgetInfo& info) {
             std::static_pointer_cast<IntSliderOptions>(info.options)->flags = ImGuiSliderFlags_AlwaysClamp;
             if (CVarGetInteger("gCPUDifficultyPercent", -1) == -1) {
