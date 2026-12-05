@@ -1281,6 +1281,7 @@ void func_8002B830(Player* player, s8 playerId, s8 screenId) {
     if (player->triggers != 0) {
         apply_triggers(player, playerId, screenId);
     }
+    ItemPower_ClearFakeBoxImpact(player);
     if ((player->kartProps & UNUSED_0x400) != 0) { // can never be true
         func_800911B4(player, playerId);
     }
@@ -2126,12 +2127,12 @@ void func_8002D268(Player* player, UNUSED Camera* camera, s8 screenId, s8 player
     gPlayerLastVelocity[playerId][1] = newVelocity[1];
     gPlayerLastVelocity[playerId][2] = newVelocity[2];
     if ((player->type & PLAYER_HUMAN) == PLAYER_HUMAN) {
-        if (gKartTopSpeedTable[player->characterId] < player->speed) {
-            temp = gKartTopSpeedTable[player->characterId] / player->speed;
+        if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) < player->speed) {
+            temp = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) / player->speed;
             player->velocity[0] *= temp;
             player->velocity[1] *= temp;
             player->velocity[2] *= temp;
-            player->speed = gKartTopSpeedTable[player->characterId];
+            player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player));
         }
     }
     if ((player->kartProps & 1) == 1) {
@@ -2400,12 +2401,12 @@ void func_8002E594(Player* player, UNUSED Camera* camera, s8 screenId, s8 player
     player->velocity[1] = sp54[1];
     player->velocity[2] = sp54[2];
     if ((player->type & PLAYER_HUMAN) == PLAYER_HUMAN) {
-        if (gKartTopSpeedTable[player->characterId] < player->speed) {
-            temp_f0_6 = gKartTopSpeedTable[player->characterId] / player->speed;
+        if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) < player->speed) {
+            temp_f0_6 = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) / player->speed;
             player->velocity[0] *= temp_f0_6;
             player->velocity[1] *= temp_f0_6;
             player->velocity[2] *= temp_f0_6;
-            player->speed = gKartTopSpeedTable[player->characterId];
+            player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player));
         }
     }
     update_player_environment_and_hazard_state(player, playerId);
@@ -2478,12 +2479,12 @@ void control_cpu_movement(Player* player, UNUSED Camera* camera, s8 screenId, s8
     gPlayerLastVelocity[playerId][0] = newVelocity[0];
     gPlayerLastVelocity[playerId][1] = newVelocity[1];
     gPlayerLastVelocity[playerId][2] = newVelocity[2];
-    if (gKartTopSpeedTable[player->characterId] < player->speed) {
-        topSpeedMultiplier = gKartTopSpeedTable[player->characterId] / player->speed;
+    if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) < player->speed) {
+        topSpeedMultiplier = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) / player->speed;
         player->velocity[0] *= topSpeedMultiplier;
         player->velocity[1] *= topSpeedMultiplier;
         player->velocity[2] *= topSpeedMultiplier;
-        player->speed = gKartTopSpeedTable[player->characterId];
+        player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player));
     }
 }
 
@@ -2585,12 +2586,12 @@ void func_8002F730(Player* player, UNUSED Camera* camera, UNUSED s8 screenId, s8
     gPlayerLastVelocity[playerId][2] = sp68[2];
 
     if ((player->type & PLAYER_HUMAN) == PLAYER_HUMAN) {
-        if (gKartTopSpeedTable[player->characterId] < player->speed) {
-            temp_f0_2 = gKartTopSpeedTable[player->characterId] / player->speed;
+        if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) < player->speed) {
+            temp_f0_2 = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) / player->speed;
             player->velocity[0] *= temp_f0_2;
             player->velocity[1] *= temp_f0_2;
             player->velocity[2] *= temp_f0_2;
-            player->speed = gKartTopSpeedTable[player->characterId];
+            player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player));
         }
     }
 }
@@ -2821,6 +2822,8 @@ f32 func_80030150(Player* player, s8 arg1) {
         func_8002FE84(player, player->boostPower + player->kartPropulsionStrength);
         return player->boostPower + player->kartPropulsionStrength;
     }
+    const f32 starSpeed = ItemPower_StarSpeed(player);
+    var_f2 *= starSpeed * starSpeed;
     func_8002FE84(player, var_f2);
     return (1.0f - player->unk_104) * var_f2;
 }
@@ -4624,12 +4627,12 @@ void func_80038C6C(Player* player, UNUSED Camera* camera, s8 arg2, s8 playerId) 
     gPlayerLastVelocity[playerId][2] = sp88[2];
 
     if ((player->type & PLAYER_HUMAN) == PLAYER_HUMAN) {
-        if (gKartTopSpeedTable[player->characterId] < player->speed) {
-            divOptimize = gKartTopSpeedTable[player->characterId] / player->speed;
+        if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) < player->speed) {
+            divOptimize = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) / player->speed;
             player->velocity[0] *= divOptimize;
             player->velocity[1] *= divOptimize;
             player->velocity[2] *= divOptimize;
-            player->speed = gKartTopSpeedTable[player->characterId];
+            player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player));
         }
     }
     if ((player->kartProps & BACK_UP) == BACK_UP) {
