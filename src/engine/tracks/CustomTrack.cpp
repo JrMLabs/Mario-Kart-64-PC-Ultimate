@@ -240,8 +240,13 @@ void CustomTrack::ParseMeshForCollision(TrackSections* sections, size_t numMesh)
 
         const char* name = ResourceGetNameByCrc(sections[i].crc);
         printf("  %s\n", name);
-        generate_collision_mesh((Gfx*) ResourceGetDataByCrc(sections[i].crc), sections[i].surfaceType,
-                                sections[i].sectionId);
+        auto surfaceType = sections[i].surfaceType;
+        // DS Wario Stadium uses 0xF9 for the collision meshes beneath its boost pads.
+        constexpr u16 ampedDashPanelSurface = 0xF9;
+        if (ResourceName == "amped:course_09" && surfaceType == ampedDashPanelSurface) {
+            surfaceType = BOOST_RAMP_ASPHALT;
+        }
+        generate_collision_mesh((Gfx*) ResourceGetDataByCrc(sections[i].crc), surfaceType, sections[i].sectionId);
     }
     printf("[Track] Collision Mesh Generation Complete!\n\n");
 }
