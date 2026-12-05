@@ -1147,6 +1147,7 @@ void regulate_cpu_speed(s32 playerId, f32 targetSpeed, Player* player) {
         const f32 blend = MIN(1.0f, (difficulty - 100) / 50.0f);
         targetSpeed += (player->topSpeed * (difficulty / 100.0f) - targetSpeed) * blend;
     }
+    targetSpeed *= ItemPower_StarSpeed(player);
     var_f2 = player->speed;
     if (!(player->effects & 0x80) && !(player->effects & 0x40) && !(player->effects & 0x20000) &&
         !(player->triggers & VERTICAL_TUMBLE_TRIGGER) && !(player->triggers & HIT_BY_STAR_TRIGGER) && !(player->triggers & HIGH_TUMBLE_TRIGGER) &&
