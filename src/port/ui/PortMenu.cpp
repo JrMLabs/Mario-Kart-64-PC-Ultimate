@@ -646,6 +646,15 @@ void PortMenu::AddEnhancements() {
         .CVar("gEnableDigitalSpeedometer")
         .Options(CheckboxOptions().Tooltip("Welcome to the modern era"));
 
+    AddWidget(path, "Improved CPU AI", WIDGET_CVAR_CHECKBOX)
+        .CVar("gImprovedCPU")
+        .Options(CheckboxOptions().DefaultValue(false)
+            .Tooltip("Improves CPU driving on every race track, reduces artificial braking and removes inappropriate Mario Raceway scripts on Amped Up tracks. Independent of CPU difficulty. Change between races."))
+        .PreFunc([](WidgetInfo& info) {
+            info.options->disabled = !MultiplayerOptions_CanChange();
+            info.options->disabledTooltip = "Change between races.";
+        });
+
     AddWidget(path, "CPU difficulty: %d%%", WIDGET_CVAR_SLIDER_INT)
         .CVar("gCPUDifficultyPercent")
         .Options(IntSliderOptions().Min(100).Max(500).Step(5).DefaultValue(100)
