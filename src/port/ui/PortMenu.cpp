@@ -786,6 +786,7 @@ void PortMenu::AddEnhancements() {
             });
             group("Kamehameha", {
                 {"Charge time (percent)", BONUS_CFG_KAME_CHARGE},
+                {"Beam duration (percent)", BONUS_CFG_KAME_DURATION},
                 {"Maximum reach", BONUS_CFG_KAME_RANGE},
                 {"Beam width (percent)", BONUS_CFG_KAME_WIDTH},
                 {"Impact power (percent)", BONUS_CFG_KAME_IMPACT},

@@ -22,6 +22,7 @@ inline const char* Tr(const char* source) {
         {"Cone angle (degrees)", "Ouverture du cône (°)"},
         {"Spread (percent)", "Dispersion (%)"},
         {"Charge time (percent)", "Temps de charge (%)"},
+        {"Beam duration (percent)", "Durée du rayon (%)"},
         {"Maximum reach", "Portée maximale"},
         {"Beam width (percent)", "Largeur du rayon (%)"},
         {"Speed", "Vitesse"},

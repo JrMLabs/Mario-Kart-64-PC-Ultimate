@@ -175,7 +175,8 @@ static bool update_kamehameha(Player* player) {
     if (state->phase == 1) {
         if (--state->ticks > 0) return true;
         state->phase = 2;
-        state->ticks = state->duration = kame_audio(id, true);
+        const s32 fireTicks = kame_audio(id, true);
+        state->ticks = state->duration = MAX(1, fireTicks * bonus_option(BONUS_CFG_KAME_DURATION) / 100);
     }
     kame_apply_beam(state, player, id);
     if (--state->ticks <= 0) {
