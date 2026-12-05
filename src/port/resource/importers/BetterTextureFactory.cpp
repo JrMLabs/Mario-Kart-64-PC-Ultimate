@@ -9,6 +9,8 @@
 #include <string_view>
 #include <ship/Context.h>
 #include "ship/resource/archive/ArchiveManager.h"
+#include "ship/resource/archive/Archive.h"
+#include "fast/resource/ResourceType.h"
 #include "ship/resource/ResourceManager.h"
 
 namespace MK64 {
@@ -121,3 +123,43 @@ ResourceFactoryBinaryTextureV1::ReadResource(std::shared_ptr<Ship::File> file,
     return texture;
 }
 } // namespace Fast
+
+// Read rank artwork from the base archive, not from the replacement texture
+// cache. Reloaded can replace the same resource with a larger RGBA PNG.
+// The normal HUD remains free to use those HD replacements.
+extern "C" int RankPlace_CopyNativeI4(const char* name, uint8_t* out) {
+    if (!name || !out) return 0;
+    std::string_view path(name);
+    if (path.starts_with("__OTR__")) path.remove_prefix(7);
+    if (!path.starts_with("textures/common_data/common_texture_hud_")) return 0;
+    auto archives = Ship::Context::GetRawInstance()->GetResourceManager()->GetArchiveManager()->GetArchives();
+    if (!archives) return 0;
+    constexpr size_t pixelBytes = 128 * 64 / 2;
+    constexpr size_t header = 64;
+    // The archive list is in ascending priority: prefer the original asset.
+    for (const auto& archive : *archives) {
+        if (!archive || !archive->HasFile(std::string(path))) continue;
+        auto file = archive->LoadFile(std::string(path));
+        if (!file || !file->Buffer || file->Buffer->size() < header + 16 + pixelBytes) continue;
+        const auto& bytes = *file->Buffer;
+        auto read32 = [&](size_t offset, bool big) -> uint32_t {
+            uint32_t v = 0;
+            for (size_t i = 0; i < 4; ++i)
+                v |= uint32_t(uint8_t(bytes[offset + i])) << (8 * (big ? 3 - i : i));
+            return v;
+        };
+        // Accept both byte orders; validate the texture magic and all lengths.
+        constexpr uint32_t magic = static_cast<uint32_t>(Fast::ResourceType::Texture);
+        const bool big = read32(4, false) != magic;
+        if (read32(4, big) != magic) continue;
+        const uint32_t version = read32(8, big);
+        if (version > 1 || read32(header, big) != static_cast<uint32_t>(Fast::TextureType::Grayscale4bpp) ||
+            read32(header + 4, big) != 128 || read32(header + 8, big) != 64) continue;
+        const size_t sizeOffset = header + (version == 0 ? 12 : 24);
+        const size_t dataOffset = sizeOffset + 4;
+        if (bytes.size() < dataOffset + pixelBytes || read32(sizeOffset, big) != pixelBytes) continue;
+        std::memcpy(out, bytes.data() + dataOffset, pixelBytes);
+        return 1;
+    }
+    return 0;
+}
