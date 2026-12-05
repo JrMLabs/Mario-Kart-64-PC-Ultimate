@@ -751,7 +751,7 @@ void PortMenu::AddEnhancements() {
                 ImGui::PopID();
             };
             group("Mushroom", {
-                {"Boost power (percent)", CVAR_ITEM_POWER_BOOST, 100, 500, 100, true},
+                {"Boost power (percent)", CVAR_ITEM_POWER_BOOST, 100, 1000, 100, true},
                 {"Boost duration (percent)", CVAR_ITEM_POWER_BOOST_TIME, 100, 500, 100, true},
             });
             group("Star", {
