@@ -1112,6 +1112,15 @@ s32 CpuDifficulty_Percent(void) {
     return CLAMP(CVarGetInteger("gCPUDifficultyPercent", legacy), 100, 500);
 }
 
+// Scale physical speed only for computer-controlled racers in real races.
+f32 CpuDifficulty_SpeedFactor(const Player* player) {
+    if (gGamestate != RACING || gDemoMode || IsPodiumCeremony() ||
+        (gModeSelection != GRAND_PRIX && gModeSelection != VERSUS) ||
+        !(player->type & PLAYER_CPU) ||
+        (player->type & (PLAYER_HUMAN | PLAYER_CINEMATIC_MODE))) return 1.0f;
+    return CpuDifficulty_Percent() / 100.0f;
+}
+
 // Optional racing AI profile, independent of the difficulty slider.
 static bool cpu_improved(const Player* player) {
     return CVarGetInteger("gImprovedCPU", 0) != 0 &&
@@ -1131,7 +1140,7 @@ void regulate_cpu_speed(s32 playerId, f32 targetSpeed, Player* player) {
     UNUSED s32 thing;
     s32 var_a1;
 
-    const s32 difficulty = CpuDifficulty_Percent();
+    const f32 difficultyFactor = CpuDifficulty_SpeedFactor(player);
     if (cpu_improved(player) && targetSpeed > 3.3333333f &&
         gTrackPositionFactor[playerId] > -0.8f && gTrackPositionFactor[playerId] < 0.8f &&
         D_80162FD0 != 1 && D_801630E8[playerId] != 2 &&
@@ -1142,11 +1151,15 @@ void regulate_cpu_speed(s32 playerId, f32 targetSpeed, Player* player) {
         const f32 factor = gIsPlayerInCurve[playerId] ? 1.08f : 1.20f;
         targetSpeed = MAX(targetSpeed, MIN(targetSpeed * factor, player->topSpeed));
     }
-    if (difficulty > 100 && (player->type & PLAYER_CPU) && !(player->type & PLAYER_HUMAN) &&
-        !gDemoMode && !IsPodiumCeremony() && (gModeSelection == GRAND_PRIX || gModeSelection == VERSUS)) {
-        // Apply once to the native target, including the distant-CPU path.
-        const f32 blend = MIN(1.0f, (difficulty - 100) / 50.0f);
-        targetSpeed += (player->topSpeed * (difficulty / 100.0f) - targetSpeed) * blend;
+    // targetSpeed and player->speed are world units per tick; topSpeed
+    // is an internal engine/propulsion value and must not be used here.
+    const bool safetySlowdown = D_80162FD0 == 1 ||
+        D_801630E8[playerId] == 2 || D_801630E8[playerId] == -2 ||
+        D_801630E8[playerId] == 3 ||
+        gSpeedCPUBehaviour[playerId] == SPEED_CPU_BEHAVIOUR_SLOW ||
+        gTrackPositionFactor[playerId] > 0.9f || gTrackPositionFactor[playerId] < -0.9f;
+    if (difficultyFactor > 1.0f && !safetySlowdown) {
+        targetSpeed *= difficultyFactor;
     }
     targetSpeed *= ItemPower_StarSpeed(player);
     var_f2 = player->speed;
@@ -1160,6 +1173,24 @@ void regulate_cpu_speed(s32 playerId, f32 targetSpeed, Player* player) {
             if (player->currentSpeed == 0.0) {
                 player->velocity[0] = 0.0f;
                 player->velocity[2] = 0.0f;
+            }
+        } else if (difficultyFactor > 1.0f) {
+            // Higher difficulty must not be cancelled by the stock rubber-band
+            // or unconditional fast/slow acceleration branches. Keep explicit
+            // crossing stops, off-track recovery and scripted slow sections.
+            if (gSpeedCPUBehaviour[playerId] == SPEED_CPU_BEHAVIOUR_SLOW) {
+                targetSpeed = MIN(targetSpeed, 1.6666666f);
+            }
+            if (player->effects & (LIGHTNING_EFFECT | HIT_EFFECT | HIT_BY_ITEM_EFFECT)) {
+                targetSpeed = MIN(targetSpeed, 3.3333333f);
+            }
+            if (var_f2 < targetSpeed) {
+                player->effects |= 0x200000;
+                player_accelerate_alternative(player);
+            } else {
+                player->effects &= ~0x200000;
+                player_decelerate_alternative(player, targetSpeed <= 1.0f ? 5.0f :
+                    MAX(2.0f, MIN(15.0f, (var_f2 - targetSpeed) * 2.0f)));
             }
         } else {
             var_f0 = 3.3333333f;
