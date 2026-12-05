@@ -23,8 +23,10 @@ void update_actor_fake_item_box(struct FakeItemBox* fake_item_box) {
     f32 temp_f18;
     UNUSED s32 pad2[3];
 
+    const f32 size = ItemPower_BonusOption(BONUS_CFG_FAKE_SIZE) / 100.0f;
     switch (fake_item_box->state) {
         case 0:
+            fake_item_box->sizeScaling = 0.35f * size;
             fake_item_box->boundingBoxSize = fake_item_box->sizeScaling * 5.5f;
             fake_item_box->rot[0] -= 0xB6;
             fake_item_box->rot[1] += 0x16C;
@@ -56,11 +58,14 @@ void update_actor_fake_item_box(struct FakeItemBox* fake_item_box) {
             }
             break;
         case 1:
-            if (fake_item_box->sizeScaling < 1.0f) {
-                fake_item_box->sizeScaling += 0.05f;
-            } else if (fake_item_box->sizeScaling >= 1.0f) {
-                fake_item_box->sizeScaling = 1.0f;
+            // A zero lifetime retains the original unlimited lifetime.
+            const s32 life = ItemPower_BonusOption(BONUS_CFG_FAKE_LIFE);
+            if (fake_item_box->unk_16 < 18000) ++fake_item_box->unk_16;
+            if (life > 0 && fake_item_box->unk_16 >= life * 60) {
+                destroy_actor((struct Actor*)fake_item_box);
+                return;
             }
+            fake_item_box->sizeScaling = MIN(size, fake_item_box->sizeScaling + 0.05f * size);
 
             fake_item_box->boundingBoxSize = fake_item_box->sizeScaling * 5.5f;
             if (fake_item_box->targetY <= fake_item_box->pos[1]) {
