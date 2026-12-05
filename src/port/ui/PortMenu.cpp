@@ -707,6 +707,7 @@ void PortMenu::AddEnhancements() {
                 int minimum;
                 int maximum;
                 int defaultValue;
+                bool floatPercent = false; // Preserve existing multiplier CVars and saved settings.
             };
             const auto group = [](const char* title, std::initializer_list<Option> options) {
                 if (!ImGui::CollapsingHeader(MenuLanguage::Tr(title))) return;
@@ -714,8 +715,10 @@ void PortMenu::AddEnhancements() {
                 bool changed = false;
                 for (const auto& option : options) {
                     ImGui::PushID(option.key);
-                    int value = std::clamp(CVarGetInteger(option.key, option.defaultValue),
-                                           option.minimum, option.maximum);
+                    int value = std::clamp(option.floatPercent
+                        ? static_cast<int>(CVarGetFloat(option.key, option.defaultValue / 100.0f) * 100.0f + 0.5f)
+                        : CVarGetInteger(option.key, option.defaultValue),
+                        option.minimum, option.maximum);
                     ImGui::AlignTextToFramePadding();
                     ImGui::TextUnformatted(MenuLanguage::Tr(option.label));
                     const float controlColumn = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x * 0.53f;
@@ -731,18 +734,40 @@ void PortMenu::AddEnhancements() {
                         edited = ImGui::SliderInt("##value", &value, option.minimum, option.maximum);
                     }
                     if (edited) {
-                        CVarSetInteger(option.key, value);
+                        if (option.floatPercent) CVarSetFloat(option.key, value / 100.0f);
+                        else CVarSetInteger(option.key, value);
                         changed = true;
                     }
                     ImGui::PopID();
                 }
                 if (ImGui::Button(MenuLanguage::Tr("Reset this bonus"))) {
-                    for (const auto& option : options) CVarSetInteger(option.key, option.defaultValue);
+                    for (const auto& option : options) {
+                        if (option.floatPercent) CVarSetFloat(option.key, option.defaultValue / 100.0f);
+                        else CVarSetInteger(option.key, option.defaultValue);
+                    }
                     changed = true;
                 }
                 if (changed) Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
                 ImGui::PopID();
             };
+            group("Mushroom", {
+                {"Boost power (percent)", CVAR_ITEM_POWER_BOOST, 100, 500, 100, true},
+                {"Boost duration (percent)", CVAR_ITEM_POWER_BOOST_TIME, 100, 500, 100, true},
+            });
+            group("Star", {
+                {"Duration (percent)", CVAR_ITEM_POWER_STAR_TIME, 100, 500, 100, true},
+                {"Speed (percent)", BONUS_CFG_STAR_SPEED},
+            });
+            group("Lightning", {
+                {"Duration (percent)", BONUS_CFG_LIGHTNING_TIME},
+                {"Remaining propulsion (percent)", BONUS_CFG_LIGHTNING_PROPULSION},
+                {"Miniature karts", CVAR_ITEM_LIGHTNING_MINI, 0, 1, 0},
+            });
+            group("Fake item box", {
+                {"Size (percent)", BONUS_CFG_FAKE_SIZE},
+                {"Lifetime (seconds, 0 = unlimited)", BONUS_CFG_FAKE_LIFE},
+                {"Impact power (percent)", BONUS_CFG_FAKE_IMPACT},
+            });
             group("Giant banana", {
                 {"Bananas released", BONUS_CFG_GIANT_BANANA},
             });
@@ -763,6 +788,7 @@ void PortMenu::AddEnhancements() {
                 {"Charge time (percent)", BONUS_CFG_KAME_CHARGE},
                 {"Maximum reach", BONUS_CFG_KAME_RANGE},
                 {"Beam width (percent)", BONUS_CFG_KAME_WIDTH},
+                {"Impact power (percent)", BONUS_CFG_KAME_IMPACT},
             });
             group("Freight train", {
                 {"Speed", BONUS_CFG_TRAIN_SPEED},
@@ -782,24 +808,11 @@ void PortMenu::AddEnhancements() {
             });
         });
     path.column = SECTION_COLUMN_2;
-    AddWidget(path, "Mushroom boost power: x%.1f", WIDGET_CVAR_SLIDER_FLOAT)
-        .CVar(CVAR_ITEM_POWER_BOOST)
-        .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_BOOST_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f").Tooltip(
-            "Multiplies the speed a mushroom gives. Applies to every racer in Grand Prix, VS and Battle. "
-            "Very high values can make walls hard to stay inside."));
-    AddWidget(path, "Mushroom boost duration: x%.1f", WIDGET_CVAR_SLIDER_FLOAT)
-        .CVar(CVAR_ITEM_POWER_BOOST_TIME)
-        .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_BOOST_TIME_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f").Tooltip(
-            "Multiplies how long a mushroom boost lasts."));
     AddWidget(path, "Hit launch height: x%.1f", WIDGET_CVAR_SLIDER_FLOAT)
         .CVar(CVAR_ITEM_POWER_HIT_LAUNCH)
         .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_HIT_LAUNCH_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f").Tooltip(
             "Multiplies how high a racer is thrown when hit by a shell, a mole or a star. "
             "The game caps the launch speed, so the largest values may plateau."));
-    AddWidget(path, "Star duration: x%.1f", WIDGET_CVAR_SLIDER_FLOAT)
-        .CVar(CVAR_ITEM_POWER_STAR_TIME)
-        .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_STAR_TIME_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f").Tooltip(
-            "Multiplies how long the star lasts."));
     AddWidget(path, "Boo invisibility: x%.1f", WIDGET_CVAR_SLIDER_FLOAT)
         .CVar(CVAR_ITEM_POWER_BOO_TIME)
         .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_BOO_TIME_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f")
@@ -837,9 +850,6 @@ void PortMenu::AddEnhancements() {
     AddWidget(path, "Pinball green shells", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ITEM_GREEN_SHELL_PINBALL)
         .Options(CheckboxOptions().DefaultValue(true).Tooltip("Green shells speed up when they bounce off walls."));
-    AddWidget(path, "Lightning: miniature karts", WIDGET_CVAR_CHECKBOX)
-        .CVar(CVAR_ITEM_LIGHTNING_MINI)
-        .Options(CheckboxOptions().DefaultValue(false).Tooltip("Lightning makes affected karts shrink to about a third of their size."));
 
     path = { "Enhancements", "Bonus selection", SECTION_COLUMN_1 };
     AddSidebarEntry("Enhancements", "Bonus selection", 3);
