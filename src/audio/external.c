@@ -208,6 +208,54 @@ void audio_reset_session_eu(OSMesg presetId) {
     }
 }
 
+// Keep the full-volume human/HUD channels unchanged. For world emitters,
+ // evaluate distance in 3D from the actual listening kart, not the camera's
+ // horizontal projection (especially important on stacked track sections).
+static bool racing_cpu(u8 playerId) {
+    return gGamestate == RACING && playerId < NUM_RACERS &&
+        (gPlayers[playerId].type & (PLAYER_EXISTS | PLAYER_CPU)) == (PLAYER_EXISTS | PLAYER_CPU) &&
+        !(gPlayers[playerId].type & PLAYER_HUMAN);
+}
+
+static f32 racing_distance_sq(f32 x, f32 y, f32 z, s32 listener) {
+    const f32 dx = x - gPlayers[listener].pos[0];
+    const f32 dy = y - gPlayers[listener].pos[1];
+    const f32 dz = z - gPlayers[listener].pos[2];
+    return dx * dx + dy * dy + dz * dz;
+}
+
+static f32 racing_emitter_gain(const struct SoundCharacteristics* sound, u8 bank) {
+    if (gGamestate != RACING || sound->cameraId >= MAX_HUMAN_PLAYERS ||
+        !(gPlayers[sound->cameraId].type & PLAYER_HUMAN)) return 1.0f;
+    for (s32 index = 1; index < ARRAY_COUNT(D_8018EFD8); ++index) {
+        const struct Unk_8018EFD8* emitter = &D_8018EFD8[index];
+        if (sound->unk00 != &emitter->unk18) continue;
+        if (!emitter->posX || !emitter->posY || !emitter->posZ ||
+            emitter->unk18[1] == 100000.0f) return 0.0f;
+        bool cpu = false;
+        for (s32 player = 0; player < NUM_RACERS; ++player) {
+            if (emitter->posX == &gPlayers[player].pos[0]) {
+                // A human's own positional effects are not reduced.
+                if (player == sound->cameraId) return 1.0f;
+                cpu = racing_cpu(player);
+                break;
+            }
+        }
+        // Only shorten ordinary world effects/voices and CPU sounds.
+        // Leave track ambience and other continuous vehicle loops alone.
+        if (!cpu && bank != 1 && bank != 2) return 1.0f;
+        const f32 distance = sqrtf(racing_distance_sq(*emitter->posX, *emitter->posY,
+                                                      *emitter->posZ, sound->cameraId));
+        const f32 near = cpu ? 80.0f : 150.0f;
+        const f32 far = cpu ? 550.0f : 1000.0f;
+        if (distance >= far) return 0.0f;
+        if (distance <= near) return 1.0f;
+        const f32 gain = (far - distance) / (far - near);
+        return gain * gain;
+    }
+    return 1.0f;
+}
+
 f32 func_800C1480(u8 bank, u8 soundId) {
     f32 temp_f0;
     f32 var_f2;
@@ -397,6 +445,7 @@ void func_800C19D0(u8 arg0, u8 arg1, u8 arg2) {
             temp_s0 = &sSoundBanks[arg0][arg1];
             temp_s0->distance = sqrtf(temp_s0->distance);
             sp3C = (func_800C1480(arg0, arg1) * *temp_s0->unk14) * D_80192C48[arg0].current;
+            sp3C *= racing_emitter_gain(temp_s0, arg0);
             sp3B = func_800C15D0(arg0, arg1, arg2);
             sp34 = func_800C1934(arg0, arg1) * *temp_s0->unk10;
             sp33 = func_800C16E8(*temp_s0->unk00[0], *temp_s0->unk08, temp_s0->cameraId);
@@ -467,7 +516,16 @@ struct Unk_8018EFD8* func_800C1C88(u8 arg0, Vec3f position, f32* velocity, f32* 
         D_8018EFD8[why1].cameraId = arg4;
         D_8018EFD8[why1].unk30 = arg0;
         D_8018EFD8[why1].soundBits = soundBits;
-        return &D_8018EFD8[why1];
+        // Initialize position and pitch before the first sound request.
+        // Recycled emitters must not retain the last sound's coordinates.
+        temp_a1->unk18[0] = 0.0f;
+        temp_a1->unk18[2] = 0.0f;
+        temp_a1->unk2C = 1.0f;
+        Camera* listenerCamera = gCopyCamera[arg4];
+        if (LocalMP_IsActive() && arg4 < LocalMP_Count() && gScreenContexts[arg4].camera != NULL)
+            listenerCamera = gScreenContexts[arg4].camera;
+        if (listenerCamera) func_800C1DA4(listenerCamera, listenerCamera->rot, temp_a1);
+        return temp_a1;
     }
     return NULL;
 }
@@ -555,7 +613,7 @@ void func_800C1F8C(void) {
             camera = &gCopyCamera[cameraId];
             func_800C1DA4(*camera, (*camera)->rot, &D_8018EFD8[var_s1]);
             if (D_800EA1C8 != D_8018EFD8[var_s1].velX) {
-                func_800C1E2C(*camera, gVelocityCamera[0], &D_8018EFD8[var_s1]);
+                func_800C1E2C(*camera, gVelocityCamera[cameraId], &D_8018EFD8[var_s1]);
             }
             var_a1 = var_s1;
         }
@@ -3176,7 +3234,37 @@ void func_800C9018(u8 arg0, u32 soundBits) {
     func_800C5578(&D_800E9F7C[arg0].pos, soundBits);
 }
 
+// Route CPU actions through a positional emitter rather than a human-only
+// feedback slot. One nearest human is enough in local multiplayer.
+static void play_racing_cpu_sound(u8 playerId, u32 soundBits) {
+    if (D_800EA108 != 0 || !racing_cpu(playerId)) return;
+    if (LocalMP_IsActive() && LocalMP_IsFinished(playerId)) return;
+    Player* racer = &gPlayers[playerId];
+    const s32 humans = LocalMP_IsActive() ? LocalMP_Count() : D_800EA1C0 + 1;
+    f32 nearest = 550.0f * 550.0f;
+    s32 listener = -1;
+    for (s32 human = 0; human < humans && human < MAX_HUMAN_PLAYERS; ++human) {
+        if (!(gPlayers[human].type & PLAYER_HUMAN)) continue;
+        if (LocalMP_IsActive() && LocalMP_IsFinished(human)) continue;
+        const f32 distance = racing_distance_sq(racer->pos[0], racer->pos[1], racer->pos[2], human);
+        if (distance < nearest) {
+            nearest = distance;
+            listener = human;
+        }
+    }
+    if (listener < 0) return;
+    struct Unk_8018EFD8* emitter = func_800C1C88((u8)listener, racer->pos, racer->velocity,
+                                                 D_800EA1C8, (u8)listener, soundBits);
+    if (!emitter) return;
+    emitter->unk34 = 170.0f;
+    play_sound(soundBits, &emitter->unk18, (u8)listener, &emitter->unk2C, &D_800EA1D4, (s8*)&D_800EA1DC);
+}
+
 void func_800C9060(u8 playerId, u32 soundBits) {
+    if (racing_cpu(playerId)) {
+        play_racing_cpu_sound(playerId, soundBits);
+        return;
+    }
     if (playerId >= MAX_HUMAN_PLAYERS) return;
     if (D_800EA108 == 0) {
         switch (D_800EA0EC[playerId]) {
@@ -3191,6 +3279,10 @@ void func_800C9060(u8 playerId, u32 soundBits) {
 }
 
 void func_800C90F4(u8 playerId, u32 soundBits) {
+    if (racing_cpu(playerId)) {
+        play_racing_cpu_sound(playerId, soundBits);
+        return;
+    }
     if (playerId >= MAX_HUMAN_PLAYERS) return;
     if (D_800EA108 == 0) {
         switch (D_800EA0EC[playerId]) {
@@ -3232,27 +3324,14 @@ void func_800C92CC(u8 playerId, u32 soundBits) {
         const u32 voice = racer->characterId * 0x10 + soundBits;
         if (playerId < LocalMP_Count()) {
             func_800C90F4(playerId, voice);
-        } else if (D_800EA108 == 0 && ExtraRacers_HasVoice(playerId)) {
-            // One nearby listener per CPU voice keeps large grids from flooding the voice bank.
-            f32 nearest = 450.0f * 450.0f;
-            s32 listener = -1;
-            for (s32 human = 0; human < LocalMP_Count(); ++human) {
-                const f32 x = racer->pos[0] - gPlayers[human].pos[0];
-                const f32 z = racer->pos[2] - gPlayers[human].pos[2];
-                const f32 distance = x * x + z * z;
-                if (distance < nearest) {
-                    nearest = distance;
-                    listener = human;
-                }
-            }
-            if (listener >= 0) {
-                temp_v0 = func_800C1C88(listener, racer->pos, racer->velocity, D_800EA1C8, listener, voice);
-                if (temp_v0) {
-                    temp_v0->unk34 = 170.0f;
-                    play_sound(voice, &temp_v0->unk18, listener, &temp_v0->unk2C, &D_800EA1D4, (s8*)&D_800EA1DC);
-                }
-            }
+        } else {
+            // Both native and custom CPU voices are positional and range limited.
+            play_racing_cpu_sound(playerId, voice);
         }
+        return;
+    }
+    if (racing_cpu(playerId)) {
+        play_racing_cpu_sound(playerId, gPlayers[playerId].characterId * 0x10 + soundBits);
         return;
     }
     if (playerId >= MAX_HUMAN_PLAYERS) return;
