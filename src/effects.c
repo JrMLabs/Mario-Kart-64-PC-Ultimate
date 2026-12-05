@@ -14,6 +14,7 @@
 #include "render_objects.h"
 #include "code_80057C60.h"
 #include "effects.h"
+#include "racing/bonus_customization.h"
 #include "audio/external.h"
 #include "spawn_players.h"
 #include "menu_items.h"
@@ -525,6 +526,27 @@ static f32 item_power(const char* cvar, f32 max) {
     return CLAMP(value, 1.0f, max);
 }
 
+s32 ItemPower_BonusOption(const char* key, s32 minimum, s32 maximum, s32 defaultValue) {
+    return ItemRules_Active() ? CLAMP(CVarGetInteger(key, defaultValue), minimum, maximum) : defaultValue;
+}
+
+f32 ItemPower_StarSpeed(const Player* player) {
+    return (player->effects & STAR_EFFECT) ? ItemPower_BonusOption(BONUS_CFG_STAR_SPEED) / 100.0f : 1.0f;
+}
+
+static bool sFakeBoxImpact[NUM_RACERS];
+
+void ItemPower_QueueFakeBoxImpact(Player* player) {
+    const s32 id = player - gPlayerOne;
+    if (id >= 0 && id < NUM_RACERS) sFakeBoxImpact[id] = true;
+    player->triggers |= VERTICAL_TUMBLE_TRIGGER;
+}
+
+void ItemPower_ClearFakeBoxImpact(Player* player) {
+    const s32 id = player - gPlayerOne;
+    if (id >= 0 && id < NUM_RACERS) sFakeBoxImpact[id] = false;
+}
+
 // Vertical launch speed when a racer is hit. The game caps hop velocity at 15 (see func_8002AAC0).
 static f32 hit_launch_velocity(f32 base) {
     return MIN(base * item_power(CVAR_ITEM_POWER_HIT_LAUNCH, ITEM_POWER_HIT_LAUNCH_MAX), 15.0f);
@@ -882,7 +904,7 @@ void trigger_lightning_strike(Player* player, s8 arg1) {
     player->triggers &= ~LIGHTNING_STRIKE_TRIGGER;
     player->effects |= 0x40020000;
     player->effects &= ~0x10;
-    player->kartPropulsionStrength *= 0.6;
+    player->kartPropulsionStrength *= ItemPower_BonusOption(BONUS_CFG_LIGHTNING_PROPULSION) / 100.0f;
     player->unk_0B0 = 0;
     player->size = 1.0f;
     gPlayerStarEffectStartTime[arg1] = gCourseTimer;
@@ -945,11 +967,11 @@ void apply_lightning_effect(Player* player, s8 arg1) {
         player_decelerate_alternative(player, 1.0f);
     } else {
         player->unk_0B0 += 1;
-        player->kartPropulsionStrength = (f32) ((f64) player->kartPropulsionStrength * 0.6);
+        player->kartPropulsionStrength *= ItemPower_BonusOption(BONUS_CFG_LIGHTNING_PROPULSION) / 100.0f;
         if ((player->unk_0B0 == 1) && (player->type & PLAYER_HUMAN)) {
             func_800C90F4(arg1, (player->characterId * 0x10) + 0x29008005);
         }
-        if ((player->unk_0B0 >= 0) && (player->unk_0B0 < 0x1CC)) {
+        if ((player->unk_0B0 >= 0) && (player->unk_0B0 < (0x1CC * ItemPower_BonusOption(BONUS_CFG_LIGHTNING_TIME) / 100))) {
             const bool mini = ItemRules_Active() && CVarGetInteger(CVAR_ITEM_LIGHTNING_MINI, 0);
             move_f32_towards(&player->size, mini ? 0.35f : 0.7f, 0.1f);
             move_f32_towards(&player->boundingBoxSize,
@@ -1055,6 +1077,12 @@ void trigger_vertical_tumble(Player* player, s8 arg1) {
     player->kartHopVelocity = 0.0f;
     player->kartHopJerk = D_800E3730[player->characterId];
     player->kartHopVelocity = hit_launch_velocity(D_800E3710[player->characterId]);
+    const s32 id = player - gPlayerOne;
+    if (id >= 0 && id < NUM_RACERS && sFakeBoxImpact[id]) {
+        player->kartHopVelocity = MIN(15.0f, player->kartHopVelocity *
+            (ItemPower_BonusOption(BONUS_CFG_FAKE_IMPACT) / 100.0f));
+    }
+    ItemPower_ClearFakeBoxImpact(player);
     player->unk_236 = 4;
     player->unk_042 = 0;
     player->unk_0E0 = 0;
