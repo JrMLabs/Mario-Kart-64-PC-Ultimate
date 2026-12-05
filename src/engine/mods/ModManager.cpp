@@ -3,6 +3,7 @@
 #include "ship/resource/archive/FolderArchive.h"
 #include "ship/resource/archive/O2rArchive.h"
 #include "port/Engine.h"
+#include "libultraship/bridge/consolevariablebridge.h"
 #include "semver.hpp"
 #include "utils/StringHelper.h"
 #include <algorithm>
@@ -233,6 +234,7 @@ void CheckMK64O2RExists() {
 void FindAndLoadMods() {
     Mods.clear();
     AddCoreDependencies();
+    const bool useReloadedHD = CVarGetInteger(CVAR_MK64_RELOADED_HD, 0) != 0;
     auto list = ListMods();
     for (const auto& path : list) {
         const std::string extension = std::filesystem::path(path).extension().string();
@@ -255,6 +257,10 @@ void FindAndLoadMods() {
         auto mods_file = archive->LoadFile("mods.toml");
         if (mods_file != nullptr) {
             metadata = ModMetadata::LoadFromTOML(std::string(mods_file->Buffer->data(), mods_file->Buffer->size()));
+            if (metadata.name == "MK64-Reloaded-SK" && !useReloadedHD) {
+                SPDLOG_INFO("Skipping MK64 Reloaded HD textures (disabled in settings): {}", path);
+                continue;
+            }
             SPDLOG_INFO("Loaded mod: {}\n{}", metadata.name, metadata.ToString());
         } else {
             const std::string msg = "The archive at path " + path +
