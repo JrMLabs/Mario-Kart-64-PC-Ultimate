@@ -57,7 +57,7 @@ void update_actor_fake_item_box(struct FakeItemBox* fake_item_box) {
                 }
             }
             break;
-        case 1:
+        case 1: {
             // A zero lifetime retains the original unlimited lifetime.
             const s32 life = ItemPower_BonusOption(BONUS_CFG_FAKE_LIFE);
             if (fake_item_box->unk_16 < 18000) ++fake_item_box->unk_16;
@@ -85,6 +85,7 @@ void update_actor_fake_item_box(struct FakeItemBox* fake_item_box) {
             fake_item_box->rot[1] += 0x16C;
             fake_item_box->rot[2] -= 0xB6;
             break;
+        }
 
         case 2:
             if ((fake_item_box->someTimer >= 0x14) || (fake_item_box->someTimer < 0)) {
