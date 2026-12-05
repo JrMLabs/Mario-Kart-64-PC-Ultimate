@@ -5087,23 +5087,14 @@ static Gfx* render_menu_textures_filtered(Gfx* arg0, MenuTexture* arg1, s32 colu
 extern const char* Menu200CC_GetTexture(const char* hundred, const char* fifty);
 
 static void draw_200cc_label(s32 column, s32 row) {
-    const char* art = Menu200CC_GetTexture(D_800E8294[1][0].textureData, D_800E8294[0][0].textureData);
-    if (art) {
-        gSPDisplayList(gDisplayListHead++, D_02007728);
-        gDPPipeSync(gDisplayListHead++);
-        gDPSetTextureFilter(gDisplayListHead++, G_TF_POINT);
-        gDPSetPrimColor(gDisplayListHead++, 0, 0, 255, 255, 255, 255);
-        gDPLoadTextureTile(gDisplayListHead++, (u8*)art, G_IM_FMT_RGBA, G_IM_SIZ_32b,
-                          64, 18, 0, 0, 63, 17, 0, G_TX_CLAMP, G_TX_CLAMP, 0, 0, G_TX_NOLOD, G_TX_NOLOD);
-        gSPWideTextureRectangle(gDisplayListHead++, column << 2, row << 2,
-                                (column + 64) << 2, (row + 18) << 2, G_TX_RENDERTILE, 0, 0, 1024, 1024);
-        gDPPipeSync(gDisplayListHead++);
-        gDPSetTextureFilter(gDisplayListHead++, G_TF_BILERP);
-        return;
-    }
-    // Keep a readable label if a texture pack has incompatible artwork.
-    set_text_color(TEXT_YELLOW);
-    print_text1_center_mode_1(column + 32, row + 14, "200(", 0, 0.65f, 0.65f);
+    // Use the same descriptor and texture tile path as the native class
+    // buttons, including the port's HD replacement handling.
+    MenuTexture artwork[2] = {0};
+    artwork[0] = D_800E8294[1][0];
+    artwork[0].textureData = Menu200CC_GetTexture(D_800E8294[1][0].textureData, D_800E8294[0][0].textureData);
+    artwork[0].dX = artwork[0].dY = 0;
+    load_menu_img(artwork);
+    gDisplayListHead = render_menu_textures_filtered(gDisplayListHead, artwork, column, row, true);
 }
 
 void draw_expanded_menu_button(s32 column, s32 row, s32 kind, s32 selected, s32 confirmed) {
