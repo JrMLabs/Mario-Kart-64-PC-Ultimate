@@ -8,6 +8,7 @@
 #include "audio/load.h"
 #include "audio/heap.h"
 #include "audio/data.h"
+#include "audio/external.h"
 #include "port/ExtraRacers.h"
 
 OSMesgQueue D_801937C0;
