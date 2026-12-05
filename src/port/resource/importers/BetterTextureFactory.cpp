@@ -6,6 +6,7 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <string_view>
 #include <ship/Context.h>
 #include "ship/resource/archive/ArchiveManager.h"
 #include "ship/resource/ResourceManager.h"
@@ -46,7 +47,26 @@ static std::shared_ptr<Ship::IResource> loadReplacementTexture(const std::shared
     return texture;
 }
 
-std::vector<std::string> extension = {".png", ".PNG", ".jpg", ".JPG", ".jpeg", ".JPEG", ".bmp", ".BMP"};
+static std::shared_ptr<Ship::IResource> findReplacementTexture(
+    const std::shared_ptr<Ship::ResourceInitData>& initData) {
+    const std::string_view path = initData->Path;
+    // The minimap renderer and marker positions use the original texture format and dimensions.
+    if (path.starts_with("textures/other_textures/minimap_") ||
+        path.starts_with("textures/common_data/common_texture_minimap_")) {
+        return nullptr;
+    }
+
+    constexpr const char* extensions[] = {".png", ".PNG", ".jpg", ".JPG", ".jpeg", ".JPEG", ".bmp", ".BMP"};
+    auto resources = Ship::Context::GetRawInstance()->GetResourceManager();
+    for (const char* ext : extensions) {
+        if (auto file = resources->LoadFileProcess(initData->Path + ext)) {
+            if (auto texture = loadReplacementTexture(file, initData)) {
+                return texture;
+            }
+        }
+    }
+    return nullptr;
+}
 
 std::shared_ptr<Ship::IResource>
 ResourceFactoryBinaryTextureV0::ReadResource(std::shared_ptr<Ship::File> file,
@@ -55,13 +75,8 @@ ResourceFactoryBinaryTextureV0::ReadResource(std::shared_ptr<Ship::File> file,
         return nullptr;
     }
 
-    for (const auto& ext : extension) {
-        auto file = Ship::Context::GetRawInstance()->GetResourceManager()->LoadFileProcess(initData->Path + ext);
-        if (file != nullptr) {
-            if (auto texture = loadReplacementTexture(file, initData)) {
-                return texture;
-            }
-        }
+    if (auto texture = findReplacementTexture(initData)) {
+        return texture;
     }
 
     auto texture = std::make_shared<Fast::Texture>(initData);
@@ -85,13 +100,8 @@ ResourceFactoryBinaryTextureV1::ReadResource(std::shared_ptr<Ship::File> file,
         return nullptr;
     }
 
-    for (const auto& ext : extension) {
-        auto file = Ship::Context::GetRawInstance()->GetResourceManager()->LoadFileProcess(initData->Path + ext);
-        if (file != nullptr) {
-            if (auto texture = loadReplacementTexture(file, initData)) {
-                return texture;
-            }
-        }
+    if (auto texture = findReplacementTexture(initData)) {
+        return texture;
     }
 
     auto texture = std::make_shared<Fast::Texture>(initData);
