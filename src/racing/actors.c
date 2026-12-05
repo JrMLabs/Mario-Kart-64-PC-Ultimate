@@ -2596,16 +2596,19 @@ void ShellTrails_Render(Camera* camera, s32 cameraId) {
             if (!shell_trail_is_flying(actor) || actor->type != t->actorType) continue;
             if (is_within_render_distance(camera->pos, actor->pos, camera->rot[1], 0,
                                           camera->fieldOfView, 490000.0f) < 0.0f) continue;
-            if (gMatrixHudCount >= MTX_HUD_POOL_SIZE_MAX || drawn >= 192) return;
+            if (gMatrixObjectCount >= MTX_OBJECT_POOL_SIZE || drawn >= 192) return;
             const bool giant = actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_MIN_RADIUS;
             const f32 radius = actor->boundingBoxSize;
             const f32 distance = (giant ? radius * 0.75f : radius * 0.65f) + k * (giant ? radius * 0.42f : 5.0f);
             Vec3f puff;
             if (!shell_trail_sample(t, actor, distance, puff)) continue;
-            Vec3su orientation = {0, 0, 0x8000};
-            // Match render_actor_shell: every quad uses the same camera yaw.
-            // Facing each puff individually would shift the visible silhouette.
-            orientation[1] = (u16)(camera->rot[1] - 0x8000);
+            Mat4 billboard = {0};
+            const f32 sy = sins(camera->rot[1] - 0x8000);
+            const f32 cy = coss(camera->rot[1] - 0x8000);
+            billboard[0][0] = cy; billboard[0][2] = -sy;
+            billboard[2][0] = sy; billboard[2][2] = cy;
+            billboard[1][1] = billboard[3][3] = 1.0f;
+            billboard[3][0] = puff[0]; billboard[3][1] = puff[1]; billboard[3][2] = puff[2];
             const s32 alpha = 230 - k * 32;
             FrameInterpolation_RecordOpenChild("shell_trail",
                 (uintptr_t)((t->actorIndex << 8) | ((size_t)cameraId << 3) | k));
@@ -2616,7 +2619,11 @@ void ShellTrails_Render(Camera* camera, s32 cameraId) {
                 set_color_render(0xE6, 0xFF, 0xFF, 0x00, 0x00, 0xFF, alpha);
             }
             const f32 trailScale = giant ? actor->boundingBoxSize * 0.13f : 1.0f;
-            func_800431B0(puff, orientation, (0.38f + 0.035f * k) * trailScale, smoke);
+            mtxf_scale(billboard, (0.38f + 0.035f * k) * trailScale);
+            if (render_set_position(billboard, 0)) {
+                gSPVertex(gDisplayListHead++, smoke, 4, 0);
+                gSP2Triangles(gDisplayListHead++, 0, 1, 2, 0, 0, 2, 3, 0);
+            }
             FrameInterpolation_RecordCloseChild();
             ++drawn;
         }
