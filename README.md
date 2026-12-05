@@ -1,53 +1,54 @@
-# Mario Kart 64 PC Ultimate — Ricky Gameplays
+# Mario Kart 64 PC Ultimate — Windows et Android
 
-Unofficial fork of [HarbourMasters/SpaghettiKart](https://github.com/HarbourMasters/SpaghettiKart). Original PC port and engine by HarbourMasters and the SpaghettiKart contributors; customization by Ricky Gameplays.
+Fork communautaire de **Mario Kart 64 PC Ultimate** de Ricky Gameplays, lui-même basé sur le portage **SpaghettiKart** de HarbourMasters et de ses contributeurs. [Fork de Ricky Gameplays](https://github.com/Ricky69Gameplays69Caballo/Mario-Kart-64-PC-Ultimate) · [SpaghettiKart](https://github.com/HarbourMasters/SpaghettiKart)
 
-Follow [Ricky Gameplays on YouTube](https://www.youtube.com/@Ricky_Gameplays-Caballo).
+**Le portage Android natif est disponible en APK ARM64 de test** (Android 7.0 ou ultérieur). Une ROM US compatible de Mario Kart 64 est nécessaire au premier démarrage. [Télécharger l’APK dans les préversions](https://github.com/JrMLabs/Mario-Kart-64-PC-Ultimate/releases)
 
-## Screenshots
+## Ajouts de ce fork
 
-![Player selection with expanded roster](docs/screenshots/player-select-v097.png)
+- Grilles de course jusqu’à **64 concurrents**, avec des CPU configurables et jusqu’à 16 joueurs locaux sur les modes compatibles.
+- Intégration de personnages et voix supplémentaires et des **16 circuits Amped Up** en Grand Prix.
+- Réglages détaillés des bonus, cumul de deux objets, réapparition immédiate des caisses en option et traînées pour les trois couleurs de carapaces.
+- Bonus spéciaux comme le train, le Kamehameha et le Thwomp, ainsi que des variantes de carapaces et de bananes.
 
-![Amped Up track selection](docs/screenshots/amped-tracks.png)
+<details>
+<summary>Captures d’écran du projet Ultimate</summary>
 
-![Race with a large field of racers](docs/screenshots/large-race.png)
+![Sélection des personnages](docs/screenshots/player-select-v097.png)
+![Sélection des circuits Amped Up](docs/screenshots/amped-tracks.png)
+![Course avec une grille étendue](docs/screenshots/large-race.png)
 
-**Online multiplayer is in beta.** Expect bugs and use matching game versions when playing online.
+</details>
 
-## Added features
+## Compiler avec GitHub Actions
 
-- **Up to 16 local players** in Grand Prix, VS and Battle, with optional bots filling race grids.
-- **Change racer class:** press L or R on the character select screen to cycle through classes, changing the selected character’s weight and handling.
-- **AFK takeover:** inactive players become bots after a configurable timeout; controller input immediately restores human control. Bots can use items, with separate race and Battle behavior.
-- **1, 2 or 3 monitors**, improved split-screen layouts, duplicate character selection and saved controller-device assignments.
-- Optional **FPS counter** and **hold Tab to fast-forward**.
-- Adjustable **minimap size and transparency**, including player markers, with a separate shared map on each selected monitor.
-- Expanded results, standings, 9th–16th place graphics and Grand Prix ceremonies.
-- Additional characters and courses, with experimental course-specific improvements.
-- Multiplayer HUD, audio, fullscreen/monitor-switching and visual fixes, plus a live Luigi Raceway video screen.
-- Faster item-box respawns and reduced lightning frequency in 16-player mode; configurable race bomb obstacles.
-- Optional detailed crash logging and a Grand Prix finale shortcut.
+Les workflows sont déclenchés manuellement. [Ouvrir GitHub Actions](https://github.com/JrMLabs/Mario-Kart-64-PC-Ultimate/actions)
 
-## Defaults
+| Plateforme | Étapes |
+| --- | --- |
+| **Android ARM64** | Sur `main`, lance **Generate port O2R** si aucun artefact récent n’est disponible. Lance ensuite **Android ARM64 test build** avec `android` comme branche source. L’APK est publié en préversion. |
+| **Windows x64** | Lance **Windows Validation** en sélectionnant la branche `windows` dans **Run workflow**. Télécharge l’artefact **Mario-Kart-64-Ultimate-Windows-x64**, décompresse-le et lance `Spaghettify.exe`. |
 
-8-player and 16-player options, Grand Prix bots, AFK takeover, Tab fast-forward and the Luigi Raceway multiplayer screen are enabled. AFK timeout is **5 seconds**; minimap size is **85%** with **25% transparency**. FPS counter and detailed logging default off. Existing saved settings override fresh defaults.
+## Compiler sur Windows avec Visual Studio
 
-## Download and setup
+Installe le module **Développement Desktop en C++** (MSVC, SDK Windows et outils CMake), ainsi que Git et Python 3.12. Visual Studio 2026 nécessite CMake 4.2 ou ultérieur pour générer la solution. Dans **Developer PowerShell for VS 2026**, exécute les commandes suivantes.
 
-Download the [releases](https://github.com/Ricky69Gameplays69Caballo/Mario-Kart-64-PC-Ultimate/releases) for Windows, Linux or macOS, extract the archive and follow the included instructions. On Windows, run `Launch-Combined.cmd` or `Spaghettify.exe`. Open **Escape → Multiplayer → Local play** for multiplayer options.
+```powershell
+git -c core.autocrlf=false clone --recurse-submodules -b windows https://github.com/JrMLabs/Mario-Kart-64-PC-Ultimate.git
+cd Mario-Kart-64-PC-Ultimate
+cmake -S . -B build -G "Visual Studio 18 2026" -A x64 -DCMAKE_BUILD_TYPE=Release -DENABLE_VCPKG=ON
+cmake --build build --config Release --target GenerateO2R --parallel 3
+cmake --build build --config Release --target Spaghettify --parallel 3
+Copy-Item .\build\spaghetti.o2r .\build\Release\
+```
 
-**A supported US Mario Kart 64 ROM is required separately.** The release does not include the ROM, extracted game archive (`mk64.o2r`), saves, personal settings or logs. Keep the executable and the supplied port resource archive together.
+Avec **Visual Studio 2022**, remplace le générateur par `"Visual Studio 17 2022"` et ajoute `-T v143` à la commande de configuration. Tu peux aussi ouvrir la solution **Spaghettify** générée dans `build` et compiler en **Release | x64** depuis Visual Studio.
 
-Extended multiplayer, Battle AI and some added course features remain experimental. See the release notes for platform-specific details and testing status.
+L’exécutable est dans `build\Release`. Pour retrouver les personnages, les voix et Amped Up, copie le dossier `mods` d’un paquet Windows produit par GitHub Actions à côté de l’exécutable. [Guide Windows](https://github.com/JrMLabs/Mario-Kart-64-PC-Ultimate/blob/windows/docs/WINDOWS.md)
 
-Recent local development includes widescreen menu artwork and character-set switches; these changes are not yet part of a published release.
+## Crédits
 
-## Source and building
-
-Clone this repository with submodules and follow [the build guide](docs/BUILDING.md). The original project documentation and credits are preserved in [the upstream README](docs/UPSTREAM-README.md). The controller dependency patch is applied by CMake during configuration.
-
-## Credits
-
+- [Ricky Gameplays](https://www.youtube.com/@Ricky_Gameplays-Caballo) — fork Ultimate et intégration des mods.
 - [HarbourMasters and SpaghettiKart contributors](https://github.com/HarbourMasters/SpaghettiKart) — original PC port and engine.
 - [Mario Kart 64 - Amped Up](https://gamebanana.com/mods/613207) — Litronom.
 - [Dragon Ball Kart 64](https://n64squid.com/homebrew/roms/dragon-ball-kart-64/) — ImmaVegeta.
