@@ -25,6 +25,7 @@ typedef struct {
     bool active;
     bool ending;
     bool engineHitLeader;
+    s32 owner;
     s32 pathId;
     s32 cars;
     s32 ticks;
@@ -45,7 +46,8 @@ typedef struct {
     s32 audioCar;
     s32 nextWhistleTick;
 } BonusTrain;
-static BonusTrain sBonusTrain[MAX_HUMAN_PLAYERS];
+// Stable slots for audio emitters, independent of the launching player.
+static BonusTrain sBonusTrain[BONUS_TRAIN_MAX_ACTIVE];
 static bool drop_train_bonus_bomb(s32 owner, const Vec3f position, s16 yaw, s32 targetId);
 
 static void bonus_train_pose(BonusTrainCursor* p, s32 pathId) {
@@ -154,9 +156,9 @@ static void bonus_train_update_audio(BonusTrain* t) {
     }
 }
 
-bool BonusTrain_GetMapPosition(s32 owner, Vec3f position) {
-    if (owner < 0 || owner >= MAX_HUMAN_PLAYERS || !ItemRules_Active()) return false;
-    const BonusTrain* t = &sBonusTrain[owner];
+bool BonusTrain_GetMapPosition(s32 slot, Vec3f position) {
+    if (slot < 0 || slot >= BONUS_TRAIN_MAX_ACTIVE || !ItemRules_Active()) return false;
+    const BonusTrain* t = &sBonusTrain[slot];
     if (!t->active) return false;
     for (s32 car = 0; car < t->cars; ++car) {
         if (!t->visible[car]) continue;
@@ -168,13 +170,20 @@ bool BonusTrain_GetMapPosition(s32 owner, Vec3f position) {
 
 static bool start_bonus_train(Player* player) {
     const s32 id=player-gPlayerOne;
-    if(id<0 || id>=MAX_HUMAN_PLAYERS || !ItemRules_Active() || gModeSelection==BATTLE ||
-       sBonusTrain[id].active) return false;
+    if(id<0 || id>=MAX_HUMAN_PLAYERS || !ItemRules_Active() || gModeSelection==BATTLE) return false;
+    s32 activeCount = 0;
+    BonusTrain* t = NULL;
+    for (s32 slot = 0; slot < BONUS_TRAIN_MAX_ACTIVE; ++slot) {
+        if (sBonusTrain[slot].active) ++activeCount;
+        else if (!t) t = &sBonusTrain[slot];
+    }
+    // A lower limit never deletes existing trains. Keep the item if full.
+    if (!t || activeCount >= bonus_option(BONUS_CFG_TRAIN_ACTIVE)) return false;
     const s32 path=gPathIndexByPlayerId[id];
     if(path<0 || path>=4 || !gTrackPaths[path] || gPathCountByPathIndex[path]<2) return false;
-    BonusTrain* t=&sBonusTrain[id];
     memset(t,0,sizeof(*t));
     t->active=true;
+    t->owner=id;
     t->speed=bonus_option(BONUS_CFG_TRAIN_SPEED);
     t->sway=bonus_option(BONUS_CFG_TRAIN_SWAY);
     t->bombInterval=bonus_option(BONUS_CFG_TRAIN_BOMBS) ? bonus_option(BONUS_CFG_TRAIN_INTERVAL) : 0;
@@ -273,9 +282,10 @@ static void bonus_train_try_bomb(BonusTrain* t,s32 owner) {
     }
 }
 static void update_bonus_trains(void) {
-    for(s32 id=0;id<MAX_HUMAN_PLAYERS;++id) {
-        BonusTrain* t=&sBonusTrain[id];
+    for(s32 slot=0;slot<BONUS_TRAIN_MAX_ACTIVE;++slot) {
+        BonusTrain* t=&sBonusTrain[slot];
         if(!t->active) continue;
+        const s32 id=t->owner;
         if(!ItemRules_Active() || gModeSelection==BATTLE ||
            !gTrackPaths[t->pathId] || gPathCountByPathIndex[t->pathId]<2) {
             bonus_train_stop_audio(t);
@@ -321,8 +331,8 @@ static void update_bonus_trains(void) {
 }
 void BonusTrain_Render(Camera* camera) {
     if(!ItemRules_Active()) return;
-    for(s32 id=0;id<MAX_HUMAN_PLAYERS;++id) {
-        BonusTrain* t=&sBonusTrain[id];
+    for(s32 slot=0;slot<BONUS_TRAIN_MAX_ACTIVE;++slot) {
+        BonusTrain* t=&sBonusTrain[slot];
         if(!t->active) continue;
         for(s32 car=0;car<t->cars;++car) {
             if(!t->visible[car]) continue;
