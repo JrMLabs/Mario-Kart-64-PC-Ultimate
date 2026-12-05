@@ -791,6 +791,7 @@ void PortMenu::AddEnhancements() {
                 {"Impact power (percent)", BONUS_CFG_KAME_IMPACT},
             });
             group("Freight train", {
+                {"Maximum active trains", BONUS_CFG_TRAIN_ACTIVE},
                 {"Speed", BONUS_CFG_TRAIN_SPEED},
                 {"Zigzag amplitude", BONUS_CFG_TRAIN_SWAY},
                 {"Drop bombs", BONUS_CFG_TRAIN_BOMBS},
