@@ -18,6 +18,7 @@
 
 #include "engine/tracks/Track.h"
 #include "engine/TrackBrowser.h"
+#include "engine/mods/ModManager.h"
 #include "engine/tracks/KalimariDesert.h"
 #include "engine/tracks/ToadsTurnpike.h"
 
@@ -396,6 +397,11 @@ void PortMenu::AddSettings() {
     AddWidget(path, "Texture Filter (Needs reload)", WIDGET_CVAR_COMBOBOX)
         .CVar(CVAR_TEXTURE_FILTER)
         .Options(ComboboxOptions().Tooltip("Sets the applied Texture Filtering.").ComboMap(textureFilteringMap));
+
+    AddWidget(path, "MK64 Reloaded HD textures", WIDGET_CVAR_CHECKBOX)
+        .CVar(CVAR_MK64_RELOADED_HD)
+        .Options(CheckboxOptions().DefaultValue(false).Tooltip(
+            "Install the SpaghettiKart O2R pack in Mods. Turn off to use the original textures. Restart the game to apply."));
 
     path.sidebarName = "Controls";
     AddSidebarEntry("Settings", "Controls", 1);

@@ -2,23 +2,47 @@
 #include "fast/resource/type/Texture.h"
 #include "spdlog/spdlog.h"
 #include <stb_image.h>
+
+#include <cstring>
+#include <limits>
+#include <memory>
 #include <ship/Context.h>
 #include "ship/resource/archive/ArchiveManager.h"
 #include "ship/resource/ResourceManager.h"
 
 namespace MK64 {
 
-std::shared_ptr<Ship::IResource> loadPngTexture(std::shared_ptr<Ship::File> filePng, std::shared_ptr<Ship::ResourceInitData> initData) {
-    auto texture = std::make_shared<Fast::Texture>(initData);
+static std::shared_ptr<Ship::IResource> loadReplacementTexture(const std::shared_ptr<Ship::File>& file,
+                                                              const std::shared_ptr<Ship::ResourceInitData>& initData) {
+    if (!file->Buffer || file->Buffer->empty() || file->Buffer->size() > std::numeric_limits<int>::max()) {
+        return nullptr;
+    }
 
-    int height, width = 0;
-    texture->ImageData = stbi_load_from_memory((const stbi_uc*)filePng->Buffer.get()->data(),
-                                               filePng->Buffer.get()->size(), &width, &height, nullptr, 4);
-    texture->Width = width;
-    texture->Height = height;
+    int width = 0;
+    int height = 0;
+    std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
+        stbi_load_from_memory(reinterpret_cast<const stbi_uc*>(file->Buffer->data()),
+                              static_cast<int>(file->Buffer->size()), &width, &height, nullptr, STBI_rgb_alpha),
+        stbi_image_free);
+    if (!pixels || width <= 0 || height <= 0 || width > std::numeric_limits<uint16_t>::max() ||
+        height > std::numeric_limits<uint16_t>::max()) {
+        return nullptr;
+    }
+
+    const uint64_t imageSize = static_cast<uint64_t>(width) * height * STBI_rgb_alpha;
+    if (imageSize > std::numeric_limits<uint32_t>::max()) {
+        return nullptr;
+    }
+
+    auto texture = std::make_shared<Fast::Texture>(initData);
+    texture->Width = static_cast<uint16_t>(width);
+    texture->Height = static_cast<uint16_t>(height);
     texture->Type = Fast::TextureType::RGBA32bpp;
-    texture->ImageDataSize = texture->Width * texture->Height * 4;
+    texture->ImageDataSize = static_cast<uint32_t>(imageSize);
     texture->Flags = TEX_FLAG_LOAD_AS_IMG;
+    // Fast::Texture owns ImageData with delete[]. stb_image releases its buffer separately.
+    texture->ImageData = new uint8_t[texture->ImageDataSize];
+    std::memcpy(texture->ImageData, pixels.get(), texture->ImageDataSize);
     return texture;
 }
 
@@ -32,11 +56,11 @@ ResourceFactoryBinaryTextureV0::ReadResource(std::shared_ptr<Ship::File> file,
     }
 
     for (const auto& ext : extension) {
-        auto filePng = Ship::Context::GetRawInstance()->GetResourceManager()->LoadFileProcess(
-        initData->Path + ext);
-
-        if (filePng != nullptr) {
-            return loadPngTexture(filePng, initData);
+        auto file = Ship::Context::GetRawInstance()->GetResourceManager()->LoadFileProcess(initData->Path + ext);
+        if (file != nullptr) {
+            if (auto texture = loadReplacementTexture(file, initData)) {
+                return texture;
+            }
         }
     }
 
@@ -62,11 +86,11 @@ ResourceFactoryBinaryTextureV1::ReadResource(std::shared_ptr<Ship::File> file,
     }
 
     for (const auto& ext : extension) {
-        auto filePng = Ship::Context::GetRawInstance()->GetResourceManager()->LoadFileProcess(
-        initData->Path + ext);
-
-        if (filePng != nullptr) {
-            return loadPngTexture(filePng, initData);
+        auto file = Ship::Context::GetRawInstance()->GetResourceManager()->LoadFileProcess(initData->Path + ext);
+        if (file != nullptr) {
+            if (auto texture = loadReplacementTexture(file, initData)) {
+                return texture;
+            }
         }
     }
 
