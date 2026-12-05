@@ -8,6 +8,7 @@
 #include "audio/load.h"
 #include "audio/heap.h"
 #include "audio/data.h"
+#include "port/ExtraRacers.h"
 
 OSMesgQueue D_801937C0;
 OSMesgQueue D_801937D8;
@@ -386,6 +387,14 @@ void func_800CBCB0(u32 arg0) {
                         case 6:
                             if (cmd->u.s.arg3 < 8) {
                                 chan->soundScriptIO[cmd->u.s.arg3] = cmd->u2.as_s8;
+                            }
+                            break;
+                        case 7:
+                            // Atomically pair the instrument override with the SFX id
+                            // at consumption time, not when the game queues the sound.
+                            if (cmd->u.s.bankId == SEQ_PLAYER_SFX) {
+                                ExtraRacers_ApplyVoiceCommand(cmd->u.s.arg2, cmd->u2.as_u32);
+                                chan->soundScriptIO[4] = (s8)(cmd->u2.as_u32 & 0xFF);
                             }
                             break;
                         case 8:
