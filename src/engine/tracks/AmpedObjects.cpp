@@ -220,6 +220,9 @@ void AmpedObjectSet::Emit(const Obj& o, float vy, float scale, int life) {
 
 // Player contact. heightRange: vertical half-size of the hit volume.
 void AmpedObjectSet::Contact(Obj& o, float heightRange) {
+    // Traffic must never collide at its placeholder origin or while hidden.
+    // Other behaviours can intentionally use invisible emitters/hit volumes.
+    if (o.behaviour == Behaviour::CAR && (o.hidden || !o.started)) return;
     if ((o.behaviour == Behaviour::POKEY || o.behaviour == Behaviour::SANDY_BALL) && o.hidden) return;
     if (o.hit == Hit::NONE || o.radius <= 0.0f || o.knocked > 0) {
         return;
@@ -587,13 +590,50 @@ void AmpedObjectSet::Tick() {
                 break;
             }
             case Behaviour::CAR: {
-                if (gTrackPaths[0] == nullptr) break;
+                // A missing path or deliberately hidden car must not fall through
+                // to Contact at the scene's placeholder position.
+                if (o.hidden || gTrackPaths[0] == nullptr || gTrackLeftPaths[0] == nullptr ||
+                    gTrackRightPaths[0] == nullptr || gPathCountByPathIndex[0] < 2) continue;
+                if (o.nightOnly) {
+                    bool active = false;
+                    for (int player = 0; player < NUM_RACERS; ++player) {
+                        if ((gPlayers[player].type & (PLAYER_EXISTS | PLAYER_HUMAN)) ==
+                            (PLAYER_EXISTS | PLAYER_HUMAN) && gLapCountByPlayerId[player] == 1) {
+                            active = true;
+                            break;
+                        }
+                    }
+                    if (!active) continue;
+                }
                 if (!o.started) {
-                    // Spawned on a racing-path point, then driven like Toad's Turnpike traffic with a fixed lane
-                    TrackPathPoint* p = &gTrackPaths[0][o.pathPoint];
-                    o.pos[0] = p->x;
-                    o.pos[1] = p->y;
-                    o.pos[2] = p->z;
+                    if (o.pathPoint < 0 || o.pathPoint >= gPathCountByPathIndex[0]) {
+                        SPDLOG_WARN("[AmpedObjects] Traffic disabled: invalid waypoint {} for {}", o.pathPoint,
+                                    o.frames.empty() ? "<missing model>" : o.frames.front());
+                        o.hidden = true;
+                        continue;
+                    }
+                    // Verify every frame once using the same resource lookup as Draw.
+                    // A car with absent geometry is disabled rather than invisible and solid.
+                    bool modelsReady = !o.frames.empty();
+                    for (const auto& model : o.frames) {
+                        if (ResourceGetDataByName(model.c_str()) == nullptr) {
+                            SPDLOG_WARN("[AmpedObjects] Traffic disabled: missing model {}", model);
+                            modelsReady = false;
+                            break;
+                        }
+                    }
+                    if (!modelsReady || !std::isfinite(o.lane) ||
+                        !std::isfinite(o.scale) || o.scale <= 0.0f) {
+                        o.hidden = true;
+                        continue;
+                    }
+                    // Start in the authored lane, not in the middle of the road.
+                    const TrackPathPoint* p = &gTrackPaths[0][o.pathPoint];
+                    const TrackPathPoint* next = &gTrackPaths[0][(o.pathPoint + 1) % gPathCountByPathIndex[0]];
+                    set_track_offset_position((u16)o.pathPoint, o.lane, 0);
+                    o.pos[0] = gOffsetPosition[0];
+                    o.pos[1] = (p->y + next->y) * 0.5f;
+                    o.pos[2] = gOffsetPosition[2];
                     o.waypoint = (int16_t) o.pathPoint;
                     o.speed = (float) ((gCCSelection + 12) / 2);
                     o.started = true;
@@ -1158,6 +1198,10 @@ void AmpedObjectSet::Draw(ScreenContext* screen, bool translucent) {
             }
             if (!active) continue;
         }
+        // Do not display traffic before it has acquired a valid path position.
+        if (o.behaviour == Behaviour::CAR && (!o.started || gTrackPaths[0] == nullptr ||
+            gTrackLeftPaths[0] == nullptr || gTrackRightPaths[0] == nullptr ||
+            gPathCountByPathIndex[0] < 2)) continue;
         if (o.translucent != translucent || o.hidden || o.knocked > 0 || o.frames.empty()) {
             continue;
         }
