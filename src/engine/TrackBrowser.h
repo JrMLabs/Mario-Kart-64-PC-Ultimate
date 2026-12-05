@@ -198,6 +198,7 @@ int AmpedUp_MoveCup(int cup, bool* amped, int direction, int normalCount, bool g
 bool AmpedUp_IsActive(void);
 const char* AmpedUp_GetCupName(size_t cup);
 const char* AmpedUp_GetCourseName(size_t cup, size_t course);
+const char* AmpedUp_GetCoursePreview(size_t cup, size_t course, uint16_t* width, uint16_t* height);
 void TrackBrowser_SetTrack(const char* name);
 void TrackBrowser_SetTrackFromCup(void); // <-- Not in TrackBrowser class
 void TrackBrowser_ResetSelectedTrack(void);

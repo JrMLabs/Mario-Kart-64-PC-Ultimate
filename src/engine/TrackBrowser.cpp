@@ -6,6 +6,7 @@
 #include "defines.h"
 #include "main.h"
 #include <imgui.h>
+#include "fast/resource/type/Texture.h"
 
 TrackBrowser* TrackBrowser::Instance;
 
@@ -55,6 +56,21 @@ extern "C" const char* AmpedUp_GetCourseName(size_t cup, size_t course) {
     return info ? info->Name.c_str() : "";
 }
 
+extern "C" const char* AmpedUp_GetCoursePreview(size_t cup, size_t course, uint16_t* width, uint16_t* height) {
+    const char* id = AmpedCourseId(cup, course);
+    const auto* info = id ? gTrackRegistry.GetInfo(id) : nullptr;
+    if (!info || info->PreviewTexture.empty()) return nullptr;
+
+    const auto texture = std::dynamic_pointer_cast<Fast::Texture>(ResourceLoad(info->PreviewTexture.c_str()));
+    if (!texture || texture->Type != Fast::TextureType::RGBA16bpp || !texture->ImageData ||
+        texture->Width == 0 || texture->Height == 0 || texture->Width > 512 || texture->Height > 512 ||
+        texture->ImageDataSize < 2u * texture->Width * texture->Height) return nullptr;
+
+    *width = texture->Width;
+    *height = texture->Height;
+    return info->PreviewTexture.c_str();
+}
+
 void TrackBrowser::FindCustomTracks() {
     ampedAvailable = false;
     auto manager = GameEngine::Instance->context->GetResourceManager()->GetArchiveManager();
@@ -68,7 +84,7 @@ void TrackBrowser::FindCustomTracks() {
     for (const std::string& dir : dirs) {
         std::string name = dir.substr(dir.find_last_of('/') + 1);
         std::string sceneFile = dir + "/scene.json";
-        std::string minimapFile = dir + "/minimap.png";
+        const std::string previewFile = dir + "/menu_preview.rgba16";
 
         // The track has a valid scene file, add it to the registry
         if (manager->HasFile(sceneFile)) {
@@ -77,6 +93,7 @@ void TrackBrowser::FindCustomTracks() {
             TrackInfo info;
             info.Path = dir;
             TrackEditor::LoadTrackInfo(info, archive, sceneFile);
+            if (manager->HasFile(previewFile)) info.PreviewTexture = "__OTR__" + previewFile;
             if (info.ResourceName.empty()) {
                 printf("[TrackBrowser] Track has invalid resource name; expected format: author:mod_name");
                 info.ResourceName = std::string("mods:") + name;

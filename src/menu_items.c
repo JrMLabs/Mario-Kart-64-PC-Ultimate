@@ -4957,6 +4957,18 @@ static void draw_amped_cup_label(s32 cup, s32 x, s32 y) {
 static void draw_amped_preview(s32 cup, s32 course) {
     const s32 x = 86;
     gDisplayListHead = draw_box_fill(gDisplayListHead, 22, 111, 151, 190, 12, 21, 33, 255);
+    u16 width, height;
+    const char* image = AmpedUp_GetCoursePreview(cup, course, &width, &height);
+    if (image) {
+        const f32 scale = MIN(128.0f / width, 78.0f / height);
+        const s32 left = 23 + (128 - (s32)(width * scale)) / 2;
+        const s32 top = 112 + (78 - (s32)(height * scale)) / 2;
+        gSPDisplayList(gDisplayListHead++, D_02007728);
+        gDPSetPrimColor(gDisplayListHead++, 0, 0, 255, 255, 255, 255);
+        gDisplayListHead = func_800963F0(gDisplayListHead, G_IM_FMT_RGBA, 1024, 1024, scale, scale,
+                                         0, 0, height, width, left, top, (u8*)image, width, height);
+        return;
+    }
     draw_amped_cup_label(cup, x - 32, 116);
     set_text_color(TEXT_YELLOW);
     char* name = (char*)AmpedUp_GetCourseName(cup, course);
@@ -7274,9 +7286,10 @@ void render_menus(MenuItem* arg0) {
             case MENU_ITEM_TYPE_061:
             case MENU_ITEM_TYPE_062:
                 if (AmpedUp_IsActive()) {
-                    if (arg0->type == MENU_ITEM_TYPE_05F) {
-                        MenuItem* preview = find_menu_items_dupe(MENU_ITEM_TYPE_064);
-                        draw_amped_preview(GetCupIndex(), preview ? (u32)preview->param1 % 4 : 0);
+                    const MenuItem* preview = find_menu_items_dupe(MENU_ITEM_TYPE_064);
+                    const s32 course = preview ? (u32)preview->param1 % 4 : 0;
+                    if (arg0->type == MENU_ITEM_TYPE_05F + course) {
+                        draw_amped_preview(GetCupIndex(), course);
                     }
                 } else {
                     func_800A1500(arg0);
