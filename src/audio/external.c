@@ -1779,18 +1779,18 @@ void func_800C4FE4(u8 bankId) {
                         }
                     }
                 }
-                // Reset the custom override for every new channel sound, including
-                // non-voice effects. Only the dispatched ID is remapped, so the
-                // sound-bank bookkeeping and stop commands retain the original ID.
-                voiceSoundId = ExtraRacers_SetVoiceChannel(D_80192C38, voicePlayer, voiceSoundId);
+                // Carry the resolved sound id and voice token in a single audio
+                // command. Non-voice effects carry token zero, clearing overrides
+                // when the audio thread actually switches the channel.
+                const u32 voiceCommand = ExtraRacers_ResolveVoice(voicePlayer, voiceSoundId);
                 if (temp_s0->soundBits & 0x80000) {
                     D_800EA1C4 |= 1 << D_80192C38;
                     D_801930D0->unk_012 = 1;
                     D_801930D0->unk_00E[2] = 0x28;
                 }
                 func_800C19D0(bankId, soundId, D_80192C38);
+                func_800CBBB8((D_80192C38 << 8) | 0x07020000, voiceCommand);
                 func_800CBBE8((D_80192C38 << 8) | 0x06020000, 1);
-                func_800CBBE8((D_80192C38 << 8) | 0x06020000 | 4, voiceSoundId);
                 temp_s0->soundStatus = 4U;
             } else if (((u8) thing->soundScriptIO[7]) == 0x80) {
                 func_800CBBE8(((D_80192C38 & 0xFF) << 8) | 0x06020000 | 7, 0);
