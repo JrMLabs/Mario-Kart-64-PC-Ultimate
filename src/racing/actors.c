@@ -2487,7 +2487,7 @@ static bool shell_trail_is_flying(const struct Actor* actor) {
 // the lower part of its enlarged sprite as well.
 static f32 shell_trail_height(const struct Actor* actor) {
     const bool giant = actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_MIN_RADIUS;
-    return actor->pos[1] - actor->boundingBoxSize + (giant ? actor->boundingBoxSize / 12.0f : -0.75f);
+    return actor->pos[1] - actor->boundingBoxSize + 1.0f + (giant ? actor->boundingBoxSize * 0.30f : 2.5f);
 }
 
 static void shell_trails_tick(void) {
@@ -2557,9 +2557,34 @@ static bool shell_trail_sample(const ShellTrail* t, const struct Actor* actor, f
     return false;
 }
 
+// The native smoke quad can have a noncentral pivot. Center a private
+// copy without modifying the original resource or its UVs.
+static ALIGNED16 Vtx sCenteredShellSmoke[4];
+static bool sCenteredShellSmokeReady;
+static Vtx* shell_trail_vertices(void) {
+    if (!sCenteredShellSmokeReady) {
+        const Vtx* original = (const Vtx*)LOAD_ASSET(D_0D005AE0);
+        if (!original) return NULL;
+        for (s32 i = 0; i < 4; ++i) sCenteredShellSmoke[i] = original[i];
+        for (s32 axis = 0; axis < 3; ++axis) {
+            s32 lo = original[0].v.ob[axis], hi = lo;
+            for (s32 i = 1; i < 4; ++i) {
+                lo = MIN(lo, original[i].v.ob[axis]);
+                hi = MAX(hi, original[i].v.ob[axis]);
+            }
+            const s32 center = (lo + hi) / 2;
+            for (s32 i = 0; i < 4; ++i) sCenteredShellSmoke[i].v.ob[axis] -= center;
+        }
+        sCenteredShellSmokeReady = true;
+    }
+    return sCenteredShellSmoke;
+}
+
 // Called inside the original smoke pass, after it has loaded its texture and combiner.
 void ShellTrails_Render(Camera* camera, s32 cameraId) {
     const size_t actorCount = ACTOR_LIST_SIZE;
+    Vtx* smoke = shell_trail_vertices();
+    if (!smoke) return;
     // Give each visible shell its closest puff first, then extend the trails.
     // Bound the extra rendering cost on split-screen and large shell bursts.
     s32 drawn = 0;
@@ -2574,11 +2599,13 @@ void ShellTrails_Render(Camera* camera, s32 cameraId) {
             if (gMatrixHudCount >= MTX_HUD_POOL_SIZE_MAX || drawn >= 192) return;
             const bool giant = actor->type == ACTOR_GREEN_SHELL && actor->boundingBoxSize >= GIANT_GREEN_SHELL_MIN_RADIUS;
             const f32 radius = actor->boundingBoxSize;
-            const f32 distance = (giant ? radius * 1.15f : radius + 1.5f) + k * (giant ? radius * 0.42f : 5.0f);
+            const f32 distance = (giant ? radius * 0.75f : radius * 0.65f) + k * (giant ? radius * 0.42f : 5.0f);
             Vec3f puff;
             if (!shell_trail_sample(t, actor, distance, puff)) continue;
             Vec3su orientation = {0, 0, 0x8000};
-            orientation[1] = func_800418AC(puff[0], puff[2], camera->pos);
+            // Match render_actor_shell: every quad uses the same camera yaw.
+            // Facing each puff individually would shift the visible silhouette.
+            orientation[1] = (u16)(camera->rot[1] - 0x8000);
             const s32 alpha = 230 - k * 32;
             FrameInterpolation_RecordOpenChild("shell_trail",
                 (uintptr_t)((t->actorIndex << 8) | ((size_t)cameraId << 3) | k));
@@ -2589,7 +2616,7 @@ void ShellTrails_Render(Camera* camera, s32 cameraId) {
                 set_color_render(0xE6, 0xFF, 0xFF, 0x00, 0x00, 0xFF, alpha);
             }
             const f32 trailScale = giant ? actor->boundingBoxSize * 0.13f : 1.0f;
-            func_800431B0(puff, orientation, (0.38f + 0.035f * k) * trailScale, (Vtx*)D_0D005AE0);
+            func_800431B0(puff, orientation, (0.38f + 0.035f * k) * trailScale, smoke);
             FrameInterpolation_RecordCloseChild();
             ++drawn;
         }

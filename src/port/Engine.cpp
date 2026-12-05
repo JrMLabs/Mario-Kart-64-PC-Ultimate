@@ -890,22 +890,24 @@ extern "C" uint32_t OTRGetGameViewportHeight() {
 namespace {
 using HDTexture = std::shared_ptr<Fast::Texture>;
 constexpr int HDItemIds[] = {ITEM_TRIPLE_GREEN_SHELL, ITEM_TRIPLE_RED_SHELL,
-    ITEM_GREEN_SHELL_SCATTER, ITEM_GREEN_SHELL_BURST, ITEM_GIANT_BANANA, ITEM_GIANT_GREEN_SHELL};
+    ITEM_GREEN_SHELL_SCATTER, ITEM_GREEN_SHELL_BURST, ITEM_GIANT_BANANA, ITEM_GIANT_GREEN_SHELL, ITEM_BONUS_BOMB};
 alignas(8) const char HDItemNames[][64] = {
     "__OTR__textures/runtime/item_five_green_hd",
     "__OTR__textures/runtime/item_five_red_hd",
     "__OTR__textures/runtime/item_scatter_hd",
     "__OTR__textures/runtime/item_burst_hd",
     "__OTR__textures/runtime/item_giant_banana_hd",
-    "__OTR__textures/runtime/item_giant_green_hd"
+    "__OTR__textures/runtime/item_giant_green_hd",
+    "__OTR__textures/runtime/item_bomb_hd"
 };
-std::array<HDTexture, 6> hdItemTextures;
+constexpr int HDItemCount = sizeof(HDItemIds)/sizeof(HDItemIds[0]);
+std::array<HDTexture, HDItemCount> hdItemTextures;
 bool hdItemsPrepared = false;
 
-HDTexture loadHDItem(const char* name) {
+HDTexture loadHDItem(const char* name, int minWidth=80, int minHeight=64) {
     auto t = std::dynamic_pointer_cast<Fast::Texture>(ResourceLoad(name));
     if (!t || !t->ImageData || t->Type != Fast::TextureType::RGBA32bpp ||
-        !(t->Flags & TEX_FLAG_LOAD_AS_IMG) || t->Width < 80 || t->Height < 64 ||
+        !(t->Flags & TEX_FLAG_LOAD_AS_IMG) || t->Width < minWidth || t->Height < minHeight ||
         t->Width > 2048 || t->Height > 2048 ||
         t->ImageDataSize < size_t(t->Width)*t->Height*4) return nullptr;
     return t;
@@ -932,6 +934,23 @@ HDArt cropHDItem(HDTexture source, const HDTexture& blank) {
         left=std::min(left,x); top=std::min(top,y); right=std::max(right,x); bottom=std::max(bottom,y);
     }
     if (right>=left && bottom>=top) { a.x=left; a.y=top; a.w=right-left+1; a.h=bottom-top+1; }
+    return a;
+}
+HDArt cropHDSprite(HDTexture source) {
+    HDArt a;
+    if (!source) return a;
+    a.texture=source;
+    const int w=source->Width,h=source->Height;
+    a.mask.resize(size_t(w)*h);
+    int left=w,top=h,right=-1,bottom=-1;
+    for(int y=0;y<h;++y) for(int x=0;x<w;++x) {
+        const size_t i=size_t(y)*w+x;
+        if(source->ImageData[4*i+3]<16) continue;
+        a.mask[i]=1;
+        left=std::min(left,x);top=std::min(top,y);
+        right=std::max(right,x);bottom=std::max(bottom,y);
+    }
+    if(right>=left && bottom>=top) {a.x=left;a.y=top;a.w=right-left+1;a.h=bottom-top+1;}
     return a;
 }
 struct HDCanvas {
@@ -961,6 +980,36 @@ struct HDCanvas {
             const size_t index=size_t(a.y+j*a.h/dh)*a.texture->Width+a.x+i*a.w/dw;
             if(a.mask[index]) pixel(ox+i,oy+j,a.texture->ImageData+4*index);
         }
+    }
+    // Smooth fallback Bob-omb if the pack does not replace the ceremony sprite.
+    // Draw directly into the HD canvas, not into a 40x32 indexed texture.
+    void ellipse(float cx,float cy,float rx,float ry,uint32_t rgba) {
+        const float sx=t->Width/40.0f,sy=t->Height/32.0f;
+        for(int y=int((cy-ry)*sy);y<=int((cy+ry)*sy);++y)
+            for(int x=int((cx-rx)*sx);x<=int((cx+rx)*sx);++x) {
+                int hits=0;
+                for(int j=0;j<2;++j) for(int i=0;i<2;++i) {
+                    const float dx=((x+(i+.5f)*.5f)/sx-cx)/rx;
+                    const float dy=((y+(j+.5f)*.5f)/sy-cy)/ry;
+                    if(dx*dx+dy*dy<=1.0f) ++hits;
+                }
+                if(hits) {
+                    const uint8_t c[]={uint8_t(rgba>>24),uint8_t(rgba>>16),uint8_t(rgba>>8),
+                        uint8_t((rgba&255)*hits/4)};
+                    pixel(x,y,c);
+                }
+            }
+    }
+    void bomb() {
+        ellipse(13,25,5,3,0xC48A2AFF);ellipse(27,25,5,3,0xC48A2AFF);
+        ellipse(13,24,4,2,0xF5C45AFF);ellipse(27,24,4,2,0xF5C45AFF);
+        ellipse(20,16,11,10,0x151A28FF);
+        ellipse(19,14,9,8,0x263348FF);
+        ellipse(15,10,3.8f,2.4f,0x60768CA0);
+        ellipse(18,16,1.8f,3.4f,0xF8FFFFFF);
+        ellipse(24,16,1.8f,3.4f,0xF8FFFFFF);
+        rect(17,5,6,3,0xC3CBD4FF);rect(20,3,2,3,0xB18B43FF);
+        ellipse(23,4,2.5f,1.5f,0xFFCC55FF);
     }
     void arrow(int x,int y,int dx,int dy) {
         for(int k=0;k<4;++k) rect(x+k*dx,y+k*dy,1,1,0xFFFFFFFF);
@@ -997,9 +1046,10 @@ void prepareHDItems() {
     const HDArt green=cropHDItem(loadHDItem(common_texture_item_window_green_shell),blank);
     const HDArt red=cropHDItem(loadHDItem(common_texture_item_window_red_shell),blank);
     const HDArt banana=cropHDItem(loadHDItem(common_texture_item_window_banana),blank);
-    for(int slot=0;slot<6;++slot) {
-        const auto& art=slot==1?red:slot==4?banana:green;
-        if(!art.w || !art.h) continue;
+    const HDArt bomb=cropHDSprite(loadHDItem(common_texture_bomb_1,64,64));
+    for(int slot=0;slot<HDItemCount;++slot) {
+        const auto& art=slot==1?red:slot==4?banana:slot==6?bomb:green;
+        if(slot!=6 && (!art.w || !art.h)) continue;
         auto init=std::make_shared<Ship::ResourceInitData>();
         init->Path=HDItemNames[slot]+7;
         auto tex=std::make_shared<Fast::Texture>(init);
@@ -1019,6 +1069,9 @@ void prepareHDItems() {
             c.stamp(art,4,10,23,17);
             c.rect(20,5,12,5,0x8C9198FF);c.rect(32,6,5,3,0xDDE0E3FF);
             c.rect(23,10,3,5,0x62676EFF);c.rect(18,6,2,3,0xFFFFFFFF);c.ten();
+        } else if(slot==6) {
+            if(art.w && art.h) c.stamp(art,7,3,26,26);
+            else c.bomb();
         } else {
             c.stamp(art,3,3,34,26);c.special();
         }
@@ -1029,8 +1082,8 @@ void prepareHDItems() {
 extern "C" const char* ItemIcons_HDTexture(int item) {
     if(!CVarGetInteger(CVAR_MK64_RELOADED_HD,0)) return nullptr;
     int slot=0;
-    while(slot<6 && HDItemIds[slot]!=item) ++slot;
-    if(slot==6) return nullptr;
+    while(slot<HDItemCount && HDItemIds[slot]!=item) ++slot;
+    if(slot==HDItemCount) return nullptr;
     if(!hdItemsPrepared) prepareHDItems();
     const auto& tex=hdItemTextures[slot];
     if(!tex) return nullptr;
