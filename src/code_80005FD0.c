@@ -1108,7 +1108,7 @@ static f32 cpu_class_target_speed(const f32 speeds[4], f32 customCC) {
 s32 CpuDifficulty_Percent(void) {
     // Migrate the old checkbox semantically: enabled = 150%, disabled = 100%.
     const s32 legacy = CVarGetInteger("gHarderCPU", 0) ? 150 : 100;
-    return CLAMP(CVarGetInteger("gCPUDifficultyPercent", legacy), 100, 300);
+    return CLAMP(CVarGetInteger("gCPUDifficultyPercent", legacy), 100, 500);
 }
 
 static s32 cpu_difficulty_item_delay(s32 percent) {
