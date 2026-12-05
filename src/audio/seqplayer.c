@@ -604,18 +604,23 @@ void seq_channel_layer_process_script(struct SequenceChannelLayer* layer) {
 
         } else {
             const s32 voiceNote = cmd + seqPlayer->transposition + seqChannel->transposition + layer->transposition;
-            struct Instrument* voice = (voiceNote >= 0 && voiceNote < 0x80)
-                ? ExtraRacers_VoiceInstrument(seqChannel) : NULL;
             s32 temp = layer->instOrWave;
             if (temp == 0xff) {
-                if (!seqChannel->hasInstrument && !voice) {
-                    return;
-                }
                 temp = seqChannel->instOrWave;
             }
+            // get_instrument returns the actual program + 1; zero is drums
+            // and >= 0x80 are synthetic waves. Full banks follow that program,
+            // while standalone voice packs still use their explicit SFX clip.
+            const s32 nativeProgram = (temp > 0 && temp < 0x80 &&
+                (layer->instOrWave != 0xff || seqChannel->hasInstrument)) ? temp - 1 : -1;
+            struct Instrument* voice = (voiceNote >= 0 && voiceNote < 0x80)
+                ? ExtraRacers_VoiceInstrument(seqChannel, nativeProgram) : NULL;
+            if (layer->instOrWave == 0xff && !seqChannel->hasInstrument && !voice) {
+                return;
+            }
             if (voice) {
-                // Voice packs are indexed by the requested SFX, regardless of which
-                // stock instrument the sequence previously selected or cached.
+                // Standalone voices use the SFX slot; full replacement banks
+                // use the actual program selected by the native sound script.
                 layer->adsr.envelope = voice->envelope;
                 layer->adsr.releaseRate = voice->releaseRate;
                 sound = &voice->normalNotesSound;
