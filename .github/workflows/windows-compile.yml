@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-dev-${{ github.ref }}
+  group: windows-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -36,7 +36,7 @@ jobs:
         id: dependency-cache
         with:
           path: .vcpkg-cache
-          key: windows-dev-deps-${{ hashFiles('vcpkg.json', 'cmake/TorchExternalFixes.cmake') }}
+          key: windows-deps-${{ hashFiles('vcpkg.json', 'cmake/TorchExternalFixes.cmake') }}
 
       - name: Configure Windows x64 Release
         shell: pwsh
@@ -70,7 +70,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python android/scripts/stage-ultimate-mods.py $releaseZip dist/mods
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Copy-Item docs/WINDOWS-DEV.md -Destination dist/README-Windows.md
+          Copy-Item docs/WINDOWS.md -Destination dist/README-Windows.md
           git rev-parse HEAD | Set-Content -Encoding utf8 dist/build-commit.txt
 
       - name: Verify package
