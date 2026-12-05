@@ -136,6 +136,13 @@ const char* gItemWindowTextures[] = { common_texture_item_window_none,
 
 #include "native_special_item_icons.h"
 
+extern const char* ItemIcons_HDTexture(s32 item);
+const char* ItemIcons_GetTexture(s32 item) {
+    if (item < 0 || item >= ITEM_MAX) return gItemWindowTextures[ITEM_NONE];
+    const char* hd = ItemIcons_HDTexture(item);
+    return hd ? hd : gItemWindowTextures[item];
+}
+
 u16* gHudLapTextures[] = { common_texture_hud_lap_1_on_3, common_texture_hud_lap_2_on_3,
                            common_texture_hud_lap_3_on_3 };
 
@@ -2608,7 +2615,7 @@ bool ItemUse_TestNext(s32 playerId) {
     }
     ItemIcons_InitNative();
     object->activeTLUT = gItemWindowTLUTs[next];
-    object->activeTexture = gItemWindowTextures[next];
+    object->activeTexture = ItemIcons_GetTexture(next);
     player->currentItemCopy = next;
     func_800C9060(playerId, 0x19008406U);
     printf("[ItemTest] Player %d selected item %d\n", playerId + 1, next);
@@ -3088,7 +3095,7 @@ void func_8007B34C(s32 playerId) {
     const s32 displayItem = object->state >= 3 && object->state <= 5
         ? item_selection_preview(object->textureListIndex) : object->textureListIndex;
     object->activeTLUT = gItemWindowTLUTs[displayItem];
-    object->activeTexture = gItemWindowTextures[displayItem];
+    object->activeTexture = ItemIcons_GetTexture(displayItem);
     sp38->currentItemCopy = object->type;
 }
 

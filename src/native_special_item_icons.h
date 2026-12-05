@@ -21,7 +21,8 @@ static u16 si_color(const u8* pal, u8 index) {
 static bool si_read(const char* texName, const char* palName, NativeItemArt* art,
                     const NativeItemArt* blank) {
     if (ResourceGetTexWidthByName(texName) != SI_W ||
-        ResourceGetTexHeightByName(texName) != SI_H) return false;
+        ResourceGetTexHeightByName(texName) != SI_H ||
+        ResourceGetTexSizeByName(texName) != SI_PIXELS) return false;
     const u8* tex = (const u8*)LOAD_ASSET(texName);
     const u8* pal = (const u8*)LOAD_ASSET(palName);
     if (!tex || !pal) return false;
