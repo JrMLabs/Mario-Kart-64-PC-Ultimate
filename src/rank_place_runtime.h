@@ -143,7 +143,8 @@ static void rank_compose(s32 number, RankGlyph* digits, RankGlyph* suffixes, u8*
     }
     // A common height for the two-digit ranks prevents a jump in size
     // between, for example, 11th and 12th.
-    const f32 scale = number >= 10 ? 0.76f : 1.0f;
+    const f32 desiredScale = number >= 10 ? 0.76f : 1.0f;
+    const f32 scale = height * desiredScale > 60.0f ? 60.0f / height : desiredScale;
     const f32 sx = width * scale > 122.0f ? 122.0f / width : scale;
     const s32 destW = (s32)(width * sx), destH = (s32)(height * scale);
     const s32 left = (RANK_ART_WIDTH - destW) / 2, top = 60 - destH;
@@ -174,19 +175,75 @@ static void rank_compose(s32 number, RankGlyph* digits, RankGlyph* suffixes, u8*
     }
 }
 
+// The factory helper reads the original I4 bytes even when the visible
+// resource has been replaced by a high-resolution RGBA texture.
+extern int RankPlace_CopyNativeI4(const char* name, u8* out);
+
+// Emergency standalone glyphs: bold, slanted numerals and smaller ordinal
+// suffixes, so an unavailable/corrupt source can never remove places 9-64.
+static const char* const sRankFallbackDigits[10][7] = {
+    {"01110","11011","11011","11011","11011","11011","01110"},
+    {"00110","01110","00110","00110","00110","00110","01111"},
+    {"01110","11011","00011","00110","01100","11000","11111"},
+    {"11110","00011","00011","01110","00011","00011","11110"},
+    {"00110","01110","11010","11010","11111","00010","00010"},
+    {"11111","11000","11000","11110","00011","11011","01110"},
+    {"01110","11000","11000","11110","11011","11011","01110"},
+    {"11111","00011","00110","00110","01100","01100","01100"},
+    {"01110","11011","11011","01110","11011","11011","01110"},
+    {"01110","11011","11011","01111","00011","00011","01110"}
+};
+static const char* const sRankFallbackSuffixes[4][7] = {
+    {"00000001000","00000001000","01110011100","11000001000","01100001000","00011001001","11110000110"},
+    {"00000000001","00000000001","11010001111","11110011011","11011011011","11011011011","11011001111"},
+    {"00000000001","00000000001","11010001111","11100011011","11000011011","11000011011","11000001111"},
+    {"01000011000","01000011000","11100011110","01000011011","01000011011","01001011011","00110011011"}
+};
+static void rank_fallback_glyph(RankGlyph* out, const char* const* rows, s32 cols, s32 scale) {
+    // Supersampling creates smooth I4 edges; italic shear resembles the
+    // original ranking art. Each suffix is a single, independently sized glyph.
+    memset(out->pixels, 0, sizeof(out->pixels));
+    const s32 h = 7 * scale;
+    const s32 w = cols * scale + (h + 4) / 5;
+    out->width = w;
+    out->height = h;
+    for (s32 y = 0; y < h; ++y) {
+        for (s32 x = 0; x < w; ++x) {
+            s32 hits = 0;
+            for (s32 sy = 0; sy < 2; ++sy) {
+                for (s32 sx = 0; sx < 2; ++sx) {
+                    const f32 fy = y + (sy + 0.5f) * 0.5f;
+                    const f32 fx = x + (sx + 0.5f) * 0.5f - (h - fy) * 0.2f;
+                    if (fx >= 0.0f && fx < cols * scale &&
+                        rows[(s32)(fy / scale)][(s32)(fx / scale)] == '1') ++hits;
+                }
+            }
+            out->pixels[y * RANK_GLYPH_SIZE + x] = (hits * 15 + 2) / 4;
+        }
+    }
+}
+
 static bool rank_generate_native_art(void) {
     static RankGlyph digits[10], suffixes[4];
+    static u8 nativeArt[RANK_ART_PIXELS / 2];
+    bool nativeReady = true;
     for (s32 i = 1; i <= 8; ++i) {
         const char* name = common_texture_hud_place[i - 1];
-        // Don't interpret arbitrary replacement dimensions as native I4.
-        if (ResourceGetTexWidthByName(name) != RANK_ART_WIDTH ||
-            ResourceGetTexHeightByName(name) != RANK_ART_HEIGHT) return false;
-        const u8* art = (const u8*)LOAD_ASSET(name);
-        if (!art || !rank_split_original(art, &digits[i], i <= 4 ? &suffixes[i - 1] : NULL))
-            return false;
+        if (!RankPlace_CopyNativeI4(name, nativeArt) ||
+            !rank_split_original(nativeArt, &digits[i], i <= 4 ? &suffixes[i - 1] : NULL)) {
+            nativeReady = false;
+            break;
+        }
     }
-    rank_make_zero(&digits[0]);
-    rank_rotate_digit(&digits[6], &digits[9]);
+    if (nativeReady) {
+        rank_make_zero(&digits[0]);
+        rank_rotate_digit(&digits[6], &digits[9]);
+    } else {
+        for (s32 i = 0; i < 10; ++i)
+            rank_fallback_glyph(&digits[i], sRankFallbackDigits[i], 5, 8);
+        for (s32 i = 0; i < 4; ++i)
+            rank_fallback_glyph(&suffixes[i], sRankFallbackSuffixes[i], 11, 3);
+    }
     for (s32 n = 9; n <= RANK_ART_MAX; ++n)
         rank_compose(n, digits, suffixes, sGeneratedRankArt[n - 9]);
     return true;
