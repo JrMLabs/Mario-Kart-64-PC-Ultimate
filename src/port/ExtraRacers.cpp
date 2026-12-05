@@ -43,6 +43,7 @@ constexpr std::array<int, 8> baseOrder = { 0, 1, 6, 3, 2, 4, 5, 7 };
 constexpr size_t nativePlayers = 4;
 constexpr size_t kartFrameSize = 64 * 64;
 constexpr size_t voiceClipCount = 16;
+constexpr size_t fullSfxBankCount = 127;
 
 struct Racer {
     int base;
@@ -51,6 +52,7 @@ struct Racer {
     std::string portrait;
     std::shared_ptr<Ship::IResource> voiceBank;
     std::array<Instrument*, voiceClipCount> voices{};
+    std::vector<Instrument*> bankPrograms;
     int fallbackBase = 0;
     std::unordered_map<std::string, std::shared_ptr<Fast::Texture>> kartTextures;
 };
@@ -65,7 +67,7 @@ std::unordered_set<std::string> unavailablePortraits;
 std::array<Pick, MAX_HUMAN_PLAYERS> pending;
 std::array<Racer*, MAX_HUMAN_PLAYERS> selected{};
 std::array<Racer*, NUM_RACERS> raceRacers{};
-std::array<std::atomic<Instrument*>, CHANNELS_MAX> voiceChannels{};
+std::array<std::atomic<unsigned int>, CHANNELS_MAX> voiceChannels{};
 bool raceEnabled = false;
 bool includeCpu = false;
 bool wasSelecting = false;
@@ -119,38 +121,56 @@ void LoadManifest(const std::shared_ptr<Ship::Archive>& archive) {
         // A number of standalone packs reuse the Pokémon manifest's labels.
         const std::string label = mod == "deluxe" || mod == "dragonball" || mod == "pokemon" ||
                                   mod == "dio" || mod == "jotaro" ? name : mod + " " + std::to_string(base + 1);
-        racers.push_back({ static_cast<int>(base), label, prefix, prefix + baseName + "/portrait", bank, {}, 0, {} });
+        racers.push_back({ static_cast<int>(base), label, prefix, prefix + baseName + "/portrait", bank, {}, {}, 0, {} });
     }
 }
 
+// The supplied standalone packs contain 15/16 clips indexed by SFX slot.
+ // The other packs contain an entire 127-program bank 0, including native
+ // effects and looped samples. Those must be indexed by the sequence's
+ // actual instrument program, never by characterId * 16 + clip.
+static bool ValidVoice(const Instrument* voice) {
+    const auto* sample = voice ? voice->normalNotesSound.sample : nullptr;
+    return voice && voice->envelope && sample && sample->sampleAddr &&
+           sample->sampleSize > 0 && sample->loop && sample->book && sample->book->book &&
+           std::isfinite(voice->normalNotesSound.tuning) && voice->normalNotesSound.tuning > 0.0f;
+}
+
 void AssignVoices() {
-    // Resolve every character's own 16 voice slots once, while the bank is
-    // owned by its Racer. Missing clips use the same randomly assigned stock
-    // character for the entire session, never an arbitrary sound effect.
     std::mt19937 rng(std::random_device{}());
     std::uniform_int_distribution<int> pick(0, static_cast<int>(baseNames.size()) - 1);
     for (auto& racer : racers) {
         racer.voices.fill(nullptr);
+        racer.bankPrograms.clear();
         const auto* bank = racer.voiceBank
             ? static_cast<const CtlEntry*>(racer.voiceBank->GetRawPointer()) : nullptr;
         size_t valid = 0;
-        if (bank && bank->instruments) {
-            const size_t start = bank->numInstruments <= voiceClipCount ? 0 : racer.base * voiceClipCount;
-            for (size_t clip = 0; clip < voiceClipCount && start + clip < bank->numInstruments; ++clip) {
-                auto* voice = bank->instruments[start + clip];
-                const auto* sample = voice ? voice->normalNotesSound.sample : nullptr;
-                if (voice && voice->envelope && sample && sample->sampleAddr &&
-                    sample->sampleSize > 0 && sample->loop && sample->book && sample->book->book &&
-                    std::isfinite(voice->normalNotesSound.tuning) && voice->normalNotesSound.tuning > 0.0f) {
-                    racer.voices[clip] = voice;
+        racer.fallbackBase = pick(rng);
+        if (bank && bank->instruments && bank->bankId == 0 &&
+            bank->numInstruments == fullSfxBankCount) {
+            racer.bankPrograms.resize(fullSfxBankCount, nullptr);
+            for (size_t program = 0; program < fullSfxBankCount; ++program) {
+                if (ValidVoice(bank->instruments[program])) {
+                    racer.bankPrograms[program] = bank->instruments[program];
+                    ++valid;
+                }
+            }
+            if (valid) {
+                SPDLOG_INFO("Racer voice: {} ({}) - full SFX bank, {}/{} valid programs, native program mapping",
+                            racer.name, racer.prefix, valid, fullSfxBankCount);
+                continue;
+            }
+            racer.bankPrograms.clear();
+        } else if (bank && bank->instruments && bank->numInstruments <= voiceClipCount) {
+            for (size_t clip = 0; clip < bank->numInstruments; ++clip) {
+                if (ValidVoice(bank->instruments[clip])) {
+                    racer.voices[clip] = bank->instruments[clip];
                     ++valid;
                 }
             }
         }
-        racer.fallbackBase = pick(rng);
-        SPDLOG_INFO("Racer voice: {} ({}) - base {}, bank instruments {}, {}/{} valid slots, missing slots use {}",
-                    racer.name, racer.prefix, racer.base, bank ? (int)bank->numInstruments : 0,
-                    valid, voiceClipCount, baseLabels[racer.fallbackBase]);
+        SPDLOG_INFO("Racer voice: {} ({}) - standalone, {}/{} valid slots, missing slots use {}",
+                    racer.name, racer.prefix, valid, voiceClipCount, baseLabels[racer.fallbackBase]);
     }
 }
 
@@ -208,7 +228,7 @@ void ExtraRacers::Load() {
     pending.fill({});
     selected.fill(nullptr);
     raceRacers.fill(nullptr);
-    for (auto& channel : voiceChannels) channel.store(nullptr, std::memory_order_relaxed);
+    for (auto& channel : voiceChannels) channel.store(0, std::memory_order_relaxed);
     auto archives = ArchiveManager()->GetArchives();
     if (archives) {
         for (const auto& archive : *archives) LoadManifest(archive);
@@ -347,7 +367,7 @@ extern "C" unsigned int ExtraRacers_ResolveVoice(int player, int soundId) {
     const auto* racer = VoiceRacer(player);
     if (racer && soundId >= 0 && soundId < 0x80 && (soundId >> 4) == racer->base) {
         const int clip = soundId & 0x0F;
-        if (racer->voices[clip]) {
+        if (!racer->bankPrograms.empty() || racer->voices[clip]) {
             token = static_cast<unsigned int>((racer - racers.data()) * voiceClipCount + clip + 1);
         } else {
             soundId = racer->fallbackBase * 16 + clip;
@@ -358,25 +378,27 @@ extern "C" unsigned int ExtraRacers_ResolveVoice(int player, int soundId) {
 
 extern "C" void ExtraRacers_ApplyVoiceCommand(int channel, unsigned int command) {
     if (channel < 0 || channel >= CHANNELS_MAX) return;
-    Instrument* instrument = nullptr;
-    const unsigned int token = command >> 8;
-    if (token) {
-        const size_t slot = token - 1;
-        const size_t racerIndex = slot / voiceClipCount;
-        if (racerIndex < racers.size()) {
-            instrument = racers[racerIndex].voices[slot % voiceClipCount];
-        }
-    }
-    // Called by the audio command consumer, in the same order as sound ids.
-    voiceChannels[channel].store(instrument, std::memory_order_release);
+    voiceChannels[channel].store(command >> 8, std::memory_order_release);
 }
 
-extern "C" Instrument* ExtraRacers_VoiceInstrument(const SequenceChannel* channel) {
+extern "C" Instrument* ExtraRacers_VoiceInstrument(const SequenceChannel* channel, int nativeProgram) {
     if (channel->seqPlayer != &gSequencePlayers[SEQ_PLAYER_SFX]) return nullptr;
     for (int i = 0; i < CHANNELS_MAX; ++i) {
-        if (channel->seqPlayer->channels[i] == channel) {
-            return voiceChannels[i].load(std::memory_order_acquire);
+        if (channel->seqPlayer->channels[i] != channel) continue;
+        const unsigned int token = voiceChannels[i].load(std::memory_order_acquire);
+        if (!token) return nullptr;
+        const size_t slot = token - 1;
+        const size_t racerIndex = slot / voiceClipCount;
+        if (racerIndex >= racers.size()) return nullptr;
+        const auto& racer = racers[racerIndex];
+        if (!racer.bankPrograms.empty()) {
+            // Complete replacement bank 0: preserve the script's program.
+            // If unavailable, let the original game play its native instrument.
+            if (channel->bankId != 0 || nativeProgram < 0 ||
+                static_cast<size_t>(nativeProgram) >= racer.bankPrograms.size()) return nullptr;
+            return racer.bankPrograms[nativeProgram];
         }
+        return racer.voices[slot % voiceClipCount];
     }
     return nullptr;
 }
