@@ -363,6 +363,7 @@ extern Vtx D_800E4470[];
 extern Vtx D_800E44B0[];
 extern const char* gItemWindowTLUTs[];
 extern const char* gItemWindowTextures[];
+const char* ItemIcons_GetTexture(s32 item);
 extern u16* gHudLapTextures[];
 extern u16* gPortraitTLUTs[];
 extern u8* gPortraitTextures[];

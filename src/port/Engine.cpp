@@ -1,5 +1,6 @@
 #include "Engine.h"
 #include "MultiplayerDisplays.h"
+#include <defines.h>
 
 #include <cstdlib>
 #include <algorithm>
@@ -875,4 +876,166 @@ extern "C" uint32_t OTRGetGameViewportWidth() {
 
 extern "C" uint32_t OTRGetGameViewportHeight() {
     return GetInterpreter()->mGameWindowViewport.height;
+}
+
+// Compose HD item icons from the installed Reloaded pack. Nothing is written
+// to the user's archives; the ordinary indexed artwork remains the fallback.
+#include <assets/textures/common_data.h>
+#include <fast/resource/type/Texture.h>
+#include <ship/resource/ResourceManager.h>
+#include <libultraship/bridge/resourcebridge.h>
+#include <array>
+#include <cstring>
+
+namespace {
+using HDTexture = std::shared_ptr<Fast::Texture>;
+constexpr int HDItemIds[] = {ITEM_TRIPLE_GREEN_SHELL, ITEM_TRIPLE_RED_SHELL,
+    ITEM_GREEN_SHELL_SCATTER, ITEM_GREEN_SHELL_BURST, ITEM_GIANT_BANANA, ITEM_GIANT_GREEN_SHELL};
+alignas(8) const char HDItemNames[][64] = {
+    "__OTR__textures/runtime/item_five_green_hd",
+    "__OTR__textures/runtime/item_five_red_hd",
+    "__OTR__textures/runtime/item_scatter_hd",
+    "__OTR__textures/runtime/item_burst_hd",
+    "__OTR__textures/runtime/item_giant_banana_hd",
+    "__OTR__textures/runtime/item_giant_green_hd"
+};
+std::array<HDTexture, 6> hdItemTextures;
+bool hdItemsPrepared = false;
+
+HDTexture loadHDItem(const char* name) {
+    auto t = std::dynamic_pointer_cast<Fast::Texture>(ResourceLoad(name));
+    if (!t || !t->ImageData || t->Type != Fast::TextureType::RGBA32bpp ||
+        !(t->Flags & TEX_FLAG_LOAD_AS_IMG) || t->Width < 80 || t->Height < 64 ||
+        t->Width > 2048 || t->Height > 2048 ||
+        t->ImageDataSize < size_t(t->Width)*t->Height*4) return nullptr;
+    return t;
+}
+struct HDArt {
+    HDTexture texture;
+    int x=0, y=0, w=0, h=0;
+    std::vector<uint8_t> mask;
+};
+HDArt cropHDItem(HDTexture source, const HDTexture& blank) {
+    HDArt a;
+    if (!source || !blank) return a;
+    a.texture = source;
+    const int w=source->Width, h=source->Height;
+    a.mask.resize(size_t(w)*h);
+    int left=w, top=h, right=-1, bottom=-1;
+    for (int y=3*h/32; y<29*h/32; ++y) for (int x=3*w/40; x<37*w/40; ++x) {
+        const auto* p=source->ImageData+4*(size_t(y)*w+x);
+        const auto* b=blank->ImageData+4*(size_t(y*blank->Height/h)*blank->Width+x*blank->Width/w);
+        const int difference=std::abs(int(p[0])-b[0])+std::abs(int(p[1])-b[1])+
+            std::abs(int(p[2])-b[2])+std::abs(int(p[3])-b[3]);
+        if (p[3]<16 || difference<32) continue;
+        a.mask[size_t(y)*w+x]=1;
+        left=std::min(left,x); top=std::min(top,y); right=std::max(right,x); bottom=std::max(bottom,y);
+    }
+    if (right>=left && bottom>=top) { a.x=left; a.y=top; a.w=right-left+1; a.h=bottom-top+1; }
+    return a;
+}
+struct HDCanvas {
+    HDTexture t;
+    void pixel(int x,int y,const uint8_t* color) {
+        if(x<3*t->Width/40 || x>=37*t->Width/40 || y<3*t->Height/32 || y>=29*t->Height/32) return;
+        auto* p=t->ImageData+4*(size_t(y)*t->Width+x);
+        const unsigned alpha=color[3], inv=255-alpha;
+        const unsigned out=alpha+(p[3]*inv+127)/255;
+        if(!out) return;
+        for(int c=0;c<3;++c) p[c]=uint8_t((color[c]*alpha+(p[c]*p[3]*inv+127)/255+out/2)/out);
+        p[3]=uint8_t(out);
+    }
+    void rect(int x,int y,int w,int h,uint32_t rgba) {
+        const uint8_t c[]={uint8_t(rgba>>24),uint8_t(rgba>>16),uint8_t(rgba>>8),uint8_t(rgba)};
+        for(int py=y*t->Height/32;py<(y+h)*t->Height/32;++py)
+            for(int px=x*t->Width/40;px<(x+w)*t->Width/40;++px) pixel(px,py,c);
+    }
+    void stamp(const HDArt& a,int x,int y,int w,int h) {
+        if(!a.w || !a.h) return;
+        const int boxW=w*t->Width/40,boxH=h*t->Height/32;
+        // Preserve the artwork aspect ratio instead of stretching it.
+        const float scale=std::min(float(boxW)/a.w,float(boxH)/a.h);
+        const int dw=std::max(1,int(a.w*scale)),dh=std::max(1,int(a.h*scale));
+        const int ox=x*t->Width/40+(boxW-dw)/2,oy=y*t->Height/32+(boxH-dh)/2;
+        for(int j=0;j<dh;++j) for(int i=0;i<dw;++i) {
+            const size_t index=size_t(a.y+j*a.h/dh)*a.texture->Width+a.x+i*a.w/dw;
+            if(a.mask[index]) pixel(ox+i,oy+j,a.texture->ImageData+4*index);
+        }
+    }
+    void arrow(int x,int y,int dx,int dy) {
+        for(int k=0;k<4;++k) rect(x+k*dx,y+k*dy,1,1,0xFFFFFFFF);
+        for(int j=-2;j<=2;++j) rect(x+2*dx-j*dy,y+2*dy+j*dx,1,1,0xFFFFFFFF);
+        rect(x+4*dx,y+4*dy,1,1,0xFFFFFFFF);
+    }
+    void ten() {
+        rect(28,22,9,7,0x000000FF);rect(29,23,1,5,0xFFFFFFFF);
+        rect(32,23,4,1,0xFFFFFFFF);rect(32,27,4,1,0xFFFFFFFF);
+        rect(32,23,1,5,0xFFFFFFFF);rect(35,23,1,5,0xFFFFFFFF);
+    }
+    void special() {
+        constexpr uint8_t glyphs[7][7]={{7,8,8,6,1,1,14},{14,9,9,14,8,8,8},
+            {15,8,8,14,8,8,15},{7,8,8,8,8,8,7},{3,3,3,3,3,3,3},
+            {6,9,9,15,9,9,9},{8,8,8,8,8,8,15}};
+        for(int pass=0;pass<2;++pass) {
+            int x=4;
+            for(int g=0;g<7;++g) {
+                int width=g==4?2:4;
+                for(int y=0;y<7;++y) for(int j=0;j<width;++j)
+                    if(glyphs[g][y]&(1<<(width-1-j))) {
+                        if(!pass) rect(x+j-1,18+y,3,3,0x392012FF);
+                        else rect(x+j,19+y,1,1,y<2?0xFFFFB0FF:y<5?0xFFD040FF:0xFFB520FF);
+                    }
+                x+=width+1;
+            }
+        }
+    }
+};
+void prepareHDItems() {
+    hdItemsPrepared=true;
+    const auto blank=loadHDItem(common_texture_item_window_none);
+    if(!blank) return;
+    const HDArt green=cropHDItem(loadHDItem(common_texture_item_window_green_shell),blank);
+    const HDArt red=cropHDItem(loadHDItem(common_texture_item_window_red_shell),blank);
+    const HDArt banana=cropHDItem(loadHDItem(common_texture_item_window_banana),blank);
+    for(int slot=0;slot<6;++slot) {
+        const auto& art=slot==1?red:slot==4?banana:green;
+        if(!art.w || !art.h) continue;
+        auto init=std::make_shared<Ship::ResourceInitData>();
+        init->Path=HDItemNames[slot]+7;
+        auto tex=std::make_shared<Fast::Texture>(init);
+        tex->Width=blank->Width;tex->Height=blank->Height;
+        tex->Type=Fast::TextureType::RGBA32bpp;tex->Flags=TEX_FLAG_LOAD_AS_IMG;
+        tex->ImageDataSize=uint32_t(tex->Width)*tex->Height*4;
+        tex->ImageData=new uint8_t[tex->ImageDataSize];
+        std::memcpy(tex->ImageData,blank->ImageData,tex->ImageDataSize);
+        HDCanvas c{tex};
+        if(slot<2) {
+            for(int j=0;j<3;++j)c.stamp(art,3+j*11,5,12,10);
+            for(int j=0;j<2;++j)c.stamp(art,9+j*12,17,12,10);
+        } else if(slot==2) {
+            c.stamp(art,10,9,20,16); c.arrow(20,8,0,-1); c.arrow(20,24,0,1);
+            c.arrow(10,16,-1,0);c.arrow(30,16,1,0);c.ten();
+        } else if(slot==3) {
+            c.stamp(art,4,10,23,17);
+            c.rect(20,5,12,5,0x8C9198FF);c.rect(32,6,5,3,0xDDE0E3FF);
+            c.rect(23,10,3,5,0x62676EFF);c.rect(18,6,2,3,0xFFFFFFFF);c.ten();
+        } else {
+            c.stamp(art,3,3,34,26);c.special();
+        }
+        hdItemTextures[slot]=tex;
+    }
+}
+}
+extern "C" const char* ItemIcons_HDTexture(int item) {
+    if(!CVarGetInteger(CVAR_MK64_RELOADED_HD,0)) return nullptr;
+    int slot=0;
+    while(slot<6 && HDItemIds[slot]!=item) ++slot;
+    if(slot==6) return nullptr;
+    if(!hdItemsPrepared) prepareHDItems();
+    const auto& tex=hdItemTextures[slot];
+    if(!tex) return nullptr;
+    auto rm=Ship::Context::GetRawInstance()->GetResourceManager();
+    const char* path=HDItemNames[slot]+7;
+    if(rm->GetCachedResource(path,true)!=tex) rm->CacheExternalResource(path,tex);
+    return HDItemNames[slot];
 }

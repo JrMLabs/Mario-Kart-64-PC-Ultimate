@@ -2444,7 +2444,7 @@ static void draw_item_reserve(s32 playerId, s32 x, s32 y, f32 scale) {
     const s32 item = ItemUse_Reserve(playerId);
     if (item == ITEM_NONE) return;
     FrameInterpolation_RecordOpenChild("item_reserve", playerId);
-    func_80047910(x, y, 0U, scale * 0.68f, (u8*)gItemWindowTLUTs[item], (u8*)gItemWindowTextures[item],
+    func_80047910(x, y, 0U, scale * 0.68f, (u8*)gItemWindowTLUTs[item], (u8*)ItemIcons_GetTexture(item),
                   (Vtx*)LOAD_ASSET(D_0D005C30), 40, 32, 40, 32);
     FrameInterpolation_RecordCloseChild();
 }
@@ -2580,7 +2580,7 @@ void draw_expanded_item_window(s32 playerId, s32 x, s32 y, f32 scale) {
         FrameInterpolation_RecordOpenChild("expanded_item_reserve", playerId);
         func_80042330_unchanged(reserveX, y, 0U, scale * .68f);
         gSPDisplayList(gDisplayListHead++, D_0D007CD8);
-        draw_rectangle_texture_overlap((u8*)gItemWindowTLUTs[reserve], (u8*)gItemWindowTextures[reserve],
+        draw_rectangle_texture_overlap((u8*)gItemWindowTLUTs[reserve], (u8*)ItemIcons_GetTexture(reserve),
                                        (Vtx*)LOAD_ASSET(D_0D005C30), 40, 32, 40, 32);
         FrameInterpolation_RecordCloseChild();
     }
