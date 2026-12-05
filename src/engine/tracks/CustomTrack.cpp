@@ -247,7 +247,7 @@ void CustomTrack::ParseMeshForCollision(TrackSections* sections, size_t numMesh)
         printf("  %s\n", name);
         auto surfaceType = sections[i].surfaceType;
         if (usesAmpedDashPanels && surfaceType == ampedDashPanelSurface) {
-            surfaceType = BOOST_RAMP_ASPHALT;
+            surfaceType = MUSHROOM_BOOST_PAD;
         }
         generate_collision_mesh((Gfx*) ResourceGetDataByCrc(sections[i].crc), surfaceType, sections[i].sectionId);
     }

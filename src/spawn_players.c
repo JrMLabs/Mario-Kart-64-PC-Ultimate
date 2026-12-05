@@ -195,6 +195,7 @@ void spawn_player(Player* player, s8 playerIndex, f32 startingRow, f32 startingC
     player->kartProps = 0;
     player->unk_046 = 0;
     player->triggers = 0;
+    player->surfaceType = AIRBORNE;
     player->alpha = ALPHA_MAX;
 
     player->unk_206 = 0;
