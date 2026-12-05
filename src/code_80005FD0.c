@@ -1111,6 +1111,13 @@ s32 CpuDifficulty_Percent(void) {
     return CLAMP(CVarGetInteger("gCPUDifficultyPercent", legacy), 100, 500);
 }
 
+// Optional racing AI profile, independent of the difficulty slider.
+static bool cpu_improved(const Player* player) {
+    return CVarGetInteger("gImprovedCPU", 0) != 0 &&
+           (player->type & PLAYER_CPU) && !(player->type & (PLAYER_HUMAN | PLAYER_CINEMATIC_MODE)) &&
+           !gDemoMode && !IsPodiumCeremony() && (gModeSelection == GRAND_PRIX || gModeSelection == VERSUS);
+}
+
 static s32 cpu_difficulty_item_delay(s32 percent) {
     // Original harder-CPU threshold is 512 ticks at 150%.
     if (percent <= 150) return 601 - (percent - 100) * 89 / 50;
@@ -1124,6 +1131,16 @@ void regulate_cpu_speed(s32 playerId, f32 targetSpeed, Player* player) {
     s32 var_a1;
 
     const s32 difficulty = CpuDifficulty_Percent();
+    if (cpu_improved(player) && targetSpeed > 3.3333333f &&
+        gTrackPositionFactor[playerId] > -0.8f && gTrackPositionFactor[playerId] < 0.8f &&
+        D_80162FD0 != 1 && D_801630E8[playerId] != 2 &&
+        D_801630E8[playerId] != -2 && D_801630E8[playerId] != 3) {
+        // More pace on clear track, with a smaller increase in bends.
+        // Never lower an existing catch-up target or exceed native top speed here;
+        // the independent difficulty slider can still request higher speeds.
+        const f32 factor = gIsPlayerInCurve[playerId] ? 1.08f : 1.20f;
+        targetSpeed = MAX(targetSpeed, MIN(targetSpeed * factor, player->topSpeed));
+    }
     if (difficulty > 100 && (player->type & PLAYER_CPU) && !(player->type & PLAYER_HUMAN) &&
         !gDemoMode && !IsPodiumCeremony() && (gModeSelection == GRAND_PRIX || gModeSelection == VERSUS)) {
         // Apply once to the native target, including the distant-CPU path.
@@ -1261,6 +1278,10 @@ bool func_800088D8(s32 playerId, s16 lapNum, s16 arg2) {
     if (player->type & PLAYER_HUMAN) {
         return true;
     }
+
+    // Do not brake solely because a real CPU is too far ahead/behind
+    // the human or another CPU in the stock rubber-band distance table.
+    if (cpu_improved(player)) return true;
 
     temp_a3 = &CM_GetProps()->AIDistance[lapNum * 8];
     if (arg2 == 0) {
@@ -1950,6 +1971,9 @@ void update_player(s32 playerId) {
                     angle = maxAngle;
                 }
                 steeringSensitivity = CM_GetProps()->AISteeringSensitivity;
+                if (cpu_improved(player)) {
+                    steeringSensitivity = MAX(steeringSensitivity, 53);
+                }
                 switch (gCurrentTrackSectionTypesPath[playerId]) { /* switch 4; irregular */
                     case RIGHT_CURVE:                              /* switch 4 */
                         if (gTrackPositionFactor[playerId] > (0.5f * 1.0f)) {
@@ -3521,7 +3545,11 @@ void init_players(void) {
         gTrackPositionFactor[i] = 0.0f;
         D_80163090[i] = 0.0f;
         var_s5 = &gPlayerTrackPositionFactorInstruction[i];
-        var_s5->unkC = CM_GetProps()->AIMinimumSeparation * (f32) (((i + 1) % 3) - 1);
+        f32 separation = CM_GetProps()->AIMinimumSeparation;
+        if (cpu_improved(&gPlayers[i]) && !IsYoshiValley() && !IsToadsTurnpike()) {
+            separation = MAX(separation, 0.6f);
+        }
+        var_s5->unkC = separation * (f32) (((i + 1) % 3) - 1);
         var_s5->target = var_s5->unkC;
         var_s5->current = 0.0f;
         var_s5->step = 0.015f;
@@ -4287,6 +4315,13 @@ void cpu_behaviour_end(s32 playerIndex, Player* player) {
 void cpu_behaviour(s32 playerIndex) {
     Player* player = gPlayerOne + playerIndex;
 
+    // Imported Amped tracks inherit Mario Raceway's waypoint-specific scripts.
+    // They do not describe the actual geometry of the imported course.
+    if (cpu_improved(player) && CM_IsAmpedTrack()) {
+        reset_cpu_behaviour_none(playerIndex);
+        gSpeedCPUBehaviour[playerIndex] = SPEED_CPU_BEHAVIOUR_NORMAL;
+        return;
+    }
     switch (cpu_BehaviourState[playerIndex]) {
         case CPU_BEHAVIOUR_STATE_NONE:
             break;
