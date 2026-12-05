@@ -191,6 +191,9 @@ enum ControllerPakScrollDirectionTypes {
     CONTROLLER_PAK_SCROLL_DIR_UP
 };
 
+// Keep the menu order separate from the original engine-class table indexes.
+enum RaceEngineMenuOption { RACE_MENU_200_CC = 3, RACE_MENU_MIRROR };
+
 #define NUM_ROWS_GAME_MODE_MENU 4
 #define NUM_COLUMN_GAME_MODE_SUB_MENU 4
 #define NUM_ROWS_GAME_MODE_SUB_MENU 3
@@ -207,6 +210,10 @@ void logo_intro_menu_act(struct Controller*, u16);
 void controller_pak_menu_act(struct Controller*, u16);
 void splash_menu_act(struct Controller*, u16);
 void setup_game_mode_selected(void);
+void select_race_engine_class(s32 option);
+s32 current_race_engine_menu_option(void);
+bool race_uses_200cc(void);
+f32 race_custom_cc(void);
 void main_menu_act(struct Controller*, u16);
 bool is_character_spot_free(s32);
 void player_select_menu_act(struct Controller* controller, u16 arg1);

@@ -131,6 +131,7 @@ Unk_D_800E70A0 D_800E70E8[] = {
     { 0x40, 0x53, 0x00, 0x00 },
     { 0x40, 0x65, 0x00, 0x00 },
     { 0x40, 0x77, 0x00, 0x00 },
+    { 0x40, 0x89, 0x00, 0x00 },
 };
 
 Unk_D_800E70A0 D_800E7108[][4] = {
@@ -376,6 +377,10 @@ char* D_800E76CC[] = {
     "150(",
     "extra",
 };
+
+static char* active_engine_class_label(void) {
+    return race_uses_200cc() ? "200(" : D_800E76CC[gCCSelection];
+}
 
 char* D_800E76DC[] = {
     "50(",
@@ -2648,8 +2653,8 @@ void MultiplayerOptions_UpdateMenus(void) {
     D_800E8254[4] = D_800E8234[6];
     for (s32 row = 2; row < 4; row++) {
         gPlayerModeSelection[row] = grandPrix ? 2 : 1;
-        sGameModePlayerColumnDefault[row][1] = grandPrix ? 2 : 0;
-        sGameModePlayerColumnExtra[row][1] = grandPrix ? 3 : 0;
+        sGameModePlayerColumnDefault[row][1] = grandPrix ? RACE_MENU_200_CC : 0;
+        sGameModePlayerColumnExtra[row][1] = grandPrix ? RACE_MENU_MIRROR : 0;
         gGameModePlayerSelection[row][0] = grandPrix ? GRAND_PRIX : VERSUS;
         gGameModePlayerSelection[row][1] = grandPrix ? VERSUS : BATTLE;
         gGameModePlayerSelection[row][2] = grandPrix ? BATTLE : 0;
@@ -2754,6 +2759,7 @@ void setup_menus(void) {
                 if (has_unlocked_extra_mode() != 0) {
                     add_menu_item(MAIN_MENU_EXTRA_CC, 0, 0, MENU_ITEM_PRIORITY_6);
                 }
+                add_menu_item(MAIN_MENU_200CC, 0, 0, MENU_ITEM_PRIORITY_6);
                 add_menu_item(MAIN_MENU_150CC, 0, 0, MENU_ITEM_PRIORITY_6);
                 add_menu_item(MAIN_MENU_100CC, 0, 0, MENU_ITEM_PRIORITY_6);
                 add_menu_item(MAIN_MENU_50CC, 0, 0, MENU_ITEM_PRIORITY_6);
@@ -4759,7 +4765,8 @@ void draw_expanded_race_results(const ExpandedRaceResultRow* rows, s32 count, s3
     set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_2);
     if (mode == 0) {
         snprintf(text, sizeof(text), "%s   %s   ROUND %d OF %d", GetCupName(),
-                 D_800E76CC[engineClass], round, totalRounds);
+                 engineClass == RACE_MENU_200_CC ? "200(" : D_800E76CC[engineClass == RACE_MENU_MIRROR ? CC_EXTRA : engineClass],
+                 round, totalRounds);
         print_text1_center_mode_1(160, 39, text, 0, 0.4f, 0.4f);
     } else {
         print_text1_center_mode_1(160, 39, CM_GetProps()->Name, 0, 0.45f, 0.45f);
@@ -5049,7 +5056,10 @@ void draw_expanded_course_select(s32 cup, s32 previewTrack, s32 mode, s32 stage,
         load_menu_img_comp_type(image, LOAD_MENU_IMG_MIO0_ONCE);
         gDisplayListHead = render_menu_textures(gDisplayListHead, image, 23, 112);
     }
-    if (mode == 0 && engineClass >= CC_50 && engineClass <= CC_EXTRA) {
+    if (mode == 0 && engineClass == RACE_MENU_200_CC) {
+        draw_expanded_menu_button(55, 195, 8, false, false);
+    } else if (mode == 0 && engineClass >= CC_50 && engineClass <= RACE_MENU_MIRROR) {
+        engineClass = engineClass == RACE_MENU_MIRROR ? CC_EXTRA : engineClass;
         load_menu_img_comp_type(D_800E8294[engineClass], LOAD_MENU_IMG_TKMK00_ONCE);
         gDisplayListHead = draw_box_fill(gDisplayListHead, 55, 195, 118, 212, 1, 1, 1, 255);
         gDisplayListHead = render_menu_textures(gDisplayListHead, D_800E8294[engineClass], 55, 195);
@@ -5074,8 +5084,23 @@ void draw_expanded_menu_card_base(s32 column, s32 row, s32 selected, s32 confirm
 
 static Gfx* render_menu_textures_filtered(Gfx* arg0, MenuTexture* arg1, s32 column, s32 row, bool sharp);
 
+static void draw_200cc_label(s32 column, s32 row) {
+    set_text_color(TEXT_YELLOW);
+    print_text1_center_mode_1(column + 32, row + 14, "200(", 0, 0.65f, 0.65f);
+}
+
 void draw_expanded_menu_button(s32 column, s32 row, s32 kind, s32 selected, s32 confirmed) {
     MenuTexture artwork[2] = {0};
+    if (kind == 8) {
+        if (selected && !confirmed) {
+            gDisplayListHead = draw_flash_select_case_slow(gDisplayListHead, column, row, column + 63, row + 17);
+        } else {
+            gDisplayListHead = draw_box_fill(gDisplayListHead, column, row, column + 63, row + 17,
+                                            selected ? 255 : 1, selected ? 249 : 1, selected ? 220 : 1, 255);
+        }
+        draw_200cc_label(column, row);
+        return;
+    }
     if (kind < 0 || kind > 7) return;
     // Copy the exact native GP/VS and CC descriptors, including their icon and frame.
     artwork[0] = kind == 7 ? D_0200487C[0] : kind == 6 ? seg2_menu_2p_column[3] :
@@ -7147,10 +7172,11 @@ void render_menus(MenuItem* arg0) {
             case MAIN_MENU_100CC:
             case MAIN_MENU_150CC:
             case MAIN_MENU_EXTRA_CC:
+            case MAIN_MENU_200CC:
             case MENU_ITEM_TYPE_016:
             case MENU_ITEM_TYPE_017:
             case MAIN_MENU_TIME_TRIALS_BEGIN:
-            case MAIN_MENU_TIME_TRIALS_DATA:
+            case MAIN_MENU_TIME_TRIALS_DATA: {
                 var_v1 = gGameModeSubMenuColumn[gPlayerCount - 1][gGameModeMenuColumn[gPlayerCount - 1]];
                 var_a1 = gGameModePlayerSelection[gPlayerCount - 1][gGameModeMenuColumn[gPlayerCount - 1]];
                 switch (arg0->type) {
@@ -7158,6 +7184,7 @@ void render_menus(MenuItem* arg0) {
                     case MAIN_MENU_100CC:
                     case MAIN_MENU_150CC:
                     case MAIN_MENU_EXTRA_CC:
+                    case MAIN_MENU_200CC:
                         switch (var_a1) {
                             case 0:
                             case 2:
@@ -7167,7 +7194,10 @@ void render_menus(MenuItem* arg0) {
                                 break;
                         }
                         var_a1 = MAIN_MENU_50CC;
-                          sp9C = D_800E8294[arg0->type - MAIN_MENU_50CC];
+                        if (arg0->type != MAIN_MENU_200CC) {
+                            sp9C = D_800E8294[arg0->type - MAIN_MENU_50CC];
+                        }
+
                         break;
                     case MENU_ITEM_TYPE_016:
                     case MENU_ITEM_TYPE_017:
@@ -7191,7 +7221,9 @@ void render_menus(MenuItem* arg0) {
                 if (var_v1 == -1) {
                     break;
                 }
-                if ((gMainMenuSelection >= 5) && (var_v1 == (arg0->type - var_a1))) {
+                const s32 rowIndex = arg0->type == MAIN_MENU_EXTRA_CC ? RACE_MENU_MIRROR :
+                                     arg0->type == MAIN_MENU_200CC ? RACE_MENU_200_CC : arg0->type - var_a1;
+                if ((gMainMenuSelection >= 5) && (var_v1 == rowIndex)) {
                     if (gMainMenuSelection >= 6) {
                         gDisplayListHead =
                             draw_box_fill(gDisplayListHead, arg0->column, arg0->row, arg0->column + 0x3F,
@@ -7204,8 +7236,13 @@ void render_menus(MenuItem* arg0) {
                     gDisplayListHead = draw_box_fill(gDisplayListHead, arg0->column, arg0->row, arg0->column + 0x3F,
                                                      arg0->row + 0x11, 1, 1, 1, 0x000000FF);
                 }
-                gDisplayListHead = render_menu_textures(gDisplayListHead, sp9C, arg0->column, arg0->row);
+                if (arg0->type == MAIN_MENU_200CC) {
+                    draw_200cc_label(arg0->column, arg0->row);
+                } else {
+                    gDisplayListHead = render_menu_textures(gDisplayListHead, sp9C, arg0->column, arg0->row);
+                }
                 break;
+            }
             case MENU_ITEM_TYPE_01B:
                 func_800A10CC(arg0);
                 break;
@@ -7334,13 +7371,17 @@ void render_menus(MenuItem* arg0) {
                 render_battle_introduction(arg0);
                 break;
             case MENU_ITEM_TYPE_067:
-                func_800A8EC0(arg0);
+                if (!race_uses_200cc()) func_800A8EC0(arg0);
                 break;
             case MENU_ITEM_TYPE_068:
                 gDisplayListHead = draw_box_fill(gDisplayListHead, arg0->column, arg0->row, arg0->column + 0x3F,
                                                  arg0->row + 0x11, 1, 1, 1, 0x000000FF);
-                gDisplayListHead = render_menu_textures(
-                     gDisplayListHead, D_800E8294[gCCSelection], arg0->column, arg0->row);
+                if (race_uses_200cc()) {
+                    draw_200cc_label(arg0->column, arg0->row);
+                } else {
+                    gDisplayListHead = render_menu_textures(
+                        gDisplayListHead, D_800E8294[gCCSelection], arg0->column, arg0->row);
+                }
                 break;
             case MENU_ITEM_TYPE_069:
                 if (!AmpedUp_IsActive()) func_800A8F48(arg0);
@@ -8340,11 +8381,11 @@ void func_800A2EB8(MenuItem* arg0) {
     temp_s0 = (s32) (((f32) (get_string_width(GetCupName()) + 8) * 0.6f) /
                      2); //  menu_cup_name(GetCupIndex())) + 8) * 0.6f) / 2);
     print_text1_center_mode_1(
-        (-(s32) (((f32) (get_string_width(D_800E76CC[gCCSelection]) + 8) * 0.6f) / 2) - arg0->column) + 0xF5,
+        (-(s32) (((f32) (get_string_width(active_engine_class_label()) + 8) * 0.6f) / 2) - arg0->column) + 0xF5,
         arg0->row + 0xE1, menu_cup_name(D_800DC540), 0, 0.6f, 0.6f);
     print_text1_center_mode_1(
         (temp_s0 - arg0->column) + 0xF5, arg0->row + 0xE1,
-        D_800E76CC[gGameModeSubMenuColumn[gPlayerCount - 1][gGameModeMenuColumn[gPlayerCount - 1]]], 0, 0.6f, 0.6f);
+        active_engine_class_label(), 0, 0.6f, 0.6f);
 }
 
 void func_800A32B4(s32 arg0, s32 arg1, s32 characterId, s32 rank) {
@@ -8458,11 +8499,11 @@ void func_800A34A8(MenuItem* arg0) {
         set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_2);
         temp_s0_3 = ((get_string_width(menu_cup_name(GetCupIndex())) + 8) * 0.6f) / 2;
         print_text1_center_mode_1(
-            (-(s32) (((get_string_width(D_800E76CC[gCCSelection]) + 8) * 0.6f) / 2) - arg0->column) + 0xE6,
+            (-(s32) (((get_string_width(active_engine_class_label()) + 8) * 0.6f) / 2) - arg0->column) + 0xE6,
             arg0->row + 0xE1, menu_cup_name(D_800DC540), 0, 0.6f, 0.6f);
         print_text1_center_mode_1(
             (temp_s0_3 - arg0->column) + 0xE6, arg0->row + 0xE1,
-            D_800E76CC[gGameModeSubMenuColumn[gPlayerCount - 1][gGameModeMenuColumn[gPlayerCount - 1]]], 0, 0.6f, 0.6f);
+            active_engine_class_label(), 0, 0.6f, 0.6f);
     }
 }
 
@@ -9018,11 +9059,11 @@ void render_pause_grand_prix(MenuItem* arg0) {
 
     temp_s3 = &D_800E85C0[(gScreenModeSelection * 4) + (gIsGamePaused - 1)];
     temp_s0 = ((get_string_width(menu_cup_name(GetCupIndex())) * one) + 10.0f) / 2;
-    temp_s1 = ((get_string_width(D_800E76CC[gCCSelection]) * one) + 10.0f) / 2;
+    temp_s1 = ((get_string_width(active_engine_class_label()) * one) + 10.0f) / 2;
     set_text_color(TEXT_YELLOW);
     print_text1_center_mode_1(titleCenterX - temp_s1, temp_s3->row - 50, menu_cup_name(GetCupIndex()), 0, one, one);
     set_text_color(TEXT_YELLOW);
-    print_text1_center_mode_1(titleCenterX + temp_s0, temp_s3->row - 50, D_800E76CC[gCCSelection], 0, one, one);
+    print_text1_center_mode_1(titleCenterX + temp_s0, temp_s3->row - 50, active_engine_class_label(), 0, one, one);
     set_text_color(TEXT_YELLOW);
     print_text1_center_mode_1(titleCenterX, temp_s3->row - 30, CM_GetProps()->Name, 0, one, one);
     for (var_s0 = 0; var_s0 < 2; var_s0++) {
@@ -9623,12 +9664,12 @@ void func_800A7258(MenuItem* arg0) {
 void func_800A72FC(MenuItem* arg0) {
     UNUSED s32 pad;
     s32 cupNameLength = (((f32) get_string_width(GetCupName()) * 1) + 10) / 2;
-    s32 ccNameLength = (((f32) get_string_width(D_800E76CC[gCCSelection]) * 1) + 10) / 2;
+    s32 ccNameLength = (((f32) get_string_width(active_engine_class_label()) * 1) + 10) / 2;
 
     set_text_color(TEXT_YELLOW);
     print_text1_center_mode_1(arg0->column - ccNameLength, arg0->row, GetCupName(), 0, 1, 1);
     set_text_color(TEXT_YELLOW);
-    print_text1_center_mode_1(arg0->column + cupNameLength, arg0->row, D_800E76DC[gCCSelection], 0, 1, 1);
+    print_text1_center_mode_1(arg0->column + cupNameLength, arg0->row, (race_uses_200cc() ? "200(" : D_800E76DC[gCCSelection]), 0, 1, 1);
 }
 
 void func_800A7448(MenuItem* arg0) {
@@ -9901,6 +9942,7 @@ void handle_menus_with_pri_arg(s32 priSpecial) {
             case MAIN_MENU_100CC:
             case MAIN_MENU_150CC:
             case MAIN_MENU_EXTRA_CC:
+            case MAIN_MENU_200CC:
             case MENU_ITEM_TYPE_016:
             case MENU_ITEM_TYPE_017:
             case MAIN_MENU_TIME_TRIALS_BEGIN:
@@ -10885,7 +10927,7 @@ void func_800A9D5C(MenuItem* arg0) {
 void func_800A9E58(MenuItem* arg0) {
     MenuItem* temp_v0;
     Unk_D_800E70A0* temp_v1_2;
-    s32 sp24;
+    s32 rowIndex;
     s32 sp20;
     s32 sp1C;
     s32 temp_a1;
@@ -10894,23 +10936,27 @@ void func_800A9E58(MenuItem* arg0) {
         case 18:
         case 19:
         case 20:
-        case 21:
-            sp24 = 18;
+        case MAIN_MENU_EXTRA_CC:
+        case MAIN_MENU_200CC:
+            rowIndex = arg0->type == MAIN_MENU_EXTRA_CC ? RACE_MENU_MIRROR :
+                       arg0->type == MAIN_MENU_200CC ? RACE_MENU_200_CC : arg0->type - MAIN_MENU_50CC;
             sp1C = 2;
             sp20 = 0;
             break;
         case 22:
         case 23:
-            sp24 = 22;
+            rowIndex = arg0->type - MENU_ITEM_TYPE_016;
             sp20 = 2;
             sp1C = 2;
             break;
         case 24:
         case 25:
-            sp24 = 24;
+            rowIndex = arg0->type - MAIN_MENU_TIME_TRIALS_BEGIN;
             sp20 = 1;
             sp1C = 1;
             break;
+        default:
+            return;
     }
 
     temp_a1 = gGameModePlayerSelection[gPlayerCount - 1][gGameModeMenuColumn[gPlayerCount - 1]];
@@ -10934,7 +10980,7 @@ void func_800A9E58(MenuItem* arg0) {
                     case MAIN_MENU_OK_SELECT_GO_BACK:
                     case MAIN_MENU_MODE_SUB_SELECT_GO_BACK:
                         temp_v0 = get_menu_item_player_count();
-                        temp_v1_2 = &D_800E70E8[arg0->type - sp24];
+                        temp_v1_2 = &D_800E70E8[rowIndex];
                         arg0->column = temp_v0->column + temp_v1_2->column;
                         arg0->row = (gGameModeMenuColumn[gPlayerCount - 1] * 0x12) + temp_v0->row + temp_v1_2->row;
                         arg0->param1 = arg0->row - temp_v0->row;
@@ -10963,7 +11009,7 @@ void func_800A9E58(MenuItem* arg0) {
                         }
                         temp_v0 = get_menu_item_player_count();
                         arg0->column = temp_v0->column + arg0->param1;
-                        temp_v1_2 = &D_800E70E8[arg0->type - sp24];
+                        temp_v1_2 = &D_800E70E8[rowIndex];
                         func_800A92E8(arg0, temp_v0->column + temp_v1_2->column);
                         arg0->param1 = arg0->column - temp_v0->column;
                         if (arg0->param1 == temp_v1_2->column) {
@@ -10993,7 +11039,7 @@ void func_800A9E58(MenuItem* arg0) {
                             arg0->state = 0;
                         }
                         temp_v0 = get_menu_item_player_count();
-                        temp_v1_2 = &D_800E70E8[arg0->type - sp24];
+                        temp_v1_2 = &D_800E70E8[rowIndex];
                         arg0->column = temp_v0->column + temp_v1_2->column;
                         arg0->row = temp_v0->row + arg0->param1;
                         func_800A91D8(arg0, arg0->column,

@@ -1168,8 +1168,7 @@ void StartTrack() {
     // Rendering can run before the first logic tick initializes the lap data.
     // Clear the previous race now so the HUD cannot request a missing Lakitu.
     for (int i = 0; i < NUM_RACERS; i++) gLapCountByPlayerId[i] = -1;
-    gCCSelection = mode == 2 ? CC_100 : engineClass;
-    set_mirror_mode(mode != 2 && engineClass == CC_EXTRA);
+    select_race_engine_class(mode == 2 ? CC_100 : engineClass);
     gPlaceItemBoxes = 1;
     gDemoMode = 0;
     gDemoUseController = 0;
@@ -1491,7 +1490,7 @@ extern "C" int LocalMP_GameMenuTick(void) {
             }
             break;
         case GameMenuStep::Class: {
-            const int maxClass = has_unlocked_extra_mode() ? 3 : 2;
+            const int maxClass = has_unlocked_extra_mode() ? RACE_MENU_MIRROR : RACE_MENU_200_CC;
             engineClass = std::clamp(engineClass, 0, maxClass);
             if (buttons & B_BUTTON) {
                 gameMenuStep = GameMenuStep::Mode;
@@ -1661,10 +1660,11 @@ extern "C" void LocalMP_DrawGameMenu(void) {
             draw_expanded_menu_button(x, 163, 6, modeChosen && mode == 2, confirming);
         }
         if ((choosingClass || confirming) && mode != 2) {
-            const int classCount = has_unlocked_extra_mode() ? 4 : 3;
-            for (int option = 0; option < classCount; ++option) {
-                draw_expanded_menu_button(168, 127 + mode * 18 + option * 18,
-                                          option + 2, engineClass == option, confirming);
+            const int lastClass = has_unlocked_extra_mode() ? RACE_MENU_MIRROR : RACE_MENU_200_CC;
+            for (int option = 0; option <= lastClass; ++option) {
+                const int kind = option == RACE_MENU_200_CC ? 8 :
+                                 option == RACE_MENU_MIRROR ? CC_EXTRA + 2 : option + 2;
+                draw_expanded_menu_button(168, 127 + mode * 18 + option * 18, kind, engineClass == option, confirming);
             }
         }
         if (confirming) {
@@ -1762,7 +1762,7 @@ extern "C" void LocalMP_ProcessRequest(void) {
             participants = gPlayerCount;
             racers = NUM_PLAYERS;
             mode = 0;
-            engineClass = gCCSelection;
+            engineClass = current_race_engine_menu_option();
             selectedCup = static_cast<int>(GetWorld()->GetCupIndex());
             selectedAmpedCup = AmpedUp_IsActive();
             for (int player = 0; player < NUM_PLAYERS; ++player) {
@@ -1846,7 +1846,7 @@ extern "C" void LocalMP_ResetRace(void) {
             gCharacterSelections[player] = characters[player];
         }
         mode = nativeMode;
-        engineClass = gCCSelection;
+        engineClass = current_race_engine_menu_option();
         selectedCup = static_cast<int>(GetWorld()->GetCupIndex());
         selectedAmpedCup = AmpedUp_IsActive();
         selectedTrack = raceInCup = static_cast<int>(GetWorld()->GetCurrentCup()->CursorPosition);
@@ -2381,7 +2381,7 @@ extern "C" int LocalMP_FinishTick(void) {
             if (mode == 0 && rank < 4) points[player] += rewards[rank];
         }
         gPlayerWinningIndex = order[BestHumanRank(order)];
-        if (CupComplete() && selectedCup < 4 && engineClass >= CC_50 && engineClass <= CC_EXTRA) {
+        if (CupComplete() && selectedCup < 4 && engineClass >= CC_50 && engineClass <= RACE_MENU_MIRROR) {
             // Same trophy persistence as a native cup, without character-ID lookup.
             func_800B536C(BestHumanRank(OrderByPoints()));
         }
@@ -2430,7 +2430,7 @@ extern "C" void LocalMP_DrawUI(void) {
             ImGui::Combo("Mode", &mode, "Grand Prix\0VS Race\0Battle\0");
             const int bots = ExpandedRaceGridSize() - participants;
             ImGui::Text("%d human players + %d bots = %d racers", participants, bots, participants + bots);
-            if (mode != 2) ImGui::Combo("Engine class", &engineClass, "50cc\0 100cc\0 150cc\0Extra / Mirror\0");
+            if (mode != 2) ImGui::Combo("Engine class", &engineClass, "50cc\0 100cc\0 150cc\0 200cc\0Extra / Mirror\0");
             auto& cups = GetWorld()->Cups;
             const int raceCupCount = std::max(1, static_cast<int>(cups.size()) - 1);
             ClampCourseSelection();

@@ -367,7 +367,7 @@ void func_800B536C(s32 arg0) {
     u8 tmp;
     s32 tmp2;
 
-    if (arg0 >= 0 && !AmpedUp_IsActive()) {
+    if (arg0 >= 0 && !AmpedUp_IsActive() && !race_uses_200cc()) {
         points = &gSaveData.main.saveInfo.grandPrixPoints[gCCSelection];
         tmp = func_800B54EC(GetCupIndex(), *points);
         tmp2 = 3 - arg0;

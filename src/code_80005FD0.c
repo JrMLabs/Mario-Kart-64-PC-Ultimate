@@ -1098,6 +1098,13 @@ void func_80007FA4(s32 arg0, Player* player, f32 arg2) {
     }
 }
 
+static f32 cpu_class_target_speed(const f32 speeds[4], f32 customCC) {
+    if (customCC < 0.0f) {
+        return speeds[gCCSelection];
+    }
+    return speeds[CC_50] + (speeds[CC_150] - speeds[CC_50]) * ((customCC - 50.0f) / 100.0f);
+}
+
 void regulate_cpu_speed(s32 playerId, f32 targetSpeed, Player* player) {
     f32 var_f2;
     f32 var_f0;
@@ -1774,12 +1781,12 @@ void update_player(s32 playerId) {
                         (D_8016334C[playerId] < gGPCurrentRaceRankByPlayerId[playerId])) {
                         gPreviousCpuTargetSpeed[playerId] = 8.333333f;
                     } else if (D_80162FD0 == (s16) 1U) {
-                        gPreviousCpuTargetSpeed[playerId] = CM_GetProps()->D_0D0096B8[gCCSelection];
+                        gPreviousCpuTargetSpeed[playerId] = cpu_class_target_speed(CM_GetProps()->D_0D0096B8, race_uses_200cc() ? 200.0f : -1.0f);
                         gPlayerTrackPositionFactorInstruction[playerId].target = -0.5f;
                     } else if (gCurrentTrackConsecutiveCurveCountsPath[sSomeNearestPathPoint] > 0) {
-                        gPreviousCpuTargetSpeed[playerId] = CM_GetProps()->CurveTargetSpeed[gCCSelection];
+                        gPreviousCpuTargetSpeed[playerId] = cpu_class_target_speed(CM_GetProps()->CurveTargetSpeed, race_uses_200cc() ? 200.0f : -1.0f);
                     } else {
-                        gPreviousCpuTargetSpeed[playerId] = CM_GetProps()->NormalTargetSpeed[gCCSelection];
+                        gPreviousCpuTargetSpeed[playerId] = cpu_class_target_speed(CM_GetProps()->NormalTargetSpeed, race_uses_200cc() ? 200.0f : -1.0f);
                     }
                     CM_AICrossingBehaviour(playerId);
                     // check_ai_crossing_distance(playerId);
@@ -1967,47 +1974,19 @@ void update_player(s32 playerId) {
                 }
                 apply_cpu_turn(player, newAngle);
                 gPreviousAngleSteering[playerId] = newAngle;
+                const f32 customCC = race_custom_cc();
                 if ((gIsPlayerInCurve[playerId] == true) || (D_801630E8[playerId] == 1) ||
                     (D_801630E8[playerId] == -1) ||
                     (player->effects & (UNKNOWN_EFFECT_0x10000000 | UNKNOWN_EFFECT_0xC))) {
-                    cpu_TargetSpeed[playerId] = CM_GetProps()->CurveTargetSpeed[gCCSelection];
+                    cpu_TargetSpeed[playerId] = cpu_class_target_speed(CM_GetProps()->CurveTargetSpeed, customCC);
                 } else {
-                    cpu_TargetSpeed[playerId] = CM_GetProps()->NormalTargetSpeed[gCCSelection];
+                    cpu_TargetSpeed[playerId] = cpu_class_target_speed(CM_GetProps()->NormalTargetSpeed, customCC);
                 }
                 if ((gTrackPositionFactor[playerId] > 0.9f) || (gTrackPositionFactor[playerId] < -0.9f)) {
-                    cpu_TargetSpeed[playerId] = CM_GetProps()->OffTrackTargetSpeed[gCCSelection];
+                    cpu_TargetSpeed[playerId] = cpu_class_target_speed(CM_GetProps()->OffTrackTargetSpeed, customCC);
                 }
                 if (D_80162FD0 == 1) {
-                    cpu_TargetSpeed[playerId] = CM_GetProps()->D_0D0096B8[gCCSelection];
-                }
-
-                if (CVarGetInteger("gEnableCustomCC", 0) == 1) {
-#define calc_a(x, y, x2, y2) (y2 - y) / (x2 - x)
-#define calc_b(x, y, b) y - (b * x)
-                    f32 a;
-                    f32 b;
-
-#define calc(table)                                   \
-    a = calc_a(50, table[CC_50], 150, table[CC_150]); \
-    b = calc_b(50, table[CC_50], a);                  \
-    cpu_TargetSpeed[playerId] = a * CVarGetFloat("gCustomCC", 150.0f) + b;
-                    // end of define
-                    if ((gIsPlayerInCurve[playerId] == true) || (D_801630E8[playerId] == 1) ||
-                        (D_801630E8[playerId] == -1) ||
-                        (player->effects & (UNKNOWN_EFFECT_0x10000000 | UNKNOWN_EFFECT_0xC))) {
-                        calc(CM_GetProps()->CurveTargetSpeed);
-                    } else {
-                        calc(CM_GetProps()->NormalTargetSpeed);
-                    }
-                    if ((gTrackPositionFactor[playerId] > 0.9f) || (gTrackPositionFactor[playerId] < -0.9f)) {
-                        calc(CM_GetProps()->OffTrackTargetSpeed);
-                    }
-                    if (D_80162FD0 == 1) {
-                        calc(CM_GetProps()->D_0D0096B8);
-                    }
-#undef calc_a
-#undef calc_b
-#undef calc
+                    cpu_TargetSpeed[playerId] = cpu_class_target_speed(CM_GetProps()->D_0D0096B8, customCC);
                 }
 
                 if ((D_801630E8[playerId] == 2) || (D_801630E8[playerId] == -2) || (D_801630E8[playerId] == 3)) {
@@ -3495,7 +3474,7 @@ void init_players(void) {
             update_player_position_factor(i, 0, 0);
         }
         //! todo: @BUG this doesn't seem right. This variable is metadata.
-        cpu_TargetSpeed[i] = CM_GetProps()->CurveTargetSpeed[gCCSelection];
+        cpu_TargetSpeed[i] = cpu_class_target_speed(CM_GetProps()->CurveTargetSpeed, race_uses_200cc() ? 200.0f : -1.0f);
         D_801630E8[i] = 0;
         D_80163100[i] = 0;
         gPreviousPlayerAiOffsetX[i] = 0.0f;

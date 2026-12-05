@@ -118,7 +118,8 @@ void spawn_player(Player* player, s8 playerIndex, f32 startingRow, f32 startingC
             player->topSpeed = gTopSpeedTable[CC_BATTLE][player->characterId];
             break;
     }
-    if (CVarGetInteger("gEnableCustomCC", 0) == 1) {
+    const f32 customCC = race_custom_cc();
+    if (customCC >= 0.0f) {
 #define calc_a(x, y, x2, y2) (y2 - y) / (x2 - x)
 #define calc_b(x, y, b) y - (b * x)
         f32 a;
@@ -127,7 +128,7 @@ void spawn_player(Player* player, s8 playerIndex, f32 startingRow, f32 startingC
 #define calc(table, field)                                                                      \
     a = calc_a(50, table[CC_50][player->characterId], 150, table[CC_150][player->characterId]); \
     b = calc_b(50, table[CC_50][player->characterId], a);                                       \
-    player->field = a * CVarGetFloat("gCustomCC", 150.0f) + b;
+    player->field = a * customCC + b;
 
         calc(gTopSpeedTable, topSpeed);
         calc(D_800E2400, unk_084);
