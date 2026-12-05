@@ -1092,3 +1092,121 @@ extern "C" const char* ItemIcons_HDTexture(int item) {
     if(rm->GetCachedResource(path,true)!=tex) rm->CacheExternalResource(path,tex);
     return HDItemNames[slot];
 }
+
+// Native engine-class buttons use dedicated artwork, not the dialogue font.
+// Construct 200cc from the installed 100cc and 50cc art at its actual
+// resolution. Keep the original zeroes and cc; mirror the 5 to form a 2.
+namespace {
+struct ClassArtwork {
+    int w=0,h=0;
+    std::vector<uint8_t> pixels;
+    const uint8_t* at(int x,int y) const { return &pixels[4*(size_t(y)*w+x)]; }
+};
+ClassArtwork readClassArtwork(const char* name) {
+    ClassArtwork a;
+    auto t=std::dynamic_pointer_cast<Fast::Texture>(ResourceLoad(name));
+    if(!t || !t->ImageData || !t->Width || !t->Height || t->Width>2048 || t->Height>576) return a;
+    const size_t count=size_t(t->Width)*t->Height;
+    const bool rgba=t->Type==Fast::TextureType::RGBA32bpp;
+    if(!rgba && t->Type!=Fast::TextureType::RGBA16bpp) return a;
+    if(t->ImageDataSize<count*(rgba?4:2)) return a;
+    a.w=t->Width;a.h=t->Height;a.pixels.resize(count*4);
+    if(rgba) std::memcpy(a.pixels.data(),t->ImageData,count*4);
+    else for(size_t i=0;i<count;++i) {
+        const unsigned p=(unsigned(t->ImageData[2*i])<<8)|t->ImageData[2*i+1];
+        a.pixels[4*i]=uint8_t(((p>>11)&31)*255/31);
+        a.pixels[4*i+1]=uint8_t(((p>>6)&31)*255/31);
+        a.pixels[4*i+2]=uint8_t(((p>>1)&31)*255/31);
+        a.pixels[4*i+3]=(p&1)?255:0;
+    }
+    return a;
+}
+struct ClassBounds { int x0=0,x1=0,y0=0,y1=0; };
+bool classBounds(const ClassArtwork& a,ClassBounds& b) {
+    if(!a.w || !a.h) return false;
+    b={a.w,-1,a.h,-1};
+    for(int y=0;y<a.h;++y) for(int x=0;x<a.w;++x) if(a.at(x,y)[3]>32) {
+        b.x0=std::min(b.x0,x);b.x1=std::max(b.x1,x);
+        b.y0=std::min(b.y0,y);b.y1=std::max(b.y1,y);
+    }
+    return b.x1>=b.x0 && b.y1>=b.y0 && b.x1-b.x0<a.w-1;
+}
+// Find a blank column between the leading digit and the rest of the label.
+// Work in deskewed coordinates so slanted glyphs can still be separated.
+bool firstClassDigit(const ClassArtwork& a,const ClassBounds& b,float slope,int& left,int& right) {
+    const int pad=a.h,mid=(b.y0+b.y1)/2;
+    std::vector<int> cols(a.w+2*pad,0);
+    for(int y=b.y0;y<=b.y1;++y) for(int x=b.x0;x<=b.x1;++x) if(a.at(x,y)[3]>32) {
+        const int col=x-int(std::lround(slope*(y-mid)))+pad;
+        if(col>=0 && col<int(cols.size())) ++cols[col];
+    }
+    int start=0;
+    while(start<int(cols.size()) && !cols[start]) ++start;
+    int end=start;
+    while(end<int(cols.size()) && cols[end]) ++end;
+    if(end-start<std::max(2,a.h/8) || end-start>a.w/2) return false;
+    int next=end;
+    while(next<int(cols.size()) && !cols[next]) ++next;
+    if(next==int(cols.size())) return false;
+    left=start-pad;right=end-pad-1;
+    return true;
+}
+constexpr char class200Name[]="__OTR__textures/runtime/menu_200cc";
+std::shared_ptr<Fast::Texture> class200Art;
+bool class200Attempted=false;
+}
+extern "C" const char* Menu200CC_GetTexture(const char* hundred,const char* fifty) {
+    if(!class200Attempted) {
+        class200Attempted=true;
+        const auto a=readClassArtwork(hundred),b=readClassArtwork(fifty);
+        ClassBounds ba,bb;
+        if(!classBounds(a,ba) || !classBounds(b,bb)) return nullptr;
+        int al=0,ar=0,bl=0,br=0;
+        float slope=0;
+        bool found=false;
+        for(float test : {0.0f,-0.15f,-0.25f,0.15f,0.25f,-0.35f,0.35f}) {
+            if(firstClassDigit(a,ba,test,al,ar) && firstClassDigit(b,bb,test,bl,br)) {
+                slope=test;found=true;break;
+            }
+        }
+        if(!found) return nullptr;
+        const int amid=(ba.y0+ba.y1)/2,bmid=(bb.y0+bb.y1)/2;
+        const int oldWidth=ar-al+1;
+        const int newWidth=std::max(1,int(std::lround((br-bl+1)*float(a.h)/b.h)));
+        const int delta=newWidth-oldWidth;
+        const int shift=-delta/2;
+        const int aw=a.w,ah=a.h;
+        auto init=std::make_shared<Ship::ResourceInitData>();
+        init->Path=class200Name+7;
+        auto tex=std::make_shared<Fast::Texture>(init);
+        tex->Width=aw;tex->Height=ah;tex->Type=Fast::TextureType::RGBA32bpp;
+        tex->Flags=TEX_FLAG_LOAD_AS_IMG;tex->ImageDataSize=uint32_t(aw)*ah*4;
+        tex->ImageData=new uint8_t[tex->ImageDataSize]();
+        auto put=[&](int x,int y,const uint8_t* p) {
+            if(x>=0 && x<aw && y>=0 && y<ah && p[3])
+                std::memcpy(tex->ImageData+4*(size_t(y)*aw+x),p,4);
+        };
+        // Retain every original pixel of "00cc", moving it just enough
+        // to center the wider leading digit.
+        for(int y=0;y<ah;++y) for(int x=0;x<aw;++x) {
+            const int u=x-int(std::lround(slope*(y-amid)));
+            if(u>ar) put(x+delta+shift,y,a.at(x,y));
+        }
+        // Reflect in deskewed space, then restore the same slant.
+        for(int y=ba.y0;y<=ba.y1;++y) {
+            const int sy=std::clamp(bb.y0+int((y-ba.y0)*float(bb.y1-bb.y0+1)/(ba.y1-ba.y0+1)),0,b.h-1);
+            const int bs=int(std::lround(slope*(sy-bmid)));
+            const int as=int(std::lround(slope*(y-amid)));
+            for(int x=0;x<newWidth;++x) {
+                const int sx=br-x*(br-bl+1)/newWidth+bs;
+                if(sx>=0 && sx<b.w) put(al+x+as+shift,y,b.at(sx,sy));
+            }
+        }
+        class200Art=tex;
+    }
+    if(!class200Art) return nullptr;
+    auto rm=Ship::Context::GetRawInstance()->GetResourceManager();
+    const char* path=class200Name+7;
+    if(rm->GetCachedResource(path,true)!=class200Art) rm->CacheExternalResource(path,class200Art);
+    return class200Name;
+}
