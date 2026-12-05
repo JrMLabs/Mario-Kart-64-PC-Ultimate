@@ -24,7 +24,7 @@ const char* ExtraRacers_Name(int player, const char* original);
 bool ExtraRacers_HasVoice(int player);
 unsigned int ExtraRacers_ResolveVoice(int player, int soundId);
 void ExtraRacers_ApplyVoiceCommand(int channel, unsigned int command);
-struct Instrument* ExtraRacers_VoiceInstrument(const struct SequenceChannel* channel);
+struct Instrument* ExtraRacers_VoiceInstrument(const struct SequenceChannel* channel, int nativeProgram);
 
 #ifdef __cplusplus
 }
