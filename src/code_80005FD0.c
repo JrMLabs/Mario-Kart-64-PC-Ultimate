@@ -1105,12 +1105,31 @@ static f32 cpu_class_target_speed(const f32 speeds[4], f32 customCC) {
     return speeds[CC_50] + (speeds[CC_150] - speeds[CC_50]) * ((customCC - 50.0f) / 100.0f);
 }
 
+s32 CpuDifficulty_Percent(void) {
+    // Migrate the old checkbox semantically: enabled = 150%, disabled = 100%.
+    const s32 legacy = CVarGetInteger("gHarderCPU", 0) ? 150 : 100;
+    return CLAMP(CVarGetInteger("gCPUDifficultyPercent", legacy), 100, 300);
+}
+
+static s32 cpu_difficulty_item_delay(s32 percent) {
+    // Original harder-CPU threshold is 512 ticks at 150%.
+    if (percent <= 150) return 601 - (percent - 100) * 89 / 50;
+    return 512 * 150 / percent;
+}
+
 void regulate_cpu_speed(s32 playerId, f32 targetSpeed, Player* player) {
     f32 var_f2;
     f32 var_f0;
     UNUSED s32 thing;
     s32 var_a1;
 
+    const s32 difficulty = CpuDifficulty_Percent();
+    if (difficulty > 100 && (player->type & PLAYER_CPU) && !(player->type & PLAYER_HUMAN) &&
+        !gDemoMode && !IsPodiumCeremony() && (gModeSelection == GRAND_PRIX || gModeSelection == VERSUS)) {
+        // Apply once to the native target, including the distant-CPU path.
+        const f32 blend = MIN(1.0f, (difficulty - 100) / 50.0f);
+        targetSpeed += (player->topSpeed * (difficulty / 100.0f) - targetSpeed) * blend;
+    }
     var_f2 = player->speed;
     if (!(player->effects & 0x80) && !(player->effects & 0x40) && !(player->effects & 0x20000) &&
         !(player->triggers & VERTICAL_TUMBLE_TRIGGER) && !(player->triggers & HIT_BY_STAR_TRIGGER) && !(player->triggers & HIGH_TUMBLE_TRIGGER) &&
@@ -1991,10 +2010,6 @@ void update_player(s32 playerId) {
 
                 if ((D_801630E8[playerId] == 2) || (D_801630E8[playerId] == -2) || (D_801630E8[playerId] == 3)) {
                     cpu_TargetSpeed[playerId] = 3.3333333f;
-                }
-                // Override cpu speed for harder cpu enhancment
-                if (CVarGetInteger("gHarderCPU", 0) == 1) {
-                    cpu_TargetSpeed[playerId] = player->topSpeed * 1.5f;
                 }
 
                 gCurrentCpuTargetSpeed = cpu_TargetSpeed[playerId];
@@ -7045,7 +7060,7 @@ void cpu_decisions_branch_item(UNUSED s32 playerId, s16* branch, s32 itemId) {
             break;
     }
 
-    if (CVarGetInteger("gHarderCPU", false) == true) {
+    if (CpuDifficulty_Percent() > 100) {
         switch (itemId) {
             case ITEM_NONE:
                 value = -1;
@@ -7129,9 +7144,10 @@ void cpu_use_item_strategy(s32 playerId) {
         case CPU_STRATEGY_WAIT_NEXT_ITEM:
             cpuStrategy->actorIndex = -1;
 
-            // Harder CPU Items
-            if (((gNumPathPointsTraversed[playerId] + (playerId * 20) + 100) % 8 == 0) && (cpuStrategy->timer >= 512) &&
-                (CVarGetInteger("gHarderCPU", 0) == true)) {
+            // Difficulty scales the wait between enhanced CPU items.
+            if (CpuDifficulty_Percent() > 100 &&
+                ((gNumPathPointsTraversed[playerId] + (playerId * 20) + 100) % 8 == 0) &&
+                cpuStrategy->timer >= cpu_difficulty_item_delay(CpuDifficulty_Percent())) {
 
                 cpu_decisions_branch_item(playerId, &cpuStrategy->branch,
                                           RaceManager_GetRandomCPUItem(gGPCurrentRaceRankByPlayerId[playerId]));

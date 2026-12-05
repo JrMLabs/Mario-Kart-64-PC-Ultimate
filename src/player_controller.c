@@ -2959,6 +2959,7 @@ void detect_triple_a_combo_a_pressed(Player* player) {
 
 void player_accelerate_alternative(Player* player) {
     s32 player_index;
+    const f32 previousSpeed = player->currentSpeed;
 
     player_index = get_player_index_for_player(player);
     if (gIsPlayerTripleAButtonCombo[player_index] == false) {
@@ -3052,6 +3053,17 @@ void player_accelerate_alternative(Player* player) {
             player->currentSpeed +=
                 (gKartAccelerationTables[player->characterId][9] + (0.05 * (player->slopeAccel / 182))) *
                 gKartTripleABoost[player->characterId];
+        }
+    }
+    // Above the former harder-CPU setting, improve recovery/acceleration
+    // progressively while preserving native top-speed and impact limits.
+    if ((player->type & PLAYER_CPU) && !(player->type & PLAYER_HUMAN) &&
+        !gDemoMode && (gModeSelection == GRAND_PRIX || gModeSelection == VERSUS) &&
+        !(player->type & PLAYER_CINEMATIC_MODE) &&
+        !(player->effects & (LIGHTNING_EFFECT | 8)) && player->currentSpeed > previousSpeed) {
+        const s32 difficulty = CpuDifficulty_Percent();
+        if (difficulty > 150) {
+            player->currentSpeed += (player->currentSpeed - previousSpeed) * ((difficulty - 150) / 150.0f);
         }
     }
     if (player->currentSpeed < 0.0f) {

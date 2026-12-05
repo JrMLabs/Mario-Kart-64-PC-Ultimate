@@ -646,7 +646,17 @@ void PortMenu::AddEnhancements() {
         .CVar("gEnableDigitalSpeedometer")
         .Options(CheckboxOptions().Tooltip("Welcome to the modern era"));
 
-    AddWidget(path, "Harder CPU", WIDGET_CVAR_CHECKBOX).CVar("gHarderCPU");
+    AddWidget(path, "CPU difficulty: %d%%", WIDGET_CVAR_SLIDER_INT)
+        .CVar("gCPUDifficultyPercent")
+        .Options(IntSliderOptions().Min(100).Max(300).Step(5).DefaultValue(100)
+            .Tooltip("100% is original CPU difficulty. 150% matches the former Harder CPU option. Higher values improve acceleration and item frequency."))
+        .PreFunc([](WidgetInfo& info) {
+            std::static_pointer_cast<IntSliderOptions>(info.options)->flags = ImGuiSliderFlags_AlwaysClamp;
+            if (CVarGetInteger("gCPUDifficultyPercent", -1) == -1) {
+                CVarSetInteger("gCPUDifficultyPercent", CVarGetInteger("gHarderCPU", 0) ? 150 : 100);
+                Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+            }
+        });
 
     AddWidget(path, "Show Spaghetti version", WIDGET_CVAR_CHECKBOX)
         .CVar("gShowSpaghettiVersion")
