@@ -1134,10 +1134,23 @@ bool classBounds(const ClassArtwork& a,ClassBounds& b) {
         b.x0=std::min(b.x0,x);b.x1=std::max(b.x1,x);
         b.y0=std::min(b.y0,y);b.y1=std::max(b.y1,y);
     }
-    return b.x1>=b.x0 && b.y1>=b.y0 && b.x1-b.x0<a.w-1;
+    return b.x1>=b.x0 && b.y1>=b.y0;
 }
-// Find a blank column between the leading digit and the rest of the label.
-// Work in deskewed coordinates so slanted glyphs can still be separated.
+// Some replacement textures have an opaque flat background. Strip that
+// background only when all four corners agree; retain original alpha otherwise.
+void normalizeClassBackground(ClassArtwork& a) {
+    if(!a.w || !a.h) return;
+    const auto* c=a.at(0,0);
+    const std::array<uint8_t,4> bg={c[0],c[1],c[2],c[3]};
+    if(bg[3]<240) return;
+    auto close=[&](const uint8_t* p) {
+        return p[3]>=240 && std::abs(int(p[0])-bg[0])<=6 &&
+            std::abs(int(p[1])-bg[1])<=6 && std::abs(int(p[2])-bg[2])<=6;
+    };
+    if(!close(a.at(a.w-1,0)) || !close(a.at(0,a.h-1)) || !close(a.at(a.w-1,a.h-1))) return;
+    for(size_t i=0;i<a.pixels.size();i+=4)
+        if(close(a.pixels.data()+i)) a.pixels[i+3]=0;
+}
 bool firstClassDigit(const ClassArtwork& a,const ClassBounds& b,float slope,int& left,int& right) {
     const int pad=a.h,mid=(b.y0+b.y1)/2;
     std::vector<int> cols(a.w+2*pad,0);
@@ -1156,60 +1169,104 @@ bool firstClassDigit(const ClassArtwork& a,const ClassBounds& b,float slope,int&
     left=start-pad;right=end-pad-1;
     return true;
 }
-constexpr char class200Name[]="__OTR__textures/runtime/menu_200cc";
+alignas(8) constexpr char class200Name[]="__OTR__textures/runtime/menu_200cc_v2";
 std::shared_ptr<Fast::Texture> class200Art;
-bool class200Attempted=false;
+
+// Always produce a real menu texture, including if a replacement pack uses
+// artwork that cannot be separated into individual digits. The fallback uses
+// outlined italic pixel glyphs rather than the unrelated dialogue font.
+ClassArtwork fallbackClass200(const ClassArtwork& reference) {
+    ClassArtwork a;
+    const int scale=std::clamp(reference.h/18,1,16);
+    a.w=64*scale;a.h=18*scale;a.pixels.resize(size_t(a.w)*a.h*4);
+    constexpr const char* glyphs[3][7]={
+        {"01110","11011","00011","00110","01100","11000","11111"},
+        {"01110","11011","11011","11011","11011","11011","01110"},
+        {"00000","00000","01110","11011","11000","11011","01110"}
+    };
+    // Default to light lettering, or sample the predominant bright ink from
+    // the native 100cc/HD reference so the fallback follows the active style.
+    std::array<uint8_t,3> ink={255,255,255};
+    unsigned best=0;
+    for(size_t i=0;i<reference.pixels.size();i+=4) {
+        const auto* p=reference.pixels.data()+i;
+        const unsigned lum=unsigned(p[0])*3+unsigned(p[1])*6+p[2];
+        if(p[3]>200 && lum>best) {best=lum;ink={p[0],p[1],p[2]};}
+    }
+    bool mask[18][64]={};
+    for(int g=0;g<5;++g) {
+        const int kind=g==0?0:g<3?1:2;
+        for(int y=0;y<7;++y) for(int x=0;x<5;++x) if(glyphs[kind][y][x]=='1')
+            for(int j=0;j<2;++j) for(int i=0;i<2;++i) {
+                const int px=3+g*11+x*2+i+(6-y)/2,py=2+y*2+j;
+                mask[py][px]=true;
+            }
+    }
+    for(int y=0;y<18;++y) for(int x=0;x<64;++x) {
+        bool edge=false;
+        for(int dy=-1;dy<=1;++dy) for(int dx=-1;dx<=1;++dx)
+            if(y+dy>=0 && y+dy<18 && x+dx>=0 && x+dx<64 && mask[y+dy][x+dx]) edge=true;
+        if(!edge) continue;
+        for(int dy=0;dy<scale;++dy) for(int dx=0;dx<scale;++dx) {
+            auto* p=a.pixels.data()+4*(size_t(y*scale+dy)*a.w+x*scale+dx);
+            if(mask[y][x]) {p[0]=ink[0];p[1]=ink[1];p[2]=ink[2];}
+            p[3]=255;
+        }
+    }
+    return a;
+}
+ClassArtwork composeClass200(ClassArtwork a,ClassArtwork b) {
+    normalizeClassBackground(a);normalizeClassBackground(b);
+    ClassBounds ba,bb;
+    if(!classBounds(a,ba) || !classBounds(b,bb)) return fallbackClass200(a);
+    int al=0,ar=0,bl=0,br=0;
+    float slope=0;
+    bool found=false;
+    for(float test : {0.0f,-0.15f,-0.25f,0.15f,0.25f,-0.35f,0.35f,-0.50f,0.50f,-0.65f,0.65f}) {
+        if(firstClassDigit(a,ba,test,al,ar) && firstClassDigit(b,bb,test,bl,br)) {
+            slope=test;found=true;break;
+        }
+    }
+    if(!found) return fallbackClass200(a);
+    const int amid=(ba.y0+ba.y1)/2,bmid=(bb.y0+bb.y1)/2;
+    const int oldWidth=ar-al+1;
+    const int newWidth=std::max(1,int(std::lround((br-bl+1)*float(ba.y1-ba.y0+1)/(bb.y1-bb.y0+1))));
+    const int delta=newWidth-oldWidth,shift=-delta/2;
+    ClassArtwork out;
+    out.w=a.w;out.h=a.h;out.pixels.resize(size_t(out.w)*out.h*4);
+    auto put=[&](int x,int y,const uint8_t* p) {
+        if(x>=0 && x<out.w && y>=0 && y<out.h && p[3])
+            std::memcpy(out.pixels.data()+4*(size_t(y)*out.w+x),p,4);
+    };
+    // Preserve the native 00cc and reflect only the first digit of 50cc.
+    for(int y=0;y<a.h;++y) for(int x=0;x<a.w;++x) {
+        const int u=x-int(std::lround(slope*(y-amid)));
+        if(u>ar) put(x+delta+shift,y,a.at(x,y));
+    }
+    for(int y=ba.y0;y<=ba.y1;++y) {
+        const int sy=std::clamp(bb.y0+int((y-ba.y0)*float(bb.y1-bb.y0+1)/(ba.y1-ba.y0+1)),0,b.h-1);
+        const int bs=int(std::lround(slope*(sy-bmid)));
+        const int as=int(std::lround(slope*(y-amid)));
+        for(int x=0;x<newWidth;++x) {
+            const int sx=br-x*(br-bl+1)/newWidth+bs;
+            if(sx>=0 && sx<b.w) put(al+x+as+shift,y,b.at(sx,sy));
+        }
+    }
+    return out;
+}
 }
 extern "C" const char* Menu200CC_GetTexture(const char* hundred,const char* fifty) {
-    if(!class200Attempted) {
-        class200Attempted=true;
-        const auto a=readClassArtwork(hundred),b=readClassArtwork(fifty);
-        ClassBounds ba,bb;
-        if(!classBounds(a,ba) || !classBounds(b,bb)) return nullptr;
-        int al=0,ar=0,bl=0,br=0;
-        float slope=0;
-        bool found=false;
-        for(float test : {0.0f,-0.15f,-0.25f,0.15f,0.25f,-0.35f,0.35f}) {
-            if(firstClassDigit(a,ba,test,al,ar) && firstClassDigit(b,bb,test,bl,br)) {
-                slope=test;found=true;break;
-            }
-        }
-        if(!found) return nullptr;
-        const int amid=(ba.y0+ba.y1)/2,bmid=(bb.y0+bb.y1)/2;
-        const int oldWidth=ar-al+1;
-        const int newWidth=std::max(1,int(std::lround((br-bl+1)*float(a.h)/b.h)));
-        const int delta=newWidth-oldWidth;
-        const int shift=-delta/2;
-        const int aw=a.w,ah=a.h;
+    if(!class200Art) {
+        const auto a=composeClass200(readClassArtwork(hundred),readClassArtwork(fifty));
         auto init=std::make_shared<Ship::ResourceInitData>();
         init->Path=class200Name+7;
         auto tex=std::make_shared<Fast::Texture>(init);
-        tex->Width=aw;tex->Height=ah;tex->Type=Fast::TextureType::RGBA32bpp;
-        tex->Flags=TEX_FLAG_LOAD_AS_IMG;tex->ImageDataSize=uint32_t(aw)*ah*4;
-        tex->ImageData=new uint8_t[tex->ImageDataSize]();
-        auto put=[&](int x,int y,const uint8_t* p) {
-            if(x>=0 && x<aw && y>=0 && y<ah && p[3])
-                std::memcpy(tex->ImageData+4*(size_t(y)*aw+x),p,4);
-        };
-        // Retain every original pixel of "00cc", moving it just enough
-        // to center the wider leading digit.
-        for(int y=0;y<ah;++y) for(int x=0;x<aw;++x) {
-            const int u=x-int(std::lround(slope*(y-amid)));
-            if(u>ar) put(x+delta+shift,y,a.at(x,y));
-        }
-        // Reflect in deskewed space, then restore the same slant.
-        for(int y=ba.y0;y<=ba.y1;++y) {
-            const int sy=std::clamp(bb.y0+int((y-ba.y0)*float(bb.y1-bb.y0+1)/(ba.y1-ba.y0+1)),0,b.h-1);
-            const int bs=int(std::lround(slope*(sy-bmid)));
-            const int as=int(std::lround(slope*(y-amid)));
-            for(int x=0;x<newWidth;++x) {
-                const int sx=br-x*(br-bl+1)/newWidth+bs;
-                if(sx>=0 && sx<b.w) put(al+x+as+shift,y,b.at(sx,sy));
-            }
-        }
+        tex->Width=a.w;tex->Height=a.h;tex->Type=Fast::TextureType::RGBA32bpp;
+        tex->Flags=TEX_FLAG_LOAD_AS_IMG;tex->ImageDataSize=uint32_t(a.pixels.size());
+        tex->ImageData=new uint8_t[tex->ImageDataSize];
+        std::memcpy(tex->ImageData,a.pixels.data(),a.pixels.size());
         class200Art=tex;
     }
-    if(!class200Art) return nullptr;
     auto rm=Ship::Context::GetRawInstance()->GetResourceManager();
     const char* path=class200Name+7;
     if(rm->GetCachedResource(path,true)!=class200Art) rm->CacheExternalResource(path,class200Art);
