@@ -34,7 +34,8 @@ void check_player_use_item(void);
 void SpecialShell_Reset(void);
 void Kamehameha_Render(void);
 void BonusTrain_Render(Camera* camera);
-bool BonusTrain_GetMapPosition(s32 owner, Vec3f position);
+#define BONUS_TRAIN_MAX_ACTIVE 10
+bool BonusTrain_GetMapPosition(s32 slot, Vec3f position);
 void BonusThwomp_Render(Camera* camera);
 void BonusBomb_Render(Camera* camera, s32 cameraId);
 void BonusBomb_RenderExplosion(Camera* camera, s32 cameraId);
