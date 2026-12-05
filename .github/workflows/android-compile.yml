@@ -6,10 +6,9 @@ on:
       source_ref:
         description: Android build branch
         type: choice
-        default: android-extra-racers
+        default: android
         options:
-          - android-extra-racers
-          - android-assets-dev
+          - android
       o2r_run_id:
         description: Optional resource run ID (defaults to latest available)
         required: false
@@ -76,7 +75,7 @@ jobs:
         path: android/app/src/main/assets
 
     - name: Stage Ultimate content packs
-      if: inputs.source_ref == 'android-extra-racers' || inputs.source_ref == 'android-assets-dev'
+      if: inputs.source_ref == 'android'
       run: |
         release_zip="$(mktemp "$RUNNER_TEMP/ultimate-v097-XXXXXX.zip")"
         curl --fail --location --silent --show-error --retry 3 \
@@ -114,7 +113,7 @@ jobs:
             missing = [path for path in required if path not in apk.namelist() or apk.getinfo(path).file_size == 0]
             if not any(path.startswith("assets/yamls/us/") and path.endswith(".yml") for path in apk.namelist()):
                 missing.append("assets/yamls/us/*.yml")
-            if os.environ["SOURCE_REF"] in ("android-extra-racers", "android-assets-dev"):
+            if os.environ["SOURCE_REF"] == "android":
                 staged = Path("android/app/src/main/assets/bundled-mods")
                 archives = sorted(staged.glob("*.o2r"))
                 if len(archives) != 19 or not (staged / "revision.txt").is_file():
