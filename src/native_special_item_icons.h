@@ -154,6 +154,9 @@ static void si_bomb(u16* dst) {
 static void ItemIcons_InitNative(void) {
     if(sNativeSpecialAttempted) return;
     sNativeSpecialAttempted=true;
+    // HD replacements may not be CI8. Fall back to the single banana instead of the old quantity badge.
+    gItemWindowTextures[ITEM_GIANT_BANANA] = gItemWindowTextures[ITEM_BANANA];
+    gItemWindowTLUTs[ITEM_GIANT_BANANA] = gItemWindowTLUTs[ITEM_BANANA];
     static NativeItemArt blank,green,red,banana;
     if(!si_read(common_texture_item_window_none,common_tlut_item_window_none,&blank,NULL) ||
        !si_read(common_texture_item_window_green_shell,common_tlut_item_window_green_shell,&green,&blank) ||
