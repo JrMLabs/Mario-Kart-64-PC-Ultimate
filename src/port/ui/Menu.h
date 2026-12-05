@@ -34,7 +34,7 @@ class Menu : public GuiWindow {
     void RemoveSidebarSearch();
     void UpdateWindowBackendObjects();
 
-    void MenuDrawItem(WidgetInfo& widget, uint32_t width, UIWidgets::Colors menuThemeIndex);
+    void MenuDrawItem(WidgetInfo& widget, uint32_t width, UIWidgets::Colors menuThemeIndex, bool allowSameLine = true);
     void AddMenuEntry(std::string entryName, const char* entryCvar);
     std::unordered_map<uint32_t, disabledInfo>& GetDisabledMap();
 
@@ -45,6 +45,7 @@ class Menu : public GuiWindow {
     std::unordered_map<std::string, MainMenuEntry> menuEntries;
     std::vector<std::string> menuOrder;
     uint32_t DrawSearchResults(std::string& menuSearchText);
+    void DrawSidebarWidgets(SidebarEntry& sidebar, UIWidgets::Colors menuThemeIndex);
     ImGuiTextFilter menuSearch;
     uint8_t searchSidebarIndex;
     UIWidgets::Colors defaultThemeIndex;

@@ -661,7 +661,7 @@ void PortMenu::AddEnhancements() {
     AddRulesets();
 
     path = { "Enhancements", "Bonus", SECTION_COLUMN_1 };
-    AddSidebarEntry("Enhancements", "Bonus", 1);
+    AddSidebarEntry("Enhancements", "Bonus", 2);
     AddWidget(path, "Test items with L", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ITEM_TEST_CYCLE)
         .Options(CheckboxOptions().DefaultValue(true)
@@ -756,6 +756,7 @@ void PortMenu::AddEnhancements() {
                 {"Explosion size (percent)", BONUS_CFG_BOMB_VISUAL},
             });
         });
+    path.column = SECTION_COLUMN_2;
     AddWidget(path, "Mushroom boost power: x%.1f", WIDGET_CVAR_SLIDER_FLOAT)
         .CVar(CVAR_ITEM_POWER_BOOST)
         .Options(FloatSliderOptions().Min(1.0f).Max(ITEM_POWER_BOOST_MAX).Step(0.5f).DefaultValue(1.0f).Format("%.1f").Tooltip(
@@ -816,15 +817,19 @@ void PortMenu::AddEnhancements() {
         .Options(CheckboxOptions().DefaultValue(false).Tooltip("Lightning makes affected karts shrink to about a third of their size."));
 
     path = { "Enhancements", "Bonus selection", SECTION_COLUMN_1 };
-    AddSidebarEntry("Enhancements", "Bonus selection", 1);
+    AddSidebarEntry("Enhancements", "Bonus selection", 3);
+    menuEntries.at("Enhancements").sidebars.at("Bonus selection").layout = SidebarLayout::CheckboxGrid;
     AddWidget(path, "Choose which items can be awarded. Applies to players and CPU draws.", WIDGET_TEXT);
     AddWidget(path, "Enable all items", WIDGET_BUTTON)
+        .Options(ButtonOptions().Size(Sizes::Inline))
         .Callback([](WidgetInfo&) {
             for (s32 item = ITEM_BANANA; item < ITEM_MAX; ++item)
                 if (const char* cvar = ItemSelection_CVar(item)) CVarSetInteger(cvar, 1);
             Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
         });
     AddWidget(path, "Disable all items", WIDGET_BUTTON)
+        .Options(ButtonOptions().Size(Sizes::Inline))
+        .SameLine(true)
         .Callback([](WidgetInfo&) {
             for (s32 item = ITEM_BANANA; item < ITEM_MAX; ++item)
                 if (const char* cvar = ItemSelection_CVar(item)) CVarSetInteger(cvar, 0);
@@ -855,6 +860,7 @@ void PortMenu::AddEnhancements() {
         { ITEM_TRIPLE_MUSHROOM, "Triple mushrooms" },
         { ITEM_SUPER_MUSHROOM, "Golden mushroom duration" },
     };
+    path.column = SECTION_COLUMN_2;
     for (const auto& [item, label] : items) {
         AddWidget(path, item == ITEM_SUPER_MUSHROOM ? "Golden mushroom" : label, WIDGET_CVAR_CHECKBOX)
             .CVar(ItemSelection_CVar(item))
@@ -905,10 +911,7 @@ void PortMenu::AddRulesets() {
     WidgetPath path = { "Enhancements", "Rulesets", SECTION_COLUMN_1 };
     AddSidebarEntry("Enhancements", "Rulesets", 3);
 
-    // Requires more testing
-    // AddWidget(path, "Number of Laps", WIDGET_CVAR_SLIDER_INT)
-    //     .CVar("gNumLaps")
-    //     .Options(UIWidgets::IntSliderOptions().Min().Max(20).Step(1).DefaultValue(3));
+    AddWidget(path, "Race rules", WIDGET_SEPARATOR_TEXT);
     AddWidget(path, "Unique Character Selections", WIDGET_CVAR_CHECKBOX)
         .CVar("gUniqueCharacterSelections")
         .Options(CheckboxOptions()
@@ -935,6 +938,8 @@ void PortMenu::AddRulesets() {
     AddWidget(path, "Shells Shoot Straight", WIDGET_CVAR_CHECKBOX)
         .CVar("gShellsShootStraight")
         .Options(CheckboxOptions().Tooltip("Fixes a logic bug in the game code. No evidence if this is intended gameplay or not."));
+    path.column = SECTION_COLUMN_2;
+    AddWidget(path, "Track dimensions", WIDGET_SEPARATOR_TEXT);
     AddWidget(path, "Track X Stretch", WIDGET_SLIDER_FLOAT)
         .ValuePointer(&gVtxStretch[0])
         .Options(UIWidgets::FloatSliderOptions().Min(0.1f).Max(10.0f).Step(0.1f).Format("%.2f"));
@@ -945,7 +950,8 @@ void PortMenu::AddRulesets() {
         .ValuePointer(&gVtxStretch[2])
         .Options(UIWidgets::FloatSliderOptions().Min(0.1f).Max(10.0f).Step(0.1f).Format("%.2f"));
 
-
+    path.column = SECTION_COLUMN_3;
+    AddWidget(path, "Vehicles", WIDGET_SEPARATOR_TEXT);
     AddWidget(path, "Captrain EURO 4001", WIDGET_CVAR_CHECKBOX)
         .CVar("gCaptrainEuro4001")
         .Options(CheckboxOptions().DefaultValue(true)
