@@ -236,13 +236,15 @@ struct disabledInfo {
 //     }
 // };
 
-// Contains the name displayed in the sidebar (label), the number of columns to use in drawing (columnCount; for visual
-// separation, 1-3), and nested vectors of the widgets, grouped by column (columnWidgets). The number of widget vectors
-// added to the column groups does not need to match the specified columnCount, e.g. you can have one vector added to
-// the sidebar, but still separate the window into 3 columns and display only in the first column
+enum class SidebarLayout {
+    Groups,
+    CheckboxGrid,
+};
+
 struct SidebarEntry {
     uint32_t columnCount;
     std::vector<std::vector<WidgetInfo>> columnWidgets;
+    SidebarLayout layout = SidebarLayout::Groups;
 };
 
 // Contains entries for what's listed in the header at the top, including the name displayed on the top bar (label),

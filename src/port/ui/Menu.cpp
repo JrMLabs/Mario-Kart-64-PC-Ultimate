@@ -174,7 +174,6 @@ bool ModernMenuHeaderEntry(std::string label) {
 
 uint32_t Menu::DrawSearchResults(std::string& menuSearchText) {
     auto menuThemeIndex = static_cast<UIWidgets::Colors>(CVarGetInteger("gSettings.Menu.Theme", defaultThemeIndex));
-    ImGui::BeginChild("Search Results");
     int searchCount = 0;
     for (auto& menuLabel : menuOrder) {
         auto& menuEntry = menuEntries.at(menuLabel);
@@ -195,9 +194,9 @@ uint32_t Menu::DrawSearchResults(std::string& menuSearchText) {
                     std::transform(widgetStr.begin(), widgetStr.end(), widgetStr.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
                     widgetStr.erase(std::remove(widgetStr.begin(), widgetStr.end(), ' '), widgetStr.end());
                     if (widgetStr.find(menuSearchText) != std::string::npos) {
-                        MenuDrawItem(info, 90 / sidebar.columnCount, menuThemeIndex);
+                        MenuDrawItem(info, 90, menuThemeIndex, false);
                         ImGui::PushStyleColor(ImGuiCol_Text, UIWidgets::ColorValues.at(UIWidgets::Colors::Gray));
-                        std::string origin = fmt::format("  ({} -> {}, Col {})", MenuLanguage::Label(menuEntry.label), MenuLanguage::Label(sidebarLabel), i + 1);
+                        std::string origin = fmt::format("  ({} -> {})", MenuLanguage::Label(menuEntry.label), MenuLanguage::Label(sidebarLabel));
                         ImGui::Text("%s", origin.c_str());
                         ImGui::PopStyleColor();
                         searchCount++;
@@ -218,7 +217,7 @@ std::unordered_map<uint32_t, disabledInfo>& Menu::GetDisabledMap() {
     return disabledMap;
 }
 
-void Menu::MenuDrawItem(WidgetInfo& widget, uint32_t width, UIWidgets::Colors menuThemeIndex) {
+void Menu::MenuDrawItem(WidgetInfo& widget, uint32_t width, UIWidgets::Colors menuThemeIndex, bool allowSameLine) {
     disabledTempTooltip = MenuLanguage::Tr("This setting is disabled because: \n\n");
     disabledValue = false;
     disabledTooltip = " ";
@@ -238,8 +237,12 @@ void Menu::MenuDrawItem(WidgetInfo& widget, uint32_t width, UIWidgets::Colors me
         }
     }
 
-    if (widget.sameLine) {
+    if (allowSameLine && widget.sameLine) {
         ImGui::SameLine();
+        if (widget.type == WIDGET_BUTTON &&
+            ImGui::GetContentRegionAvail().x < ImGui::CalcTextSize(MenuLanguage::Tr(widget.name.c_str())).x + 20.0f) {
+            ImGui::NewLine();
+        }
     }
 
     try {
@@ -451,7 +454,6 @@ void Menu::MenuDrawItem(WidgetInfo& widget, uint32_t width, UIWidgets::Colors me
                     return;
                 }
                 DrawSearchResults(menuSearchText);
-                ImGui::EndChild();
             } break;
             default:
                 break;
@@ -472,6 +474,64 @@ void Menu::Draw() {
     DrawElement();
     // Sync up the IsVisible flag if it was changed by ImGui
     SyncVisibilityConsoleVariable();
+}
+
+void Menu::DrawSidebarWidgets(SidebarEntry& sidebar, UIWidgets::Colors menuThemeIndex) {
+    const auto& style = ImGui::GetStyle();
+    const float minColumnWidth = ImGui::GetFontSize() * 17.0f + style.CellPadding.x * 2.0f;
+    const int columnsThatFit = std::max(1, static_cast<int>(ImGui::GetContentRegionAvail().x / minColumnWidth));
+    const auto drawWidget = [&](WidgetInfo& widget) {
+        const float labelWidth = ImGui::GetContentRegionAvail().x - ImGui::GetFrameHeight() - style.ItemInnerSpacing.x;
+        const float characterWidth = ImGui::CalcTextSize("M").x;
+        const auto labelChars = static_cast<uint32_t>(std::max(10.0f, labelWidth / characterWidth));
+        MenuDrawItem(widget, labelChars, menuThemeIndex);
+    };
+
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, { style.ItemSpacing.x, 8.0f });
+    if (sidebar.layout == SidebarLayout::CheckboxGrid && sidebar.columnWidgets.size() == 2) {
+        // The description and bulk actions span the pane. Only the item checkboxes flow into the grid.
+        for (auto& widget : sidebar.columnWidgets[0]) {
+            drawWidget(widget);
+        }
+        ImGui::Spacing();
+        auto& items = sidebar.columnWidgets[1];
+        const int columns = std::min(static_cast<int>(sidebar.columnCount), columnsThatFit);
+        if (columns <= 1) {
+            for (auto& item : items) {
+                drawWidget(item);
+            }
+        } else if (ImGui::BeginTable("Item selection", columns, ImGuiTableFlags_SizingStretchSame)) {
+            for (auto& item : items) {
+                ImGui::TableNextColumn();
+                drawWidget(item);
+            }
+            ImGui::EndTable();
+        }
+    } else {
+        const int groups = std::count_if(sidebar.columnWidgets.begin(), sidebar.columnWidgets.end(),
+                                         [](const auto& group) { return !group.empty(); });
+        const int columns = std::min({ static_cast<int>(sidebar.columnCount), columnsThatFit, groups });
+        if (columns <= 1) {
+            for (auto& group : sidebar.columnWidgets) {
+                for (auto& widget : group) {
+                    drawWidget(widget);
+                }
+            }
+        } else if (ImGui::BeginTable("Settings groups", columns,
+                                     ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_BordersInnerV)) {
+            for (auto& group : sidebar.columnWidgets) {
+                if (group.empty()) {
+                    continue;
+                }
+                ImGui::TableNextColumn();
+                for (auto& widget : group) {
+                    drawWidget(widget);
+                }
+            }
+            ImGui::EndTable();
+        }
+    }
+    ImGui::PopStyleVar();
 }
 
 void Menu::DrawElement() {
@@ -775,21 +835,10 @@ void Menu::DrawElement() {
                                     ImGui::GetColorU32({ 255, 255, 255, 255 }), true, style.WindowRounding);
     pos.x += 4 + style.ItemSpacing.x;
     ImGui::SetNextWindowPos(pos + style.ItemSpacing);
-    float sectionWidth = menuSize.x - sidebarWidth - 4 - style.ItemSpacing.x * 4;
-    std::string sectionMenuId = sectionIndex + " Settings";
-    int columns = sidebar->at(sectionIndex).columnCount;
-    size_t columnFuncs = sidebar->at(sectionIndex).columnWidgets.size();
-    if (windowWidth < 800) {
-        columns = 1;
-    }
-    float columnWidth = (sectionWidth - style.ItemSpacing.x * columns) / columns;
-    bool useColumns = columns > 1;
-    if (!useColumns || (headerSearch && menuSearchText.length() > 0)) {
-        ImGui::SameLine();
-        ImGui::SetNextWindowSizeConstraints({ sectionWidth, 0 }, { sectionWidth, columnHeight });
-        ImGui::BeginChild(sectionMenuId.c_str(), { sectionWidth, windowHeight * 4 }, ImGuiChildFlags_AutoResizeY,
-                          ImGuiWindowFlags_NoTitleBar);
-    }
+    const float sectionWidth = std::max(1.0f, menuSize.x - sidebarWidth - 4 - style.ItemSpacing.x * 4);
+    ImGui::SameLine();
+    ImGui::BeginChild((sectionIndex + " Settings").c_str(),
+                      { sectionWidth, std::max(1.0f, columnHeight) });
     if (headerSearch && menuSearchText.length() > 0) {
         uint32_t searchCount = DrawSearchResults(menuSearchText);
         if (searchCount == 0) {
@@ -804,8 +853,6 @@ void Menu::DrawElement() {
         if (UIWidgets::Button(MenuLanguage::Tr("Clear Search"), clearBtnOpts)) {
             menuSearch.Clear();
         }
-
-        ImGui::EndChild();
     } else {
         std::string menuLabel = menuEntries.at(headerIndex).label;
         if (MenuInit::GetUpdateFuncs().contains(menuLabel)) {
@@ -815,31 +862,9 @@ void Menu::DrawElement() {
                 }
             }
         }
-        for (int i = 0; i < columnFuncs; i++) {
-            std::string sectionId = fmt::format("{} Column {}", sectionMenuId, i);
-            if (useColumns) {
-                ImGui::SetNextWindowSizeConstraints({ columnWidth, 0 }, { columnWidth, columnHeight });
-                ImGui::BeginChild(sectionId.c_str(), { columnWidth, windowHeight * 4 }, ImGuiChildFlags_AutoResizeY,
-                                  ImGuiWindowFlags_NoTitleBar);
-            }
-            // for (auto& entryName : sidebar->at(sectionIndex).sidebarOrder) {
-            style.ItemSpacing.y = 12;
-            for (auto& entry : sidebar->at(sectionIndex).columnWidgets.at(i)) {
-                MenuDrawItem(entry, 90 / sidebar->at(sectionIndex).columnCount, menuThemeIndex);
-            }
-            style.ItemSpacing.y = 4; // original height
-            //}
-            if (useColumns) {
-                ImGui::EndChild();
-            }
-            if (i < columns - 1) {
-                ImGui::SameLine();
-            }
-        }
+        DrawSidebarWidgets(sidebar->at(sectionIndex), menuThemeIndex);
     }
-    if (!useColumns || menuSearchText.length() > 0) {
-        ImGui::EndChild();
-    }
+    ImGui::EndChild();
     ImGui::PopFont();
     ImGui::PopFont();
 
