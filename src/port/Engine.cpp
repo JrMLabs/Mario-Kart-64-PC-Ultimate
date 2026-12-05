@@ -12,6 +12,7 @@
 #include "ui/ImguiUI.h"
 #include "ui/ControllerProfiles.h"
 #include "ship/Context.h"
+#include "ship/config/Config.h"
 #include "ship/controller/controldevice/controller/mapping/ControllerDefaultMappings.h"
 #include "resource/type/ResourceType.h"
 #include "fast/resource/ResourceType.h"
@@ -100,6 +101,11 @@ GameEngine::GameEngine() {
 #endif
 
     this->context->InitConfiguration();    // without this line InitConsoleVariables fails at Config::Reload()
+    // New profiles start in fullscreen; keep explicitly saved window preferences.
+    auto config = this->context->GetConfig();
+    if (!config->Contains("Window.Fullscreen.Enabled")) {
+        config->SetBool("Window.Fullscreen.Enabled", true);
+    }
     this->context->InitConsoleVariables(); // without this line the controldeck constructor failes in
                                            // ShipDeviceIndexMappingManager::UpdateControllerNamesFromConfig()
 
