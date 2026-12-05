@@ -214,6 +214,7 @@ inline const char* Tr(const char* source) {
         {"Giant green shell", "Maxi-carapace verte"},
         {"Kamehameha", "Kaméhaméha"},
         {"Freight train", "Train de marchandises"},
+        {"Maximum active trains", "Trains simultanés maximum"},
         {"Bob-omb", "Bob-omb"},
         {"Bob-omb blast radius: %d", "Rayon de la Bob-omb : %d"},
         {"Radius of the Bob-omb explosion. All unprotected racers within it may be hit.", "Rayon de l’explosion de la Bob-omb. Tous les concurrents non protégés dans cette zone peuvent être touchés."},
