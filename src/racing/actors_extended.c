@@ -871,7 +871,7 @@ void SpecialShell_Reset(void) {
     bonus_bombs_reset();
     KameAudio_StopAll();
     memset(sKame, 0, sizeof(sKame));
-    for (s32 i = 0; i < MAX_HUMAN_PLAYERS; ++i)
+    for (s32 i = 0; i < BONUS_TRAIN_MAX_ACTIVE; ++i)
         if (sBonusTrain[i].active) bonus_train_stop_audio(&sBonusTrain[i]);
     memset(sBonusTrain, 0, sizeof(sBonusTrain));
     memset(sBonusThwomps, 0, sizeof(sBonusThwomps));
