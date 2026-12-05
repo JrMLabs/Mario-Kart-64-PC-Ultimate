@@ -634,6 +634,19 @@ void func_8002934C(Player* player, Camera* camera, s8 screenId, s8 playerId) {
     }
 }
 
+static void update_player_surface(Player* player) {
+    const u16 surfaceType = (u8) get_surface_type(player->collision.meshIndexZX);
+    if (surfaceType == MUSHROOM_BOOST_PAD && player->surfaceType != MUSHROOM_BOOST_PAD) {
+        // The ground mesh can already point at the pad while the kart is above it.
+        if (player->effects & 8) {
+            player->surfaceType = AIRBORNE;
+            return;
+        }
+        player->triggers |= SHROOM_TRIGGER;
+    }
+    player->surfaceType = surfaceType;
+}
+
 void func_80029B4C(Player* player, UNUSED f32 arg1, f32 arg2, UNUSED f32 arg3) {
     f32 a;
     f32 b;
@@ -734,7 +747,7 @@ void func_80029B4C(Player* player, UNUSED f32 arg1, f32 arg2, UNUSED f32 arg3) {
     if (((player->effects & 8) == 8) && ((player->lakituProps & HELD_BY_LAKITU) == HELD_BY_LAKITU)) {
         player->slopeAccel = (s16) ((s32) player->unk_D9C);
     }
-    player->surfaceType = get_surface_type(player->collision.meshIndexZX) & 0xFF;
+    update_player_surface(player);
     if (player->surfaceType == BOOST_RAMP_ASPHALT) {
         if (((player->effects & BOOST_RAMP_ASPHALT_EFFECT) != BOOST_RAMP_ASPHALT_EFFECT) &&
             ((player->effects & 8) != 8)) {
@@ -794,7 +807,7 @@ void func_8002A194(Player* player, f32 x, f32 y, f32 z) {
       player->unk_1FC = (player->tyres[FRONT_RIGHT].baseHeight + player->tyres[FRONT_LEFT].baseHeight) / 2;
       player->unk_1F8 = (player->tyres[BACK_RIGHT].baseHeight + player->tyres[BACK_LEFT].baseHeight) / 2;
   }
-  player->surfaceType = (u8) get_surface_type(player->collision.meshIndexZX);
+  update_player_surface(player);
   player->tyres[BACK_RIGHT].surfaceType = player->surfaceType;
   player->tyres[BACK_LEFT].surfaceType = player->surfaceType;
   player->tyres[FRONT_RIGHT].surfaceType = player->surfaceType;
