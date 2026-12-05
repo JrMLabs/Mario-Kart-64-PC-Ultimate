@@ -29,7 +29,7 @@ static bool bonus_thwomp_valid(s32 id) {
 }
 
 static bool start_bonus_thwomp(Player* owner) {
-    if (!ItemRules_Active() || gModeSelection == BATTLE) return false;
+    if (!ItemRules_Active() || gModeSelection == BATTLE || !BonusDistribution_GlobalUseReady()) return false;
     const s32 count=MIN(NUM_RACERS,LocalMP_RacerCount());
     bool started=false;
     for(s32 id=0;id<count;++id) {
@@ -46,6 +46,7 @@ static bool start_bonus_thwomp(Player* owner) {
         t->pos[2]=p->pos[2];
         started=true;
     }
+    if (started) BonusDistribution_RecordGlobalUse();
     if (started && !ThwompAudio_Play()) {
         func_800C9060((u8)(owner-gPlayerOne),SOUND_ARG_LOAD(0x19,0x00,0x80,0x0F));
     }
