@@ -20,7 +20,7 @@ The existing Torch/CMake targets ExtractAssets and GenerateO2R are available for
 
 The game now generates native-format 128x64 I4 place labels from the loaded original place textures for ranks 9–64, retaining the original first eight. It extracts the digit and ordinal suffix masks, reconstructs the missing 0 and 9, and composes two-digit places at a common height. No ROM-derived textures are tracked. The existing 9–16 textures and tiny native digits remain fallbacks.
 
-The Android test workflow accepts the android-assets-dev branch and still requires the user's original game ROM separately.
+The Android test workflow accepts the android branch and still requires the user's original game ROM separately.
 
 ## Captrain EURO 4001 prototype
 
