@@ -3065,7 +3065,11 @@ void player_accelerate_alternative(Player* player) {
     // Multiply only the acceleration increment; do not cancel impacts.
     if (difficultyFactor > 1.0f && !(player->effects & (LIGHTNING_EFFECT | 8 | HIT_EFFECT | HIT_BY_ITEM_EFFECT)) &&
         player->currentSpeed > previousSpeed) {
-        player->currentSpeed = previousSpeed + (player->currentSpeed - previousSpeed) * difficultyFactor;
+        // Acceleration grows faster than speed: 150% = +12.5%,
+        // 200% = +25%, 500% = +100%. Speed and engine caps still use
+        // the gentler physical speed factor.
+        const f32 accelerationFactor = 1.0f + (difficultyFactor - 1.0f) * 2.5f;
+        player->currentSpeed = previousSpeed + (player->currentSpeed - previousSpeed) * accelerationFactor;
     }
     if (player->currentSpeed < 0.0f) {
         player->currentSpeed = 0.0f;
