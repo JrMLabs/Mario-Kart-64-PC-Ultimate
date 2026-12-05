@@ -1,6 +1,6 @@
 # Mario Kart 64 Ultimate — Windows development build
 
-This branch is derived from android-assets-dev at c0ef0680590e6cadb5053b8e390e1e0b1c24806b. All shared gameplay modifications are retained. Windows x64 Release is the only supported build target of this branch.
+This branch is derived from android at c0ef0680590e6cadb5053b8e390e1e0b1c24806b. All shared gameplay modifications are retained. Windows x64 Release is the only supported build target of this branch.
 
 ## Installation
 
@@ -10,7 +10,7 @@ The nineteen pinned Ultimate v0.97 content packs are staged in the native Window
 
 ## GitHub Actions
 
-Open Actions > Windows Validation > Run workflow and select windows-dev. This manual workflow builds Release x64 with Visual Studio 2022, generates the matching port resource archive and verifies the packaged files. Download the Windows artifact from the successful run. No automatic release is published.
+Open Actions > Windows Validation > Run workflow and select windows. This manual workflow builds Release x64 with Visual Studio 2022, generates the matching port resource archive and verifies the packaged files. Download the Windows artifact from the successful run. No automatic release is published.
 
 ## Status
 
