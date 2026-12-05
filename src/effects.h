@@ -23,6 +23,10 @@
 
 bool ItemRules_Active(void);
 void ItemPower_EndMushroomBoost(Player*);
+f32 ItemPower_StarSpeed(const Player*);
+s32 ItemPower_BonusOption(const char* key, s32 minimum, s32 maximum, s32 defaultValue);
+void ItemPower_QueueFakeBoxImpact(Player*);
+void ItemPower_ClearFakeBoxImpact(Player*);
 
 void func_unnamed(void);
 void func_8008C1D8(s32*);
