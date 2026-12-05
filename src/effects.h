@@ -14,7 +14,7 @@
 #define CVAR_CPU_IMPACT_PHYSICS "gItemPower.CpuImpactPhysics"
 #define CVAR_ITEM_GREEN_SHELL_PINBALL "gItemPower.GreenShellPinball"
 #define ITEM_POWER_BOO_TIME_MAX 5.0f
-#define ITEM_POWER_BOOST_MAX 5.0f
+#define ITEM_POWER_BOOST_MAX 10.0f
 #define ITEM_POWER_BOOST_TIME_MAX 5.0f
 #define ITEM_POWER_HIT_LAUNCH_MAX 6.0f
 #define ITEM_POWER_STAR_TIME_MAX 5.0f
