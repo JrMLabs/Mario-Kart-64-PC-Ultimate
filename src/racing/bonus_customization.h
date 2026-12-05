@@ -11,6 +11,7 @@
 #define BONUS_CFG_BURST_INTERVAL "gItemPower.BurstInterval", 1, 20, 4
 #define BONUS_CFG_BURST_CONE "gItemPower.BurstConeDegrees", 0, 180, 30
 #define BONUS_CFG_KAME_CHARGE "gItemPower.KameCharge", 25, 200, 50
+#define BONUS_CFG_KAME_DURATION "gItemPower.KameDuration", 25, 500, 100
 #define BONUS_CFG_KAME_RANGE "gItemPower.KameRange", 300, 3000, 1000
 #define BONUS_CFG_KAME_WIDTH "gItemPower.KameWidth", 50, 250, 150
 #define BONUS_CFG_TRAIN_ACTIVE "gItemPower.TrainMaxActive", 1, 10, 2
