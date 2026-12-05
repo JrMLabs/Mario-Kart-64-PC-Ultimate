@@ -107,19 +107,19 @@ s8 gPlayerModeSelection[] = { 1, 2, 2, 2 };
 
 // Limit for each index column in one-two-three-four mode selection
 s8 sGameModePlayerColumnDefault[][3] = {
-    { 2, 1, 0 }, // 1p (GP options, TT options, ...)
-    { 2, 2, 0 }, // 2p (GP options, VS options, Battle)
-    { 2, 2, 0 }, // 3p (GP options, VS options, Battle)
-    { 2, 2, 0 }, // 4p (GP options, VS options, Battle)
+    { RACE_MENU_200_CC, 1, 0 }, // 1p (GP options, TT options, ...)
+    { RACE_MENU_200_CC, RACE_MENU_200_CC, 0 }, // 2p (GP options, VS options, Battle)
+    { RACE_MENU_200_CC, RACE_MENU_200_CC, 0 }, // 3p (GP options, VS options, Battle)
+    { RACE_MENU_200_CC, RACE_MENU_200_CC, 0 }, // 4p (GP options, VS options, Battle)
 };
 
 // Limit for each index column in one-two-three-four mode selection
-// for extra mode (mirror mode), hence the extra value (3 instead of 2)
+// for extra mode (mirror mode), which follows the 200 cc row
 s8 sGameModePlayerColumnExtra[][3] = {
-    { 3, 1, 0 }, // 1p (GP options, TT options, ...)
-    { 3, 3, 0 }, // 2p (GP options, VS options, Battle)
-    { 3, 3, 0 }, // 3p (GP options, VS options, Battle)
-    { 3, 3, 0 }, // 4p (GP options, VS options, Battle)
+    { RACE_MENU_MIRROR, 1, 0 }, // 1p (GP options, TT options, ...)
+    { RACE_MENU_MIRROR, RACE_MENU_MIRROR, 0 }, // 2p (GP options, VS options, Battle)
+    { RACE_MENU_MIRROR, RACE_MENU_MIRROR, 0 }, // 3p (GP options, VS options, Battle)
+    { RACE_MENU_MIRROR, RACE_MENU_MIRROR, 0 }, // 4p (GP options, VS options, Battle)
 };
 
 // Modes to select in one-two-three-four mode selection
@@ -1274,6 +1274,33 @@ void splash_menu_act(struct Controller* controller, u16 controllerIdx) {
     }
 }
 
+static bool sRaceMenu200CC;
+
+void select_race_engine_class(s32 option) {
+    sRaceMenu200CC = option == RACE_MENU_200_CC;
+    gCCSelection = sRaceMenu200CC ? CC_150 : option == RACE_MENU_MIRROR ? CC_EXTRA : option;
+    set_mirror_mode(option == RACE_MENU_MIRROR);
+}
+
+bool race_uses_200cc(void) {
+    return sRaceMenu200CC && gCCSelection == CC_150 && !gDemoMode &&
+           (gModeSelection == GRAND_PRIX || gModeSelection == VERSUS);
+}
+
+s32 current_race_engine_menu_option(void) {
+    if (race_uses_200cc()) {
+        return RACE_MENU_200_CC;
+    }
+    return gCCSelection == CC_EXTRA ? RACE_MENU_MIRROR : gCCSelection;
+}
+
+f32 race_custom_cc(void) {
+    if (race_uses_200cc()) {
+        return 200.0f;
+    }
+    return CVarGetInteger("gEnableCustomCC", 0) == 1 ? CVarGetFloat("gCustomCC", 150.0f) : -1.0f;
+}
+
 void setup_game_mode_selected(void) {
     // For Grand Prix and Versus, this will be the CC mode selected. For Time Trials, it will
     // be whether 'Begin' or 'Data' is selected. Not used for Battle.
@@ -1281,22 +1308,17 @@ void setup_game_mode_selected(void) {
     // Determine which game mode was selected based on the number of players and the row selected on the main menu
     switch (gGameModePlayerSelection[gPlayerCount - 1][gGameModeMenuColumn[gPlayerCount - 1]]) {
         case GRAND_PRIX:
-            gCCSelection = subMenuMode;
-            gPlaceItemBoxes = 1;
-            set_mirror_mode((subMenuMode == CC_EXTRA) ? 1 : 0);
-            break;
         case VERSUS:
-            gCCSelection = subMenuMode;
+            select_race_engine_class(subMenuMode);
             gPlaceItemBoxes = 1;
-            set_mirror_mode((subMenuMode == CC_EXTRA) ? 1 : 0);
             break;
         case BATTLE:
+            sRaceMenu200CC = false;
             gPlaceItemBoxes = 1;
             set_mirror_mode(0);
             break;
         case TIME_TRIALS:
-            gCCSelection = CC_100;
-            set_mirror_mode(0);
+            select_race_engine_class(CC_100);
             gPlaceItemBoxes = 0;
 
             if ((subMenuMode && subMenuMode) && subMenuMode) {}
