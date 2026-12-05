@@ -1123,7 +1123,7 @@ void MoveCharacterCursor(int player, u16 input) {
 }
 
 bool HasCustomBotCount(int localMode) {
-    return (localMode == 0 || localMode == 1) && CVarGetInteger(CVAR_MULTIPLAYER_CUSTOM_BOTS, 0);
+    return (localMode == 0 || localMode == 1) && CVarGetInteger(CVAR_MULTIPLAYER_CUSTOM_BOTS, 1);
 }
 
 int RaceGridSize(int localMode, int humans, int automaticRacers) {
@@ -1132,7 +1132,7 @@ int RaceGridSize(int localMode, int humans, int automaticRacers) {
     const int capacity = MultiplayerOptions_SixteenEnabled() ? NUM_RACERS : NUM_PLAYERS;
     const int maxBots = std::max(0, capacity - humans);
     const int minBots = localMode == 0 ? std::max(0, 3 - humans) : 0;
-    return humans + std::clamp(CVarGetInteger(CVAR_MULTIPLAYER_BOT_COUNT, 7), minBots, maxBots);
+    return humans + std::clamp(CVarGetInteger(CVAR_MULTIPLAYER_BOT_COUNT, 20), minBots, maxBots);
 }
 
 int ExpandedRaceGridSize() {
