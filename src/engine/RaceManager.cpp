@@ -70,11 +70,12 @@ void RaceManager::Load() {
 }
 
 static float sNextGlobalAward = 0.0f;
+static float sNextGlobalUse = 0.0f;
 static float sNextBlueAward = 0.0f;
 static float sNextTrainAward = 0.0f;
 
 void RaceManager::PreInit() {
-    sNextGlobalAward = sNextBlueAward = sNextTrainAward = 0.0f;
+    sNextGlobalAward = sNextBlueAward = sNextTrainAward = sNextGlobalUse = 0.0f;
     // Ruleset options
     if (CVarGetInteger("gDisableItemboxes", false) == true) {
         gPlaceItemBoxes = false;
@@ -194,6 +195,15 @@ static uint32_t DistributionMode() {
         static_cast<uint32_t>(std::clamp(CVarGetInteger("gItemDistribution.Mode", 1), 0, 4));
 }
 
+extern "C" bool BonusDistribution_RegulationEnabled(void) {
+    return DistributionMode() != 0 && CVarGetInteger("gItemDistribution.Regulate", 1) != 0;
+}
+extern "C" bool BonusDistribution_GlobalUseReady(void) {
+    return !BonusDistribution_RegulationEnabled() || gCourseTimer >= sNextGlobalUse;
+}
+extern "C" void BonusDistribution_RecordGlobalUse(void) {
+    if (BonusDistribution_RegulationEnabled()) sNextGlobalUse = gCourseTimer + 12.0f;
+}
 extern "C" bool BonusDistribution_AwardCoolingDown(s32 item) {
     if (item == ITEM_THUNDERBOLT || item == ITEM_BONUS_THWOMP)
         return gCourseTimer < sNextGlobalAward;
@@ -222,7 +232,7 @@ static int16_t RollRaceItem(const RandomItemTable& table, uint32_t rank, bool sp
     if (mode == 2) position = (position + (rows - 1) * 0.5) * 0.5;
     uint32_t row = static_cast<uint32_t>(position);
     if (row + 1 < rows && random_u16() < (position - row) * 65536.0) ++row;
-    const bool regulate = CVarGetInteger("gItemDistribution.Regulate", 1) != 0;
+    const bool regulate = BonusDistribution_RegulationEnabled();
     auto item = table.Roll(row, false, specialItems, mode, regulate, count);
     if (regulate) {
         if (item == ITEM_THUNDERBOLT || item == ITEM_BONUS_THWOMP)

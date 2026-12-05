@@ -7109,10 +7109,9 @@ void cpu_decisions_branch_item(s32 playerId, s16* branch, s32 itemId) {
     if (itemId == ITEM_GREEN_SHELL_SCATTER || itemId == ITEM_GREEN_SHELL_BURST ||
         itemId == ITEM_KAMEHAMEHA || itemId == ITEM_BONUS_TRAIN ||
         itemId == ITEM_BONUS_THWOMP || itemId == ITEM_BONUS_BOMB) {
-        if (BonusCPU_Start(player, itemId)) {
-            cpu_ItemStrategy[playerId].timer = 0;
-            cpu_ItemStrategy[playerId].numItemUse += 1;
-        }
+        if (!BonusCPU_Start(player, itemId)) BonusCPU_Defer(playerId, itemId);
+        cpu_ItemStrategy[playerId].timer = 0;
+        cpu_ItemStrategy[playerId].numItemUse += 1;
         return;
     }
     switch (itemId) {
@@ -7224,7 +7223,8 @@ void cpu_use_item_strategy(s32 playerId) {
     if (player->type & PLAYER_CINEMATIC_MODE) {
         return;
     }
-    if (player->currentItemCopy == ITEM_KAMEHAMEHA || player->currentItemCopy == ITEM_GREEN_SHELL_BURST) return;
+    if (BonusCPU_HasDeferred(playerId) || player->currentItemCopy == ITEM_KAMEHAMEHA ||
+        player->currentItemCopy == ITEM_GREEN_SHELL_BURST) return;
 
     switch (cpuStrategy->branch) {
         case CPU_STRATEGY_WAIT_NEXT_ITEM:
@@ -7644,7 +7644,9 @@ void cpu_use_item_strategy(s32 playerId) {
             break;
 
         case CPU_STRATEGY_ITEM_THUNDERBOLT:
+            if (!BonusDistribution_GlobalUseReady()) break;
             use_thunder_item(player);
+            BonusDistribution_RecordGlobalUse();
             func_800CAC60(playerId);
             func_8009E5BC();
             cpuStrategy->branch = CPU_STRATEGY_END_THUNDERBOLT;
@@ -7728,6 +7730,7 @@ void cpu_use_item_strategy(s32 playerId) {
             break;
         case CPU_STRATEGY_ITEM_BLUE_SPINY_SHELL:
             cpuStrategy->actorIndex = use_blue_shell_item(player);
+            if (cpuStrategy->actorIndex < 0 && BonusDistribution_RegulationEnabled()) break;
             if (cpuStrategy->actorIndex >= 0) {
                 cpuStrategy->branch = CPU_STRATEGY_HOLD_BLUE_SPINY_SHELL;
                 cpuStrategy->timer = 0;
@@ -7750,6 +7753,7 @@ void cpu_use_item_strategy(s32 playerId) {
             break;
         case CPU_STRATEGY_THROW_BLUE_SPINY_SHELL:
             clear_expired_strategies(cpuStrategy);
+            if (cpuStrategy->branch == CPU_STRATEGY_WAIT_NEXT_ITEM) break;
             actor = GET_ACTOR(cpuStrategy->actorIndex);
             if ((((!(SHELL_ACTOR(actor)->flags & 0x8000)) || (SHELL_ACTOR(actor)->type != ACTOR_BLUE_SPINY_SHELL)) ||
                  (SHELL_ACTOR(actor)->state != HELD_SHELL)) ||

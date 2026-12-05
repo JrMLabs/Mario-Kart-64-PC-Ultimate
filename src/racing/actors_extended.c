@@ -609,7 +609,18 @@ s32 use_red_shell_item(Player* player) {
 
 // Interestingly blue shells start their life as a red shell,
 // and then just change the type from red to blue shell
+static bool blue_shell_limit_reached(void) {
+    s32 active = 0;
+    for (s32 i = gNumPermanentActors; i < ACTOR_LIST_SIZE; ++i) {
+        const struct Actor* actor = GET_ACTOR(i);
+        if (actor && (actor->flags & 0x8000) && actor->type == ACTOR_BLUE_SPINY_SHELL && ++active >= 2)
+            return true;
+    }
+    return false;
+}
+
 s32 use_blue_shell_item(Player* player) {
+    if (BonusDistribution_RegulationEnabled() && blue_shell_limit_reached()) return -1;
     // GET_ACTOR(use_red_shell_item(player))->type = ACTOR_BLUE_SPINY_SHELL;    // Original code was just this line, without return statement! So I commented out.
 
     // Fix the CPU strategy not properly releasing the blue shell. This function originally doesnt have a return value, so it returns UB.
@@ -847,6 +858,7 @@ typedef struct {
     s16 coneDegrees;
 } GreenShellBurst;
 static GreenShellBurst sGreenShellBursts[NUM_RACERS];
+static u8 sCPUDeferredBonus[NUM_RACERS];
 
 // Same native hit physics, with an independent adjustable beam strength.
 static void bonus_scaled_impact(Player* target, s8 playerId, f32 fx, f32 fz, f32 power) {
@@ -871,6 +883,7 @@ void SpecialShell_Reset(void) {
     bonus_bombs_reset();
     KameAudio_StopAll();
     memset(sKame, 0, sizeof(sKame));
+    memset(sCPUDeferredBonus, 0, sizeof(sCPUDeferredBonus));
     for (s32 i = 0; i < BONUS_TRAIN_MAX_ACTIVE; ++i)
         if (sBonusTrain[i].active) bonus_train_stop_audio(&sBonusTrain[i]);
     memset(sBonusTrain, 0, sizeof(sBonusTrain));
@@ -1002,17 +1015,16 @@ bool BonusDistribution_Blocked(s32 item) {
         for (s32 i = 0; i < NUM_RACERS; ++i)
             if (sBonusThwomps[i].active) return true;
     }
-    if (item == ITEM_BLUE_SPINY_SHELL) {
-        s32 active = 0;
-        for (s32 i = gNumPermanentActors; i < ACTOR_LIST_SIZE; ++i) {
-            const struct Actor* actor = GET_ACTOR(i);
-            if (actor && (actor->flags & 0x8000) && actor->type == ACTOR_BLUE_SPINY_SHELL && ++active >= 2)
-                return true;
-        }
-    }
+    if (item == ITEM_BLUE_SPINY_SHELL) return blue_shell_limit_reached();
     return false;
 }
 
+void BonusCPU_Defer(s32 playerId, s32 item) {
+    if (playerId >= 0 && playerId < NUM_RACERS) sCPUDeferredBonus[playerId] = item;
+}
+bool BonusCPU_HasDeferred(s32 playerId) {
+    return playerId >= 0 && playerId < NUM_RACERS && sCPUDeferredBonus[playerId] != ITEM_NONE;
+}
 bool BonusCPU_Start(Player* player, s32 item) {
     const s32 id = player - gPlayerOne;
     if (id < 0 || id >= NUM_RACERS || (player->type & PLAYER_HUMAN) ||
@@ -1116,7 +1128,9 @@ void player_use_item(Player* player) {
             player->triggers |= STAR_TRIGGER;
             break;
         case ITEM_THUNDERBOLT:
+            if (!BonusDistribution_GlobalUseReady()) return;
             use_thunder_item(player);
+            BonusDistribution_RecordGlobalUse();
             break;
         case ITEM_FAKE_ITEM_BOX:
             use_fake_itembox_item(player);
@@ -1165,8 +1179,13 @@ void check_player_use_item(void) {
     for (s32 id = 0; id < MIN(NUM_RACERS, LocalMP_RacerCount()); ++id) {
         Player* cpu = &gPlayers[id];
         if (cpu->type & PLAYER_HUMAN) continue;
+        if (!(cpu->type & PLAYER_EXISTS) || (cpu->type & PLAYER_CINEMATIC_MODE) || !ItemRules_Active()) {
+            sCPUDeferredBonus[id] = ITEM_NONE;
+        }
         if (update_kamehameha(cpu)) continue;
-        update_green_shell_burst(cpu);
+        if (update_green_shell_burst(cpu)) continue;
+        if (sCPUDeferredBonus[id] && BonusCPU_Start(cpu, sCPUDeferredBonus[id]))
+            sCPUDeferredBonus[id] = ITEM_NONE;
     }
     for (player = &gPlayers[0], loopController = &gControllers[0], target = &gControllers[humanCount]; loopController != target;
          player++, loopController++) {
