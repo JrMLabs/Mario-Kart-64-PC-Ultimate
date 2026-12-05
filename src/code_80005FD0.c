@@ -1,3 +1,4 @@
+#include "effects.h"
 #include "port/LocalMultiplayer.h"
 #include <libultraship.h>
 #include <macros.h>
