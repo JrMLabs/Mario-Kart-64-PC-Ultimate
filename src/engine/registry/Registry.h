@@ -14,7 +14,7 @@ struct TrackInfo {
     std::string DebugName;
     std::string Length;
     const char* MinimapTexture;
-    // std::string PreviewTexture;
+    std::string PreviewTexture;
 };
 
 struct ActorInfo {
