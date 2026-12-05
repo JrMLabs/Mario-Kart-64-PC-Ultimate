@@ -116,6 +116,7 @@ void func_80007D04(s32, Player*);
 void func_80007FA4(s32, Player*, f32);
 
 s32 CpuDifficulty_Percent(void);
+f32 CpuDifficulty_SpeedFactor(const Player* player);
 void regulate_cpu_speed(s32, f32, Player*);
 bool func_800088D8(s32, s16, s16);
 void set_current_path(s32);
