@@ -20,6 +20,7 @@ extern "C" {
 #include <atomic>
 #include <imgui.h>
 #include <nlohmann/json.hpp>
+#include <random>
 #include <spdlog/spdlog.h>
 #include <string>
 #include <string_view>
@@ -40,6 +41,7 @@ constexpr std::array<const char*, 8> baseLabels = {
 constexpr std::array<int, 8> baseOrder = { 0, 1, 6, 3, 2, 4, 5, 7 };
 constexpr size_t nativePlayers = 4;
 constexpr size_t kartFrameSize = 64 * 64;
+constexpr size_t voiceClipCount = 16;
 
 struct Racer {
     int base;
@@ -47,6 +49,8 @@ struct Racer {
     std::string prefix;
     std::string portrait;
     std::shared_ptr<Ship::IResource> voiceBank;
+    std::array<Instrument*, voiceClipCount> voices{};
+    int fallbackBase = 0;
     std::unordered_map<std::string, std::shared_ptr<Fast::Texture>> kartTextures;
 };
 
@@ -114,7 +118,34 @@ void LoadManifest(const std::shared_ptr<Ship::Archive>& archive) {
         // A number of standalone packs reuse the Pokémon manifest's labels.
         const std::string label = mod == "deluxe" || mod == "dragonball" || mod == "pokemon" ||
                                   mod == "dio" || mod == "jotaro" ? name : mod + " " + std::to_string(base + 1);
-        racers.push_back({ static_cast<int>(base), label, prefix, prefix + baseName + "/portrait", bank, {} });
+        racers.push_back({ static_cast<int>(base), label, prefix, prefix + baseName + "/portrait", bank, {}, 0, {} });
+    }
+}
+
+void AssignVoices() {
+    // Resolve every character's own 16 voice slots once, while the bank is
+    // owned by its Racer. Missing clips use the same randomly assigned stock
+    // character for the entire session, never an arbitrary sound effect.
+    std::mt19937 rng(std::random_device{}());
+    std::uniform_int_distribution<int> pick(0, static_cast<int>(baseNames.size()) - 1);
+    for (auto& racer : racers) {
+        racer.voices.fill(nullptr);
+        const auto* bank = racer.voiceBank
+            ? static_cast<const CtlEntry*>(racer.voiceBank->GetRawPointer()) : nullptr;
+        size_t valid = 0;
+        if (bank && bank->instruments) {
+            const size_t start = bank->numInstruments <= voiceClipCount ? 0 : racer.base * voiceClipCount;
+            for (size_t clip = 0; clip < voiceClipCount && start + clip < bank->numInstruments; ++clip) {
+                auto* voice = bank->instruments[start + clip];
+                if (voice && voice->envelope && voice->normalNotesSound.sample) {
+                    racer.voices[clip] = voice;
+                    ++valid;
+                }
+            }
+        }
+        racer.fallbackBase = pick(rng);
+        SPDLOG_INFO("Racer voice: {} ({}) - {}/{} custom slots, missing slots use {}", racer.name,
+                    racer.prefix, valid, voiceClipCount, baseLabels[racer.fallbackBase]);
     }
 }
 
@@ -177,6 +208,7 @@ void ExtraRacers::Load() {
     if (archives) {
         for (const auto& archive : *archives) LoadManifest(archive);
     }
+    AssignVoices();
 }
 
 void ExtraRacers::DrawCharacterSelect(bool visible) {
@@ -298,26 +330,23 @@ static const Racer* VoiceRacer(int player) {
 }
 
 extern "C" bool ExtraRacers_HasVoice(int player) {
-    const auto* racer = VoiceRacer(player);
-    return racer && racer->voiceBank;
+    // Even a character without a voice pack has a stock fallback.
+    return VoiceRacer(player) != nullptr;
 }
 
-extern "C" void ExtraRacers_SetVoiceChannel(int channel, int player, int soundId) {
-    if (channel < 0 || channel >= CHANNELS_MAX) return;
+extern "C" int ExtraRacers_SetVoiceChannel(int channel, int player, int soundId) {
+    if (channel < 0 || channel >= CHANNELS_MAX) return soundId;
     Instrument* instrument = nullptr;
     const auto* racer = VoiceRacer(player);
-    if (racer && racer->voiceBank) {
-        const auto* bank = static_cast<CtlEntry*>(racer->voiceBank->GetRawPointer());
-        if (bank && bank->instruments) {
-            // Standalone characters provide only the 16 sounds for their own slot.
-            const auto index = bank->numInstruments <= 16 ? soundId & 0x0F : soundId & 0x7F;
-            if (index < bank->numInstruments) {
-                auto* voice = bank->instruments[index];
-                if (voice && voice->envelope && voice->normalNotesSound.sample) instrument = voice;
-            }
-        }
+    // A listener can play another racer's finish cue. Never substitute its
+    // custom instrument unless the requested original character slot agrees.
+    if (racer && soundId >= 0 && soundId < 0x80 && (soundId >> 4) == racer->base) {
+        const int clip = soundId & 0x0F;
+        instrument = racer->voices[clip];
+        if (!instrument) soundId = racer->fallbackBase * 16 + clip;
     }
     voiceChannels[channel].store(instrument, std::memory_order_release);
+    return soundId;
 }
 
 extern "C" Instrument* ExtraRacers_VoiceInstrument(const SequenceChannel* channel) {
