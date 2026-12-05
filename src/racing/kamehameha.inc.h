@@ -153,7 +153,8 @@ static void kame_apply_beam(KameState* state, Player* player, s32 id) {
         if (kame_wall_blocked(&side, center, target->pos)) continue;
         state->inContact[i] = true;
         if (!wasInContact) {
-            bonus_train_style_impact(target, (s8)i, forward[0], forward[2]);
+            bonus_scaled_impact(target, (s8)i, forward[0], forward[2],
+                                bonus_option(BONUS_CFG_KAME_IMPACT) / 100.0f);
         }
     }
 }
