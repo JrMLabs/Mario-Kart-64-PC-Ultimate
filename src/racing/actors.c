@@ -28,6 +28,7 @@
 #include "math_util_2.h"
 #include <assets/textures/common_data.h>
 #include "effects.h"
+#include "bonus_customization.h"
 #include "collision.h"
 #include "audio/external.h"
 #include <assets/models/common_data.h>
@@ -282,9 +283,10 @@ void actor_init(struct Actor* actor, Vec3f startingPos, Vec3s startingRot, Vec3f
             break;
         case ACTOR_FAKE_ITEM_BOX:
             actor->flags = actor->flags | 0x4000 | 0x1000;
-            actor->unk_08 = 0.35f;
-            actor->boundingBoxSize = 1.925f;
-            check_bounding_collision(&actor->unk30, 1.925f, actor->pos[0], actor->pos[1], actor->pos[2]);
+            ((struct FakeItemBox*)actor)->unk_16 = 0;
+            actor->unk_08 = 0.35f * ItemPower_BonusOption(BONUS_CFG_FAKE_SIZE) / 100.0f;
+            actor->boundingBoxSize = actor->unk_08 * 5.5f;
+            check_bounding_collision(&actor->unk30, actor->boundingBoxSize, actor->pos[0], actor->pos[1], actor->pos[2]);
             break;
         case ACTOR_HOT_AIR_BALLOON_ITEM_BOX:
             actor->flags |= 0x4000;
@@ -2220,7 +2222,7 @@ void evaluate_collision_between_player_actor(Player* player, struct Actor* actor
                 (query_collision_player_vs_actor_item(player, actor) != COLLISION)) {
                 break;
             }
-            player->triggers |= VERTICAL_TUMBLE_TRIGGER;
+            ItemPower_QueueFakeBoxImpact(player);
             owner = &gPlayers[temp_v1];
             if (owner->type & PLAYER_HUMAN) {
                 if (actor->flags & 0xF) {
@@ -2379,6 +2381,7 @@ void func_802A1064(struct FakeItemBox* fake_item_box) {
             fake_item_box->state = 1;
             fake_item_box->targetY = func_802ABEAC(&fake_item_box->unk30, fake_item_box->pos) + 8.66f;
             fake_item_box->someTimer = 100;
+            fake_item_box->unk_16 = 0;
         }
     }
 }
