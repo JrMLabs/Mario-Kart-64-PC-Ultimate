@@ -1118,7 +1118,9 @@ f32 CpuDifficulty_SpeedFactor(const Player* player) {
         (gModeSelection != GRAND_PRIX && gModeSelection != VERSUS) ||
         !(player->type & PLAYER_CPU) ||
         (player->type & (PLAYER_HUMAN | PLAYER_CINEMATIC_MODE))) return 1.0f;
-    return CpuDifficulty_Percent() / 100.0f;
+    // Difficulty is not a literal speed multiplier: 150% = +5% speed,
+    // 200% = +10%, 500% = +40%. Keep the original value at 100%.
+    return 1.0f + (CpuDifficulty_Percent() - 100) / 1000.0f;
 }
 
 // Optional racing AI profile, independent of the difficulty slider.
