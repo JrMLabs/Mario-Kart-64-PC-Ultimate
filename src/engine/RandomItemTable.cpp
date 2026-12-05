@@ -1,11 +1,13 @@
 #include "RandomItemTable.h"
 #include "defines.h"
 #include "port/Game.h"
+#include <algorithm>
 
 extern "C" {
 #include "racing/math_util.h"
 #include "main.h"
 #include "update_objects.h"
+#include "racing/actors_extended.h"
 }
 
 RandomItemTable::RandomItemTable() {
@@ -40,7 +42,7 @@ bool RandomItemTable::Add(const std::string& resourceName, uint32_t rank, uint32
     return true;
 }
 
-uint8_t RandomItemTable::Roll(uint32_t rank, bool excludeLightning, bool specialItems) const {
+uint8_t RandomItemTable::Roll(uint32_t rank, bool excludeLightning, bool specialItems, uint32_t mode, bool regulate, uint32_t racerCount) const {
     if (rank >= mTable.size()) {
         printf("[ItemTables] [Roll] Invalid rank input %d. Giving player a none item\n", rank);
         return ITEM_NONE;
@@ -100,6 +102,29 @@ uint8_t RandomItemTable::Roll(uint32_t rank, bool excludeLightning, bool special
         }
         if (thunderWeight && !present)
             itemList.push_back(ItemEntry{(uint32_t)ITEM_BONUS_THWOMP, thunderWeight, 0.0f});
+    }
+    // Chaos makes every registered native bonus equiprobable, regardless of rank.
+    // Keep the battle restrictions and the custom-item ruleset intact.
+    if (mode == 3 && gModeSelection != BATTLE) {
+        itemList.clear();
+        for (uint32_t id = ITEM_BANANA; id < ITEM_MAX; ++id) {
+            if (!specialItems && (id == ITEM_GREEN_SHELL_SCATTER || id == ITEM_GREEN_SHELL_BURST ||
+                id == ITEM_GIANT_BANANA || id == ITEM_GIANT_GREEN_SHELL || id == ITEM_KAMEHAMEHA ||
+                id == ITEM_BONUS_TRAIN || id == ITEM_BONUS_THWOMP || id == ITEM_BONUS_BOMB)) continue;
+            itemList.push_back(ItemEntry{id, 100, 0.0f});
+        }
+    }
+    // Normalize after applying the user's weight multipliers and the population
+    // adjustment. Scale ordinary weights first to keep small chances nonzero.
+    for (auto& entry : itemList) {
+        if (mode != 0) entry.Weight *= 100;
+        if (mode == 4) {
+            const std::string key = "gItemWeight." + std::to_string(entry.Id);
+            entry.Weight = entry.Weight * std::clamp(CVarGetInteger(key.c_str(), 100), 0, 300) / 100;
+        }
+        if (regulate && (entry.Id == ITEM_THUNDERBOLT || entry.Id == ITEM_BONUS_THWOMP))
+            entry.Weight = entry.Weight * 8 / std::max<uint32_t>(8, racerCount);
+        if (regulate && BonusDistribution_Blocked(entry.Id)) entry.Weight = 0;
     }
     if (itemList.empty()) {
         printf("[ItemTables] [Roll] itemList empty. Giving player a none item\n");

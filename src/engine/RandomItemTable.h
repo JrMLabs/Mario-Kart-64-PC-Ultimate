@@ -15,7 +15,8 @@ class RandomItemTable {
 public:
     RandomItemTable();
     bool Add(const std::string& resourceName, uint32_t rank, uint32_t weight, float distance);
-    uint8_t Roll(uint32_t rank, bool excludeLightning = false, bool specialItems = false) const;
+    uint8_t Roll(uint32_t rank, bool excludeLightning = false, bool specialItems = false, uint32_t mode = 0, bool regulate = false, uint32_t racerCount = 8) const;
+    uint32_t RankCount() const { return static_cast<uint32_t>(mTable.size()); }
     void Blacklist(const std::string& resourceName);
     bool IsBlacklisted(uint32_t id) const;
     void ClearBlacklist();

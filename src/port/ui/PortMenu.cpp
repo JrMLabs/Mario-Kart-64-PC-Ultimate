@@ -904,6 +904,72 @@ void PortMenu::AddEnhancements() {
                 .Tooltip("Unchecked items cannot be drawn or selected with L. Items already in an inventory can finish normally."));
     }
 
+    path = { "Enhancements", "Bonus distribution", SECTION_COLUMN_1 };
+    AddSidebarEntry("Enhancements", "Bonus distribution", 2);
+    AddWidget(path, "Bonus distribution", WIDGET_CUSTOM)
+        .CustomFunction([](WidgetInfo&) {
+            const char* modes[] = {"Classic distribution", "Progressive distribution",
+                "Balanced distribution", "Chaotic distribution", "Custom distribution"};
+            int mode = std::clamp(CVarGetInteger("gItemDistribution.Mode", 1), 0, 4);
+            bool changed = false;
+            ImGui::TextUnformatted(MenuLanguage::Tr("Distribution mode"));
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ImGui::BeginCombo("##distribution", MenuLanguage::Tr(modes[mode]))) {
+                for (int i = 0; i < 5; ++i) {
+                    if (ImGui::Selectable(MenuLanguage::Tr(modes[i]), mode == i)) {
+                        mode = i;
+                        CVarSetInteger("gItemDistribution.Mode", mode);
+                        changed = true;
+                    }
+                    if (mode == i) ImGui::SetItemDefaultFocus();
+                }
+                ImGui::EndCombo();
+            }
+            if (mode != 0) {
+                bool regulate = CVarGetInteger("gItemDistribution.Regulate", 1) != 0;
+                if (ImGui::Checkbox(MenuLanguage::Tr("Regulate powerful bonuses"), &regulate)) {
+                    CVarSetInteger("gItemDistribution.Regulate", regulate);
+                    changed = true;
+                }
+            }
+            if (mode == 4) {
+                ImGui::TextWrapped("%s", MenuLanguage::Tr("Relative bonus weights (0 = disabled; 100 = normal)"));
+                const std::pair<int, const char*> weights[] = {
+                    {ITEM_BANANA, "Banana"}, {ITEM_BANANA_BUNCH, "Banana bunch"},
+                    {ITEM_GIANT_BANANA, "Giant banana"}, {ITEM_GIANT_GREEN_SHELL, "Giant green shell"},
+                    {ITEM_KAMEHAMEHA, "Kamehameha"}, {ITEM_BONUS_TRAIN, "Freight train"},
+                    {ITEM_BONUS_THWOMP, "Thwomp"}, {ITEM_BONUS_BOMB, "Bob-omb"},
+                    {ITEM_GREEN_SHELL, "Green shell"}, {ITEM_TRIPLE_GREEN_SHELL, "Five green shells"},
+                    {ITEM_GREEN_SHELL_SCATTER, "Green shell scatter (10)"}, {ITEM_GREEN_SHELL_BURST, "Green shell burst (10)"},
+                    {ITEM_RED_SHELL, "Red shell"}, {ITEM_TRIPLE_RED_SHELL, "Five red shells"},
+                    {ITEM_BLUE_SPINY_SHELL, "Blue shell"}, {ITEM_THUNDERBOLT, "Lightning"},
+                    {ITEM_FAKE_ITEM_BOX, "Fake item box"}, {ITEM_STAR, "Star"}, {ITEM_BOO, "Boo"},
+                    {ITEM_MUSHROOM, "Mushroom"}, {ITEM_DOUBLE_MUSHROOM, "Double mushrooms"},
+                    {ITEM_TRIPLE_MUSHROOM, "Triple mushrooms"}, {ITEM_SUPER_MUSHROOM, "Golden mushroom"}
+                };
+                for (const auto& entry : weights) {
+                    const std::string key = "gItemWeight." + std::to_string(entry.first);
+                    int weight = std::clamp(CVarGetInteger(key.c_str(), 100), 0, 300);
+                    ImGui::PushID(entry.first);
+                    ImGui::TextUnformatted(MenuLanguage::Tr(entry.second));
+                    ImGui::SetNextItemWidth(-1.0f);
+                    if (ImGui::SliderInt("##weight", &weight, 0, 300, "%d%%")) {
+                        CVarSetInteger(key.c_str(), weight);
+                        changed = true;
+                    }
+                    ImGui::PopID();
+                }
+                if (ImGui::Button(MenuLanguage::Tr("Reset bonus weights"))) {
+                    for (const auto& entry : weights) {
+                        const std::string key = "gItemWeight." + std::to_string(entry.first);
+                        CVarSetInteger(key.c_str(), 100);
+                    }
+                    changed = true;
+                }
+            }
+            if (changed) Ship::Context::GetRawInstance()->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+        });
+
     path = { "Enhancements", "Cheats", SECTION_COLUMN_1 };
     AddSidebarEntry("Enhancements", "Cheats", 3);
     AddWidget(path, "Skip to Grand Prix finale", WIDGET_BUTTON)

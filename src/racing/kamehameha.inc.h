@@ -30,7 +30,7 @@ typedef struct {
     f32 height[KAME_STEPS + 1];
     bool inContact[NUM_RACERS]; // rearm when a racer leaves the beam
 } KameState;
-static KameState sKame[MAX_HUMAN_PLAYERS];
+static KameState sKame[NUM_RACERS];
 
 static s16 kame_audio(s32 playerId, bool firing) {
     if (KameAudio_Play(playerId, firing))
@@ -51,7 +51,7 @@ static void kame_pose(KameState* state, Player* player) {
 
 static void start_kamehameha(Player* player) {
     s32 id = player - gPlayerOne;
-    if (id < 0 || id >= MAX_HUMAN_PLAYERS || !ItemRules_Active() || sKame[id].phase) return;
+    if (id < 0 || id >= NUM_RACERS || !ItemRules_Active() || sKame[id].phase) return;
     KameState* state = &sKame[id];
     memset(state, 0, sizeof(*state));
     state->phase = 1;
@@ -161,13 +161,14 @@ static void kame_apply_beam(KameState* state, Player* player, s32 id) {
 
 static bool update_kamehameha(Player* player) {
     const s32 id = player - gPlayerOne;
-    if (id < 0 || id >= MAX_HUMAN_PLAYERS) return false;
+    if (id < 0 || id >= NUM_RACERS) return false;
     KameState* state = &sKame[id];
     if (!state->phase) return false;
     if (!ItemRules_Active() || player->currentItemCopy != ITEM_KAMEHAMEHA ||
-        !(player->type & PLAYER_HUMAN) || prevent_item_use(player)) {
+        !(player->type & PLAYER_EXISTS) || (player->type & PLAYER_CINEMATIC_MODE) || prevent_item_use(player)) {
         KameAudio_Stop(id);
         memset(state, 0, sizeof(*state));
+        if (!(player->type & PLAYER_HUMAN)) player->currentItemCopy = ITEM_NONE;
         return false;
     }
     kame_pose(state, player); // update both the origin and aim every tick
@@ -180,7 +181,8 @@ static bool update_kamehameha(Player* player) {
     if (--state->ticks <= 0) {
         KameAudio_Stop(id);
         memset(state, 0, sizeof(*state));
-        ItemUse_Consume(id);
+        if (player->type & PLAYER_HUMAN) ItemUse_Consume(id);
+        else player->currentItemCopy = ITEM_NONE;
     }
     return true;
 }
@@ -221,7 +223,7 @@ static bool kame_render_piece(Vec3f origin, s16 yaw, s16 pitch, f32 radiusScale,
 
 void Kamehameha_Render(void) {
     if (!ItemRules_Active()) return;
-    for (s32 i = 0; i < MAX_HUMAN_PLAYERS; ++i) {
+    for (s32 i = 0; i < NUM_RACERS; ++i) {
         KameState* state = &sKame[i];
         if (!state->phase || (state->phase == 2 && state->reach <= 0.0f)) continue;
         kame_render_setup();

@@ -32,6 +32,9 @@ void use_thunder_item(Player*);
 void player_use_item(Player*);
 void check_player_use_item(void);
 void SpecialShell_Reset(void);
+bool BonusDistribution_AwardCoolingDown(s32 item);
+bool BonusDistribution_Blocked(s32 item);
+bool BonusCPU_Start(Player* player, s32 item);
 void Kamehameha_Render(void);
 void BonusTrain_Render(Camera* camera);
 #define BONUS_TRAIN_MAX_ACTIVE 10

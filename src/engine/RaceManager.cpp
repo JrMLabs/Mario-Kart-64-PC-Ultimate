@@ -1,5 +1,6 @@
 #include "port/LocalMultiplayer.h"
 #include "RaceManager.h"
+#include <algorithm>
 
 #include "AllActors.h"
 #include "World.h"
@@ -12,6 +13,8 @@ extern "C" {
 #include "racing/render_courses.h"
 #include "racing/math_util.h"
 #include "racing/actors.h"
+#include "racing/actors_extended.h"
+#include "main.h"
 #include "effects.h"
 }
 
@@ -66,7 +69,12 @@ void RaceManager::Load() {
     }
 }
 
+static float sNextGlobalAward = 0.0f;
+static float sNextBlueAward = 0.0f;
+static float sNextTrainAward = 0.0f;
+
 void RaceManager::PreInit() {
+    sNextGlobalAward = sNextBlueAward = sNextTrainAward = 0.0f;
     // Ruleset options
     if (CVarGetInteger("gDisableItemboxes", false) == true) {
         gPlaceItemBoxes = false;
@@ -181,39 +189,58 @@ void RaceManager::SetItemTables() {
     printf("[RaceManager] Selected cpu item probability table %s\n", cpuTableName.value_or("none").c_str());
 }
 
+static uint32_t DistributionMode() {
+    return gModeSelection == BATTLE ? 0u :
+        static_cast<uint32_t>(std::clamp(CVarGetInteger("gItemDistribution.Mode", 1), 0, 4));
+}
+
+extern "C" bool BonusDistribution_AwardCoolingDown(s32 item) {
+    if (item == ITEM_THUNDERBOLT || item == ITEM_BONUS_THWOMP)
+        return gCourseTimer < sNextGlobalAward;
+    if (item == ITEM_BLUE_SPINY_SHELL) return gCourseTimer < sNextBlueAward;
+    if (item == ITEM_BONUS_TRAIN) return gCourseTimer < sNextTrainAward;
+    return false;
+}
+
 static int16_t RollRaceItem(const RandomItemTable& table, uint32_t rank, bool specialItems = false) {
-    const auto item = table.Roll(rank, false, specialItems);
-    // Keep one quarter of Lightning awards in sixteen-player mode, half of
-    // the previous reduced chance. Redistribute rejected draws among other
-    // eligible items without allowing that replacement roll to pick Lightning.
-    if (MultiplayerOptions_SixteenEnabled() && (item == ITEM_THUNDERBOLT || item == ITEM_BONUS_THWOMP) && random_u16() < 0xC000)
-        return table.Roll(rank, true, specialItems);
+    const uint32_t mode = DistributionMode();
+    const uint32_t count = std::max(1, LocalMP_RacerCount());
+    const uint32_t rows = table.RankCount();
+    if (rows == 0) return ITEM_NONE;
+    rank = std::min(rank, count - 1);
+    if (mode == 0) {
+        if (LocalMP_IsActive() && count > NUM_PLAYERS)
+            rank = std::min<uint32_t>(NUM_PLAYERS - 1, rank * NUM_PLAYERS / count);
+        const auto item = table.Roll(rank, false, specialItems);
+        if (MultiplayerOptions_SixteenEnabled() && (item == ITEM_THUNDERBOLT || item == ITEM_BONUS_THWOMP) && random_u16() < 0xC000)
+            return table.Roll(rank, true, specialItems);
+        return item;
+    }
+    // Sample the two adjacent normalized distributions. This is equivalent
+    // to linear interpolation of probabilities, including after filtering.
+    double position = count > 1 ? double(rank) * (rows - 1) / (count - 1) : 0.0;
+    if (mode == 2) position = (position + (rows - 1) * 0.5) * 0.5;
+    uint32_t row = static_cast<uint32_t>(position);
+    if (row + 1 < rows && random_u16() < (position - row) * 65536.0) ++row;
+    const bool regulate = CVarGetInteger("gItemDistribution.Regulate", 1) != 0;
+    auto item = table.Roll(row, false, specialItems, mode, regulate, count);
+    if (regulate) {
+        if (item == ITEM_THUNDERBOLT || item == ITEM_BONUS_THWOMP)
+            sNextGlobalAward = gCourseTimer + 12.0f;
+        else if (item == ITEM_BLUE_SPINY_SHELL) sNextBlueAward = gCourseTimer + 3.0f;
+        else if (item == ITEM_BONUS_TRAIN) sNextTrainAward = gCourseTimer + 3.0f;
+    }
     return item;
 }
 
 extern "C" int16_t RaceManager_GetRandomHumanItem(uint32_t rank) {
-    auto& raceManager = GetWorld()->GetRaceManager();
-
-    auto* table = raceManager.GetHumanItemTable();
-    if (nullptr == table) {
-        printf("[RaceManager_GetRandomHumanItem] Item table nullptr, giving player a none item\n");
-        return ITEM_NONE;
-    }
-
-    if (LocalMP_IsActive() && LocalMP_RacerCount() > NUM_PLAYERS)
-        rank = std::min<uint32_t>(NUM_PLAYERS - 1, rank * NUM_PLAYERS / LocalMP_RacerCount());
-    return RollRaceItem(*table, rank, ItemRules_Active());
+    auto* table = GetWorld()->GetRaceManager().GetHumanItemTable();
+    return table ? RollRaceItem(*table, rank, ItemRules_Active()) : ITEM_NONE;
 }
 
 extern "C" int16_t RaceManager_GetRandomCPUItem(uint32_t rank) {
     auto& raceManager = GetWorld()->GetRaceManager();
-    auto* table = raceManager.GetCPUItemTable();
-    if (nullptr == table) {
-        printf("[RaceManager_GetRandomCPUItem] Item table nullptr, giving player a none item\n");
-        return ITEM_NONE;
-    }
-
-    if (LocalMP_IsActive() && LocalMP_RacerCount() > NUM_PLAYERS)
-        rank = std::min<uint32_t>(NUM_PLAYERS - 1, rank * NUM_PLAYERS / LocalMP_RacerCount());
-    return RollRaceItem(*table, rank);
+    const bool shared = DistributionMode() != 0;
+    auto* table = shared ? raceManager.GetHumanItemTable() : raceManager.GetCPUItemTable();
+    return table ? RollRaceItem(*table, rank, shared && ItemRules_Active()) : ITEM_NONE;
 }
