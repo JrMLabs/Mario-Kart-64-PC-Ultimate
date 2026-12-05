@@ -878,6 +878,8 @@ extern "C" uint32_t OTRGetGameViewportHeight() {
     return GetInterpreter()->mGameWindowViewport.height;
 }
 
+extern "C" const char* BonusBomb_BodyTexture(int frame);
+
 // Compose HD item icons from the installed Reloaded pack. Nothing is written
 // to the user's archives; the ordinary indexed artwork remains the fallback.
 #include <assets/textures/common_data.h>
@@ -1001,15 +1003,15 @@ struct HDCanvas {
             }
     }
     void bomb() {
-        ellipse(13,25,5,3,0xC48A2AFF);ellipse(27,25,5,3,0xC48A2AFF);
-        ellipse(13,24,4,2,0xF5C45AFF);ellipse(27,24,4,2,0xF5C45AFF);
-        ellipse(20,16,11,10,0x151A28FF);
-        ellipse(19,14,9,8,0x263348FF);
-        ellipse(15,10,3.8f,2.4f,0x60768CA0);
-        ellipse(18,16,1.8f,3.4f,0xF8FFFFFF);
-        ellipse(24,16,1.8f,3.4f,0xF8FFFFFF);
-        rect(17,5,6,3,0xC3CBD4FF);rect(20,3,2,3,0xB18B43FF);
-        ellipse(23,4,2.5f,1.5f,0xFFCC55FF);
+        ellipse(20,17,11,11,0x151A28FF);
+        ellipse(19,15,9,9,0x263348FF);
+        ellipse(15,11,3.8f,2.4f,0x60768CA0);
+        ellipse(14.5f,20,1.8f,2.0f,0x647182FF);
+        ellipse(14.5f,19.5f,1.3f,1.5f,0x080B12FF);
+        ellipse(25.5f,20,1.8f,2.0f,0x647182FF);
+        ellipse(25.5f,19.5f,1.3f,1.5f,0x080B12FF);
+        rect(15,6,10,3,0xC3CBD4FF);
+        rect(19,4,2,3,0xB18B43FF);
     }
     void arrow(int x,int y,int dx,int dy) {
         for(int k=0;k<4;++k) rect(x+k*dx,y+k*dy,1,1,0xFFFFFFFF);
@@ -1046,7 +1048,7 @@ void prepareHDItems() {
     const HDArt green=cropHDItem(loadHDItem(common_texture_item_window_green_shell),blank);
     const HDArt red=cropHDItem(loadHDItem(common_texture_item_window_red_shell),blank);
     const HDArt banana=cropHDItem(loadHDItem(common_texture_item_window_banana),blank);
-    const HDArt bomb=cropHDSprite(loadHDItem(common_texture_bomb_1,64,64));
+    const HDArt bomb=cropHDSprite(loadHDItem(BonusBomb_BodyTexture(0),64,64));
     for(int slot=0;slot<HDItemCount;++slot) {
         const auto& art=slot==1?red:slot==4?banana:slot==6?bomb:green;
         if(slot!=6 && (!art.w || !art.h)) continue;
@@ -1072,6 +1074,9 @@ void prepareHDItems() {
         } else if(slot==6) {
             if(art.w && art.h) c.stamp(art,7,3,26,26);
             else c.bomb();
+            // Show a lit fuse in the HUD as well (the original spark is animated in-world).
+            c.ellipse(20,4.5f,2.1f,1.4f,0xFF7C22FF);
+            c.ellipse(20,4.3f,1.1f,.8f,0xFFFFB8FF);
         } else {
             c.stamp(art,3,3,34,26);c.special();
         }
@@ -1209,4 +1214,91 @@ extern "C" const char* Menu200CC_GetTexture(const char* hundred,const char* fift
     const char* path=class200Name+7;
     if(rm->GetCachedResource(path,true)!=class200Art) rm->CacheExternalResource(path,class200Art);
     return class200Name;
+}
+
+// Preserve all four native flashing body frames. Add the small recessed
+// details in texture space so they remain attached to the billboard at
+// every camera angle, with or without a replacement texture pack.
+namespace {
+alignas(8) const char bombBodyNames[][64] = {
+    "__OTR__textures/runtime/bonus_bomb_body_0",
+    "__OTR__textures/runtime/bonus_bomb_body_1",
+    "__OTR__textures/runtime/bonus_bomb_body_2",
+    "__OTR__textures/runtime/bonus_bomb_body_3"
+};
+std::array<HDTexture,4> bombBodyArt;
+std::array<bool,4> bombBodyAttempted{};
+ClassArtwork readBombBody(const char* name) {
+    auto t=std::dynamic_pointer_cast<Fast::Texture>(ResourceLoad(name));
+    if(!t || !t->ImageData || !t->Width || !t->Height ||
+        t->Width>2048 || t->Height>2048) return {};
+    if(t->Type!=Fast::TextureType::Palette8bpp) return readClassArtwork(name);
+    const size_t count=size_t(t->Width)*t->Height;
+    auto pal=ResourceLoad(common_tlut_bomb);
+    if(!pal || !pal->GetRawPointer() || pal->GetPointerSize()<512 || t->ImageDataSize<count) return {};
+    const auto* palette=static_cast<const uint8_t*>(pal->GetRawPointer());
+    ClassArtwork a;
+    a.w=t->Width;a.h=t->Height;a.pixels.resize(count*4);
+    for(size_t i=0;i<count;++i) {
+        const unsigned n=t->ImageData[i]*2;
+        const unsigned c=(unsigned(palette[n])<<8)|palette[n+1];
+        a.pixels[4*i]=uint8_t(((c>>11)&31)*255/31);
+        a.pixels[4*i+1]=uint8_t(((c>>6)&31)*255/31);
+        a.pixels[4*i+2]=uint8_t(((c>>1)&31)*255/31);
+        a.pixels[4*i+3]=(c&1)?255:0;
+    }
+    return a;
+}
+void addBombRecess(ClassArtwork& a,float cx,float cy,float rx,float ry) {
+    for(int y=std::max(0,int(cy-ry-1));y<std::min(a.h,int(cy+ry+2));++y)
+        for(int x=std::max(0,int(cx-rx-1));x<std::min(a.w,int(cx+rx+2));++x) {
+            auto* p=a.pixels.data()+4*(size_t(y)*a.w+x);
+            if(p[3]<200) continue;
+            const float dx=(x+.5f-cx)/rx,dy=(y+.5f-cy)/ry;
+            const float r=std::sqrt(dx*dx+dy*dy);
+            if(r>1.1f) continue;
+            // Keep the rim in the current body color (black or yellow).
+            // A small light lower lip and dark upper edge suggest depth.
+            const float core=std::clamp((.76f-r)*5.0f,0.0f,1.0f);
+            const float rim=std::clamp((1.1f-r)*5.0f,0.0f,1.0f)*(1.0f-core);
+            for(int c=0;c<3;++c) {
+                const float edge=dy>0 ? std::min(255.0f,p[c]*.76f+42.0f):p[c]*.50f;
+                const float value=p[c]*(1.0f-core-rim)+(c==2?13.0f:8.0f)*core+edge*rim;
+                p[c]=uint8_t(std::clamp(value,0.0f,255.0f));
+            }
+        }
+}
+}
+extern "C" const char* BonusBomb_BodyTexture(int frame) {
+    frame&=3;
+    if(!bombBodyAttempted[frame]) {
+        bombBodyAttempted[frame]=true;
+        auto a=readBombBody(common_texture_bomb[frame]);
+        if(a.w && a.h) {
+            // Locate the opaque sprite's bounds, excluding transparent padding.
+            int l=a.w,r=-1,t=a.h,b=-1;
+            for(int y=0;y<a.h;++y) for(int x=0;x<a.w;++x) if(a.at(x,y)[3]>128) {
+                l=std::min(l,x);r=std::max(r,x);t=std::min(t,y);b=std::max(b,y);
+            }
+            if(r>l && b>t) {
+                const float w=float(r-l+1),h=float(b-t+1);
+                addBombRecess(a,l+w*.29f,t+h*.65f,std::max(1.0f,w*.066f),std::max(1.0f,h*.072f));
+                addBombRecess(a,l+w*.71f,t+h*.65f,std::max(1.0f,w*.066f),std::max(1.0f,h*.072f));
+                auto init=std::make_shared<Ship::ResourceInitData>();
+                init->Path=bombBodyNames[frame]+7;
+                auto tex=std::make_shared<Fast::Texture>(init);
+                tex->Width=a.w;tex->Height=a.h;tex->Type=Fast::TextureType::RGBA32bpp;
+                tex->Flags=TEX_FLAG_LOAD_AS_IMG;tex->ImageDataSize=uint32_t(a.pixels.size());
+                tex->ImageData=new uint8_t[tex->ImageDataSize];
+                std::memcpy(tex->ImageData,a.pixels.data(),tex->ImageDataSize);
+                bombBodyArt[frame]=tex;
+            }
+        }
+    }
+    const auto& tex=bombBodyArt[frame];
+    if(!tex) return common_texture_bomb[frame];
+    auto rm=Ship::Context::GetRawInstance()->GetResourceManager();
+    const char* path=bombBodyNames[frame]+7;
+    if(rm->GetCachedResource(path,true)!=tex) rm->CacheExternalResource(path,tex);
+    return bombBodyNames[frame];
 }
