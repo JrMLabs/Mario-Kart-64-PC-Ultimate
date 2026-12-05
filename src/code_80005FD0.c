@@ -7098,8 +7098,23 @@ void func_8001AB00(void) {
     }
 }
 
-void cpu_decisions_branch_item(UNUSED s32 playerId, s16* branch, s32 itemId) {
+void cpu_decisions_branch_item(s32 playerId, s16* branch, s32 itemId) {
     s32 value = -1;
+    Player* player = &gPlayers[playerId];
+    if (itemId == ITEM_GIANT_BANANA || itemId == ITEM_GIANT_GREEN_SHELL) {
+        player->currentItemCopy = itemId;
+        *branch = itemId == ITEM_GIANT_BANANA ? CPU_STRATEGY_ITEM_BANANA : CPU_STRATEGY_ITEM_GREEN_SHELL;
+        return;
+    }
+    if (itemId == ITEM_GREEN_SHELL_SCATTER || itemId == ITEM_GREEN_SHELL_BURST ||
+        itemId == ITEM_KAMEHAMEHA || itemId == ITEM_BONUS_TRAIN ||
+        itemId == ITEM_BONUS_THWOMP || itemId == ITEM_BONUS_BOMB) {
+        if (BonusCPU_Start(player, itemId)) {
+            cpu_ItemStrategy[playerId].timer = 0;
+            cpu_ItemStrategy[playerId].numItemUse += 1;
+        }
+        return;
+    }
     switch (itemId) {
         case ITEM_NONE:
             value = -1;
@@ -7130,7 +7145,7 @@ void cpu_decisions_branch_item(UNUSED s32 playerId, s16* branch, s32 itemId) {
             break;
     }
 
-    if (CpuDifficulty_Percent() > 100) {
+    if (CpuDifficulty_Percent() > 100 || (gModeSelection != BATTLE && CVarGetInteger("gItemDistribution.Mode", 1) != 0)) {
         switch (itemId) {
             case ITEM_NONE:
                 value = -1;
@@ -7174,7 +7189,7 @@ void func_8001ABE0(UNUSED s32 arg0, UNUSED CpuItemStrategyData* arg1) {
 }
 
 void clear_expired_strategies(CpuItemStrategyData* arg0) {
-    if ((arg0->actorIndex < 0) || (arg0->actorIndex >= 0x64)) {
+    if ((arg0->actorIndex < 0) || (arg0->actorIndex >= ACTOR_LIST_SIZE)) {
         arg0->branch = CPU_STRATEGY_WAIT_NEXT_ITEM;
         arg0->timer = 0;
     }
@@ -7209,6 +7224,7 @@ void cpu_use_item_strategy(s32 playerId) {
     if (player->type & PLAYER_CINEMATIC_MODE) {
         return;
     }
+    if (player->currentItemCopy == ITEM_KAMEHAMEHA || player->currentItemCopy == ITEM_GREEN_SHELL_BURST) return;
 
     switch (cpuStrategy->branch) {
         case CPU_STRATEGY_WAIT_NEXT_ITEM:
@@ -7264,6 +7280,7 @@ void cpu_use_item_strategy(s32 playerId) {
                 }
             } else if (cpuStrategy->branch == CPU_STRATEGY_ITEM_BANANA) {
                 cpuStrategy->actorIndex = use_banana_item(player);
+                if (player->currentItemCopy == ITEM_GIANT_BANANA) player->currentItemCopy = ITEM_NONE;
                 if (cpuStrategy->actorIndex >= 0) {
                     player->triggers |= DRAG_ITEM_EFFECT;
                     cpuStrategy->branch = CPU_STRATEGY_HOLD_BANANA;
@@ -7375,6 +7392,7 @@ void cpu_use_item_strategy(s32 playerId) {
 
         case CPU_STRATEGY_ITEM_GREEN_SHELL:
             cpuStrategy->actorIndex = use_green_shell_item(player);
+            if (player->currentItemCopy == ITEM_GIANT_GREEN_SHELL) player->currentItemCopy = ITEM_NONE;
             if (cpuStrategy->actorIndex >= 0) {
                 cpuStrategy->branch = CPU_STRATEGY_HOLD_GREEN_SHELL;
                 cpuStrategy->timer = 0;
@@ -7472,6 +7490,7 @@ void cpu_use_item_strategy(s32 playerId) {
 
         case CPU_STRATEGY_THROW_RED_SHELL:
             clear_expired_strategies(cpuStrategy);
+            if (cpuStrategy->branch == CPU_STRATEGY_WAIT_NEXT_ITEM) break;
             actor = GET_ACTOR(cpuStrategy->actorIndex);
             if ((((!(SHELL_ACTOR(actor)->flags & 0x8000)) || (SHELL_ACTOR(actor)->type != ACTOR_RED_SHELL)) ||
                  (SHELL_ACTOR(actor)->state != HELD_SHELL)) ||

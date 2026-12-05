@@ -846,7 +846,7 @@ typedef struct {
     s16 interval;
     s16 coneDegrees;
 } GreenShellBurst;
-static GreenShellBurst sGreenShellBursts[MAX_HUMAN_PLAYERS];
+static GreenShellBurst sGreenShellBursts[NUM_RACERS];
 
 // Same native hit physics, with an independent adjustable beam strength.
 static void bonus_scaled_impact(Player* target, s8 playerId, f32 fx, f32 fz, f32 power) {
@@ -875,7 +875,7 @@ void SpecialShell_Reset(void) {
         if (sBonusTrain[i].active) bonus_train_stop_audio(&sBonusTrain[i]);
     memset(sBonusTrain, 0, sizeof(sBonusTrain));
     memset(sBonusThwomps, 0, sizeof(sBonusThwomps));
-    for (s32 i = 0; i < MAX_HUMAN_PLAYERS; ++i) {
+    for (s32 i = 0; i < NUM_RACERS; ++i) {
         sGreenShellBursts[i] = (GreenShellBurst){ 0 };
     }
 }
@@ -964,13 +964,14 @@ static void start_special_green_item(Player* player, const struct Controller* co
 // the same frame, including the frame that consumes the completed pickup.
 static bool update_green_shell_burst(Player* player) {
     const s32 playerId = player - gPlayerOne;
-    if (playerId < 0 || playerId >= MAX_HUMAN_PLAYERS) return false;
+    if (playerId < 0 || playerId >= NUM_RACERS) return false;
     GreenShellBurst* burst = &sGreenShellBursts[playerId];
     if (burst->remaining <= 0) return false;
     if (player->currentItemCopy != ITEM_GREEN_SHELL_BURST ||
         !(player->type & PLAYER_EXISTS) || (player->type & PLAYER_CINEMATIC_MODE) ||
         !ItemRules_Active()) {
         *burst = (GreenShellBurst){ 0 };
+        if (!(player->type & PLAYER_HUMAN)) player->currentItemCopy = ITEM_NONE;
         return false;
     }
     if (prevent_item_use(player)) return true;
@@ -979,12 +980,81 @@ static bool update_green_shell_burst(Player* player) {
         // the actor budget is temporarily full of protected items.
         burst->remaining -= fire_green_shell_burst_salvo(player, burst);
         if (burst->remaining == 0) {
-            ItemUse_Consume(playerId);
+            if (player->type & PLAYER_HUMAN) ItemUse_Consume(playerId);
+            else player->currentItemCopy = ITEM_NONE;
             return true;
         }
         burst->delay = burst->interval;
     }
     return true;
+}
+
+// The draw-side limits include active effects and a brief reservation
+// between awards, so 64 racers cannot roll the same global item in one frame.
+bool BonusDistribution_Blocked(s32 item) {
+    if (BonusDistribution_AwardCoolingDown(item)) return true;
+    if (item == ITEM_BONUS_TRAIN) {
+        s32 active = 0;
+        for (s32 i = 0; i < BONUS_TRAIN_MAX_ACTIVE; ++i) active += sBonusTrain[i].active;
+        return active >= bonus_option(BONUS_CFG_TRAIN_ACTIVE);
+    }
+    if (item == ITEM_BONUS_THWOMP || item == ITEM_THUNDERBOLT) {
+        for (s32 i = 0; i < NUM_RACERS; ++i)
+            if (sBonusThwomps[i].active) return true;
+    }
+    if (item == ITEM_BLUE_SPINY_SHELL) {
+        s32 active = 0;
+        for (s32 i = gNumPermanentActors; i < ACTOR_LIST_SIZE; ++i) {
+            const struct Actor* actor = GET_ACTOR(i);
+            if (actor && (actor->flags & 0x8000) && actor->type == ACTOR_BLUE_SPINY_SHELL && ++active >= 2)
+                return true;
+        }
+    }
+    return false;
+}
+
+bool BonusCPU_Start(Player* player, s32 item) {
+    const s32 id = player - gPlayerOne;
+    if (id < 0 || id >= NUM_RACERS || (player->type & PLAYER_HUMAN) ||
+        !(player->type & PLAYER_EXISTS) || prevent_item_use(player) || !ItemRules_Active()) return false;
+    if (sKame[id].phase || sGreenShellBursts[id].remaining) return false;
+    switch (item) {
+        case ITEM_BONUS_TRAIN: return start_bonus_train(player);
+        case ITEM_BONUS_THWOMP: return start_bonus_thwomp(player);
+        case ITEM_BONUS_BOMB: return start_bonus_bomb(player);
+        case ITEM_KAMEHAMEHA:
+            player->currentItemCopy = item;
+            start_kamehameha(player);
+            return sKame[id].phase != 0;
+        case ITEM_GREEN_SHELL_SCATTER: {
+            bool fired = false;
+            const s32 count = bonus_option(BONUS_CFG_SCATTER_COUNT);
+            const s32 arc = bonus_option(BONUS_CFG_SCATTER_ARC) * 65536 / 360;
+            const s32 heading = player->rotation[1] + player->unk_0C0;
+            for (s32 i = 0; i < count; ++i) {
+                const s32 offset = arc == 65536 ? i * arc / count : i * arc / (count - 1) - arc / 2;
+                if (fire_special_green_shell(player, (s16)(heading + offset), !fired)) fired = true;
+            }
+            return fired;
+        }
+        case ITEM_GREEN_SHELL_BURST: {
+            GreenShellBurst burst = {
+                .remaining = bonus_option(BONUS_CFG_BURST_COUNT),
+                .interval = bonus_option(BONUS_CFG_BURST_INTERVAL),
+                .coneDegrees = bonus_option(BONUS_CFG_BURST_CONE),
+            };
+            burst.delay = burst.interval;
+            const s32 fired = fire_green_shell_burst_salvo(player, &burst);
+            if (!fired) return false;
+            burst.remaining -= fired;
+            if (burst.remaining) {
+                player->currentItemCopy = item;
+                sGreenShellBursts[id] = burst;
+            }
+            return true;
+        }
+        default: return false;
+    }
 }
 
 // Handles item use
@@ -1092,6 +1162,12 @@ void check_player_use_item(void) {
     update_bonus_thwomps();
     update_bonus_bombs();
     const s32 humanCount = LocalMP_IsActive() ? LocalMP_Count() : 4;
+    for (s32 id = 0; id < MIN(NUM_RACERS, LocalMP_RacerCount()); ++id) {
+        Player* cpu = &gPlayers[id];
+        if (cpu->type & PLAYER_HUMAN) continue;
+        if (update_kamehameha(cpu)) continue;
+        update_green_shell_burst(cpu);
+    }
     for (player = &gPlayers[0], loopController = &gControllers[0], target = &gControllers[humanCount]; loopController != target;
          player++, loopController++) {
         controller = loopController;

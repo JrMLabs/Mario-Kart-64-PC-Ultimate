@@ -170,7 +170,7 @@ bool BonusTrain_GetMapPosition(s32 slot, Vec3f position) {
 
 static bool start_bonus_train(Player* player) {
     const s32 id=player-gPlayerOne;
-    if(id<0 || id>=MAX_HUMAN_PLAYERS || !ItemRules_Active() || gModeSelection==BATTLE) return false;
+    if(id<0 || id>=NUM_RACERS || !ItemRules_Active() || gModeSelection==BATTLE) return false;
     s32 activeCount = 0;
     BonusTrain* t = NULL;
     for (s32 slot = 0; slot < BONUS_TRAIN_MAX_ACTIVE; ++slot) {

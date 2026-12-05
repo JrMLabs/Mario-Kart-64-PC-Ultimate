@@ -238,7 +238,9 @@ static void update_bonus_bombs(void) {
                 continue;
             }
             Player* owner=&gPlayers[b->owner];
-            const struct Controller* controller=&gControllers[b->owner];
+            const struct Controller cpuController = {0};
+            const struct Controller* controller = (owner->type & PLAYER_HUMAN) && b->owner < MAX_HUMAN_PLAYERS
+                ? &gControllers[b->owner] : &cpuController;
             position_held_bonus_bomb(b,owner);
             if (bonus_bomb_hits_racer(b)) bonus_bomb_explode(b);
             else if (!(controller->button & Z_TRIG)) release_bonus_bomb(b,owner,controller);
