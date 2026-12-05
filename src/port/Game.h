@@ -174,6 +174,7 @@ void CM_CleanWorld(void);
 f32 CM_GetWaterLevel(Vec3f pos, struct Collision* collision);
 
 bool IsMarioRaceway();
+bool CM_IsAmpedTrack();
 bool IsLuigiRaceway();
 bool IsChocoMountain();
 bool IsBowsersCastle();
