@@ -2916,12 +2916,12 @@ static void draw_minimap_marker(s32 x, s32 y, u16 rotation, f32 scale, u8* textu
 
 static void draw_bonus_train_map(s32 viewer, f32 left, f32 top, f32 scale, f32 markerScale) {
     const MinimapProps* map = &CM_GetProps()->Minimap;
-    for (s32 owner = 0; owner < MAX_HUMAN_PLAYERS; ++owner) {
+    for (s32 slot = 0; slot < BONUS_TRAIN_MAX_ACTIVE; ++slot) {
         Vec3f pos;
-        if (!BonusTrain_GetMapPosition(owner, pos)) continue;
+        if (!BonusTrain_GetMapPosition(slot, pos)) continue;
         const s32 x = (s32)(left + (map->PlayerX + pos[0] * map->PlayerScaleFactor) * scale);
         const s32 y = (s32)(top + (map->PlayerY + pos[2] * map->PlayerScaleFactor) * scale);
-        FrameInterpolation_RecordOpenChild("Bonus train minimap", viewer * MAX_HUMAN_PLAYERS + owner);
+        FrameInterpolation_RecordOpenChild("Bonus train minimap", viewer * BONUS_TRAIN_MAX_ACTIVE + slot);
         func_80042330_unchanged(x, y, 0U, markerScale * 0.32f);
         gSPDisplayList(gDisplayListHead++, D_0D007CD8);
         draw_rectangle_texture_overlap((u8*)gItemWindowTLUTs[ITEM_BONUS_TRAIN],
