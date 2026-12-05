@@ -224,8 +224,9 @@ void CustomTrack::ParseMeshForCollision(TrackSections* sections, size_t numMesh)
     D_8015F5A4 = 0;
 
     constexpr u16 ampedDashPanelSurface = 0xF9;
-    // Ancient Lake and DS Wario Stadium tag their boost pad collision meshes with 0xF9.
-    const bool usesAmpedDashPanels = ResourceName == "amped:course_01" || ResourceName == "amped:course_09";
+    // These Amped Up tracks use 0xF9 for the collision meshes beneath their boost pads.
+    const bool usesAmpedDashPanels = ResourceName == "amped:course_01" || ResourceName == "amped:course_05" ||
+                                    ResourceName == "amped:course_06" || ResourceName == "amped:course_09";
 
     for (size_t i = 0; i < numMesh; i++) {
         switch(static_cast<SurfaceClip>(sections[i].clip)) {
