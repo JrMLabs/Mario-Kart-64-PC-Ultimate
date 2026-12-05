@@ -2127,12 +2127,12 @@ void func_8002D268(Player* player, UNUSED Camera* camera, s8 screenId, s8 player
     gPlayerLastVelocity[playerId][1] = newVelocity[1];
     gPlayerLastVelocity[playerId][2] = newVelocity[2];
     if ((player->type & PLAYER_HUMAN) == PLAYER_HUMAN) {
-        if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) < player->speed) {
-            temp = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) / player->speed;
+        if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player)) < player->speed) {
+            temp = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player)) / player->speed;
             player->velocity[0] *= temp;
             player->velocity[1] *= temp;
             player->velocity[2] *= temp;
-            player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player));
+            player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player));
         }
     }
     if ((player->kartProps & 1) == 1) {
@@ -2401,12 +2401,12 @@ void func_8002E594(Player* player, UNUSED Camera* camera, s8 screenId, s8 player
     player->velocity[1] = sp54[1];
     player->velocity[2] = sp54[2];
     if ((player->type & PLAYER_HUMAN) == PLAYER_HUMAN) {
-        if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) < player->speed) {
-            temp_f0_6 = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) / player->speed;
+        if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player)) < player->speed) {
+            temp_f0_6 = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player)) / player->speed;
             player->velocity[0] *= temp_f0_6;
             player->velocity[1] *= temp_f0_6;
             player->velocity[2] *= temp_f0_6;
-            player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player));
+            player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player));
         }
     }
     update_player_environment_and_hazard_state(player, playerId);
@@ -2479,12 +2479,12 @@ void control_cpu_movement(Player* player, UNUSED Camera* camera, s8 screenId, s8
     gPlayerLastVelocity[playerId][0] = newVelocity[0];
     gPlayerLastVelocity[playerId][1] = newVelocity[1];
     gPlayerLastVelocity[playerId][2] = newVelocity[2];
-    if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) < player->speed) {
-        topSpeedMultiplier = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) / player->speed;
+    if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player)) < player->speed) {
+        topSpeedMultiplier = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player)) / player->speed;
         player->velocity[0] *= topSpeedMultiplier;
         player->velocity[1] *= topSpeedMultiplier;
         player->velocity[2] *= topSpeedMultiplier;
-        player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player));
+        player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player));
     }
 }
 
@@ -2586,12 +2586,12 @@ void func_8002F730(Player* player, UNUSED Camera* camera, UNUSED s8 screenId, s8
     gPlayerLastVelocity[playerId][2] = sp68[2];
 
     if ((player->type & PLAYER_HUMAN) == PLAYER_HUMAN) {
-        if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) < player->speed) {
-            temp_f0_2 = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) / player->speed;
+        if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player)) < player->speed) {
+            temp_f0_2 = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player)) / player->speed;
             player->velocity[0] *= temp_f0_2;
             player->velocity[1] *= temp_f0_2;
             player->velocity[2] *= temp_f0_2;
-            player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player));
+            player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player));
         }
     }
 }
@@ -2963,117 +2963,115 @@ void detect_triple_a_combo_a_pressed(Player* player) {
 void player_accelerate_alternative(Player* player) {
     s32 player_index;
     const f32 previousSpeed = player->currentSpeed;
+    const f32 difficultyFactor = CpuDifficulty_SpeedFactor(player);
+    // Propulsion is proportional to currentSpeed squared. Expand the engine
+    // range by sqrt(factor) so the physical force can grow by factor.
+    const f32 engineTopSpeed = player->topSpeed * sqrtf(difficultyFactor);
 
     player_index = get_player_index_for_player(player);
     if (gIsPlayerTripleAButtonCombo[player_index] == false) {
-        if ((0.0 <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.1))) {
+        if ((0.0 <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.1))) {
             player->currentSpeed +=
                 gKartAccelerationTables[player->characterId][0] + (0.05 * (player->slopeAccel / 182));
         }
-        if (((player->topSpeed * 0.1) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.2))) {
+        if (((engineTopSpeed * 0.1) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.2))) {
             player->currentSpeed +=
                 gKartAccelerationTables[player->characterId][1] + (0.05 * (player->slopeAccel / 182));
         }
-        if (((player->topSpeed * 0.2) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.3))) {
+        if (((engineTopSpeed * 0.2) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.3))) {
             player->currentSpeed +=
                 gKartAccelerationTables[player->characterId][2] + (0.05 * (player->slopeAccel / 182));
         }
-        if (((player->topSpeed * 0.3) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.4))) {
+        if (((engineTopSpeed * 0.3) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.4))) {
             player->currentSpeed +=
                 gKartAccelerationTables[player->characterId][3] + (0.05 * (player->slopeAccel / 182));
         }
-        if (((player->topSpeed * 0.4) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.5))) {
+        if (((engineTopSpeed * 0.4) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.5))) {
             player->currentSpeed +=
                 gKartAccelerationTables[player->characterId][4] + (0.05 * (player->slopeAccel / 182));
         }
-        if (((player->topSpeed * 0.5) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.6))) {
+        if (((engineTopSpeed * 0.5) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.6))) {
             player->currentSpeed +=
                 gKartAccelerationTables[player->characterId][5] + (0.05 * (player->slopeAccel / 182));
         }
-        if (((player->topSpeed * 0.6) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.7))) {
+        if (((engineTopSpeed * 0.6) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.7))) {
             player->currentSpeed +=
                 gKartAccelerationTables[player->characterId][6] + (0.05 * (player->slopeAccel / 182));
         }
-        if (((player->topSpeed * 0.7) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.8))) {
+        if (((engineTopSpeed * 0.7) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.8))) {
             player->currentSpeed +=
                 gKartAccelerationTables[player->characterId][7] + (0.05 * (player->slopeAccel / 182));
         }
-        if (((player->topSpeed * 0.8) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.9))) {
+        if (((engineTopSpeed * 0.8) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.9))) {
             player->currentSpeed +=
                 gKartAccelerationTables[player->characterId][8] + (0.05 * (player->slopeAccel / 182));
         }
-        if (((player->topSpeed * 0.9) <= player->currentSpeed) && (player->currentSpeed <= (player->topSpeed * 1.0))) {
+        if (((engineTopSpeed * 0.9) <= player->currentSpeed) && (player->currentSpeed <= (engineTopSpeed * 1.0))) {
             player->currentSpeed +=
                 gKartAccelerationTables[player->characterId][9] + (0.05 * (player->slopeAccel / 182));
         }
     } else {
-        if ((0.0 <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.1))) {
+        if ((0.0 <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.1))) {
             player->currentSpeed +=
                 (gKartAccelerationTables[player->characterId][0] + (0.05 * (player->slopeAccel / 182))) *
                 gKartTripleABoost[player->characterId];
         }
-        if (((player->topSpeed * 0.1) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.2))) {
+        if (((engineTopSpeed * 0.1) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.2))) {
             player->currentSpeed +=
                 (gKartAccelerationTables[player->characterId][1] + (0.05 * (player->slopeAccel / 182))) *
                 gKartTripleABoost[player->characterId];
         }
-        if (((player->topSpeed * 0.2) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.3))) {
+        if (((engineTopSpeed * 0.2) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.3))) {
             player->currentSpeed +=
                 (gKartAccelerationTables[player->characterId][2] + (0.05 * (player->slopeAccel / 182))) *
                 gKartTripleABoost[player->characterId];
         }
-        if (((player->topSpeed * 0.3) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.4))) {
+        if (((engineTopSpeed * 0.3) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.4))) {
             player->currentSpeed +=
                 (gKartAccelerationTables[player->characterId][3] + (0.05 * (player->slopeAccel / 182))) *
                 gKartTripleABoost[player->characterId];
         }
-        if (((player->topSpeed * 0.4) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.5))) {
+        if (((engineTopSpeed * 0.4) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.5))) {
             player->currentSpeed +=
                 (gKartAccelerationTables[player->characterId][4] + (0.05 * (player->slopeAccel / 182))) *
                 gKartTripleABoost[player->characterId];
         }
-        if (((player->topSpeed * 0.5) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.6))) {
+        if (((engineTopSpeed * 0.5) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.6))) {
             player->currentSpeed +=
                 (gKartAccelerationTables[player->characterId][5] + (0.05 * (player->slopeAccel / 182))) *
                 gKartTripleABoost[player->characterId];
         }
-        if (((player->topSpeed * 0.6) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.7))) {
+        if (((engineTopSpeed * 0.6) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.7))) {
             player->currentSpeed +=
                 (gKartAccelerationTables[player->characterId][6] + (0.05 * (player->slopeAccel / 182))) *
                 gKartTripleABoost[player->characterId];
         }
-        if (((player->topSpeed * 0.7) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.8))) {
+        if (((engineTopSpeed * 0.7) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.8))) {
             player->currentSpeed +=
                 (gKartAccelerationTables[player->characterId][7] + (0.05 * (player->slopeAccel / 182))) *
                 gKartTripleABoost[player->characterId];
         }
-        if (((player->topSpeed * 0.8) <= player->currentSpeed) && (player->currentSpeed < (player->topSpeed * 0.9))) {
+        if (((engineTopSpeed * 0.8) <= player->currentSpeed) && (player->currentSpeed < (engineTopSpeed * 0.9))) {
             player->currentSpeed +=
                 (gKartAccelerationTables[player->characterId][8] + (0.05 * (player->slopeAccel / 182))) *
                 gKartTripleABoost[player->characterId];
         }
-        if (((player->topSpeed * 0.9) <= player->currentSpeed) && (player->currentSpeed <= (player->topSpeed * 1.0))) {
+        if (((engineTopSpeed * 0.9) <= player->currentSpeed) && (player->currentSpeed <= (engineTopSpeed * 1.0))) {
             player->currentSpeed +=
                 (gKartAccelerationTables[player->characterId][9] + (0.05 * (player->slopeAccel / 182))) *
                 gKartTripleABoost[player->characterId];
         }
     }
-    // Above the former harder-CPU setting, improve recovery/acceleration
-    // progressively while preserving native top-speed and impact limits.
-    if ((player->type & PLAYER_CPU) && !(player->type & PLAYER_HUMAN) &&
-        !gDemoMode && (gModeSelection == GRAND_PRIX || gModeSelection == VERSUS) &&
-        !(player->type & PLAYER_CINEMATIC_MODE) &&
-        !(player->effects & (LIGHTNING_EFFECT | 8)) && player->currentSpeed > previousSpeed) {
-        const s32 difficulty = CpuDifficulty_Percent();
-        if (difficulty > 150) {
-            player->currentSpeed += (player->currentSpeed - previousSpeed) * ((difficulty - 150) / 150.0f);
-        }
+    // Multiply only the acceleration increment; do not cancel impacts.
+    if (difficultyFactor > 1.0f && !(player->effects & (LIGHTNING_EFFECT | 8 | HIT_EFFECT | HIT_BY_ITEM_EFFECT)) &&
+        player->currentSpeed > previousSpeed) {
+        player->currentSpeed = previousSpeed + (player->currentSpeed - previousSpeed) * difficultyFactor;
     }
     if (player->currentSpeed < 0.0f) {
         player->currentSpeed = 0.0f;
     }
-    if (player->topSpeed <= player->currentSpeed) {
-        player->currentSpeed = player->topSpeed;
+    if (engineTopSpeed <= player->currentSpeed) {
+        player->currentSpeed = engineTopSpeed;
     }
     if (!((player->effects & 8)) || ((player->effects & LIGHTNING_EFFECT))) {
         player->kartPropulsionStrength = (player->currentSpeed * player->currentSpeed) / 25.0f;
@@ -3087,6 +3085,7 @@ void player_accelerate_alternative(Player* player) {
 }
 
 void player_decelerate_alternative(Player* player, f32 speed) {
+    const f32 engineTopSpeed = player->topSpeed * sqrtf(CpuDifficulty_SpeedFactor(player));
     s32 player_index;
     player_index = get_player_index_for_player(player);
 
@@ -3097,8 +3096,8 @@ void player_decelerate_alternative(Player* player, f32 speed) {
     if (player->speed < 0.2) {
         player->kartPropulsionStrength = 0.0f;
     }
-    if (player->topSpeed <= player->currentSpeed) {
-        player->currentSpeed = player->topSpeed;
+    if (engineTopSpeed <= player->currentSpeed) {
+        player->currentSpeed = engineTopSpeed;
     }
     if ((player->effects & 8) != 8) {
         player->kartPropulsionStrength = (player->currentSpeed * player->currentSpeed) / 25.0f;
@@ -4627,12 +4626,12 @@ void func_80038C6C(Player* player, UNUSED Camera* camera, s8 arg2, s8 playerId) 
     gPlayerLastVelocity[playerId][2] = sp88[2];
 
     if ((player->type & PLAYER_HUMAN) == PLAYER_HUMAN) {
-        if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) < player->speed) {
-            divOptimize = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player)) / player->speed;
+        if ((gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player)) < player->speed) {
+            divOptimize = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player)) / player->speed;
             player->velocity[0] *= divOptimize;
             player->velocity[1] *= divOptimize;
             player->velocity[2] *= divOptimize;
-            player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player));
+            player->speed = (gKartTopSpeedTable[player->characterId] * ItemPower_StarSpeed(player) * CpuDifficulty_SpeedFactor(player));
         }
     }
     if ((player->kartProps & BACK_UP) == BACK_UP) {
