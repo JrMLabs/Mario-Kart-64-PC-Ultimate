@@ -165,7 +165,7 @@ void update_actor_green_shell(struct ShellActor* shell) {
                 const f32 incomingSpeed = sqrtf(shell->velocity[0] * shell->velocity[0] +
                                                 shell->velocity[2] * shell->velocity[2]);
                 shell_collision(&shell->unk30, shell->velocity);
-                if (ItemRules_Active() && CVarGetInteger(CVAR_ITEM_GREEN_SHELL_PINBALL, 0)) {
+                if (ItemRules_Active() && CVarGetInteger(CVAR_ITEM_GREEN_SHELL_PINBALL, 1)) {
                     const f32 reflectedSpeed = sqrtf(shell->velocity[0] * shell->velocity[0] +
                                                      shell->velocity[2] * shell->velocity[2]);
                     if (isfinite(incomingSpeed) && isfinite(reflectedSpeed) && reflectedSpeed > 0.001f) {
