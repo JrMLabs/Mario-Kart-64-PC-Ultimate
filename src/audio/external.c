@@ -1697,28 +1697,34 @@ void func_800C4FE4(u8 bankId) {
             if (temp_s0->soundStatus == 2) {
                 temp_s0->unk2C = D_80192C38;
                 s32 voicePlayer = -1;
-                if ((temp_s0->soundBits & 0xF000FF00) == 0x20008000) {
-                    for (s32 player = 0; player < MAX_HUMAN_PLAYERS; ++player) {
-                        if (temp_s0->unk00 == &D_800E9F7C[player].pos ||
-                            temp_s0->unk18 == (s8*)&D_800EA06C[player].unk0C) {
-                            voicePlayer = player;
-                            break;
+                s32 voiceSoundId = temp_s0->soundBits & 0xFF;
+                if (bankId == 2 && voiceSoundId < 0x80 &&
+                    (temp_s0->soundBits & 0xF000FF00) == 0x20008000) {
+                    // Resolve positional emitters before listener/player state:
+                    // a CPU sound can share the human listener's audio state.
+                    for (s32 emitter = 0; emitter < ARRAY_COUNT(D_8018EFD8); ++emitter) {
+                        if (temp_s0->unk00 != &D_8018EFD8[emitter].unk18) continue;
+                        for (s32 player = 0; player < NUM_RACERS; ++player) {
+                            if (D_8018EFD8[emitter].posX == &gPlayers[player].pos[0]) {
+                                voicePlayer = player;
+                                break;
+                            }
                         }
+                        break;
                     }
                     if (voicePlayer < 0) {
-                        for (s32 emitter = 0; emitter < ARRAY_COUNT(D_8018EFD8); ++emitter) {
-                            if (temp_s0->unk00 != &D_8018EFD8[emitter].unk18) continue;
-                            for (s32 player = 0; player < NUM_RACERS; ++player) {
-                                if (D_8018EFD8[emitter].posX == &gPlayers[player].pos[0]) {
-                                    voicePlayer = player;
-                                    break;
-                                }
+                        for (s32 player = 0; player < MAX_HUMAN_PLAYERS; ++player) {
+                            if (temp_s0->unk00 == &D_800E9F7C[player].pos) {
+                                voicePlayer = player;
+                                break;
                             }
-                            break;
                         }
                     }
                 }
-                ExtraRacers_SetVoiceChannel(D_80192C38, voicePlayer, temp_s0->soundBits & 0xFF);
+                // Reset the custom override for every new channel sound, including
+                // non-voice effects. Only the dispatched ID is remapped, so the
+                // sound-bank bookkeeping and stop commands retain the original ID.
+                voiceSoundId = ExtraRacers_SetVoiceChannel(D_80192C38, voicePlayer, voiceSoundId);
                 if (temp_s0->soundBits & 0x80000) {
                     D_800EA1C4 |= 1 << D_80192C38;
                     D_801930D0->unk_012 = 1;
@@ -1726,7 +1732,7 @@ void func_800C4FE4(u8 bankId) {
                 }
                 func_800C19D0(bankId, soundId, D_80192C38);
                 func_800CBBE8((D_80192C38 << 8) | 0x06020000, 1);
-                func_800CBBE8((D_80192C38 << 8) | 0x06020000 | 4, temp_s0->soundBits & 0xFF);
+                func_800CBBE8((D_80192C38 << 8) | 0x06020000 | 4, voiceSoundId);
                 temp_s0->soundStatus = 4U;
             } else if (((u8) thing->soundScriptIO[7]) == 0x80) {
                 func_800CBBE8(((D_80192C38 & 0xFF) << 8) | 0x06020000 | 7, 0);
