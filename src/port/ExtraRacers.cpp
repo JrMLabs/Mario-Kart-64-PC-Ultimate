@@ -18,6 +18,7 @@ extern "C" {
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <imgui.h>
 #include <nlohmann/json.hpp>
 #include <random>
@@ -137,15 +138,19 @@ void AssignVoices() {
             const size_t start = bank->numInstruments <= voiceClipCount ? 0 : racer.base * voiceClipCount;
             for (size_t clip = 0; clip < voiceClipCount && start + clip < bank->numInstruments; ++clip) {
                 auto* voice = bank->instruments[start + clip];
-                if (voice && voice->envelope && voice->normalNotesSound.sample) {
+                const auto* sample = voice ? voice->normalNotesSound.sample : nullptr;
+                if (voice && voice->envelope && sample && sample->sampleAddr &&
+                    sample->sampleSize > 0 && sample->loop && sample->book && sample->book->book &&
+                    std::isfinite(voice->normalNotesSound.tuning) && voice->normalNotesSound.tuning > 0.0f) {
                     racer.voices[clip] = voice;
                     ++valid;
                 }
             }
         }
         racer.fallbackBase = pick(rng);
-        SPDLOG_INFO("Racer voice: {} ({}) - {}/{} custom slots, missing slots use {}", racer.name,
-                    racer.prefix, valid, voiceClipCount, baseLabels[racer.fallbackBase]);
+        SPDLOG_INFO("Racer voice: {} ({}) - base {}, bank instruments {}, {}/{} valid slots, missing slots use {}",
+                    racer.name, racer.prefix, racer.base, bank ? (int)bank->numInstruments : 0,
+                    valid, voiceClipCount, baseLabels[racer.fallbackBase]);
     }
 }
 
@@ -334,19 +339,36 @@ extern "C" bool ExtraRacers_HasVoice(int player) {
     return VoiceRacer(player) != nullptr;
 }
 
-extern "C" int ExtraRacers_SetVoiceChannel(int channel, int player, int soundId) {
-    if (channel < 0 || channel >= CHANNELS_MAX) return soundId;
-    Instrument* instrument = nullptr;
+extern "C" unsigned int ExtraRacers_ResolveVoice(int player, int soundId) {
+    // The low byte is the native SFX id. The upper bits identify an immutable
+    // custom instrument (zero = native). Do not change audio-thread state here:
+    // the sound id and instrument must travel in the same queued command.
+    unsigned int token = 0;
     const auto* racer = VoiceRacer(player);
-    // A listener can play another racer's finish cue. Never substitute its
-    // custom instrument unless the requested original character slot agrees.
     if (racer && soundId >= 0 && soundId < 0x80 && (soundId >> 4) == racer->base) {
         const int clip = soundId & 0x0F;
-        instrument = racer->voices[clip];
-        if (!instrument) soundId = racer->fallbackBase * 16 + clip;
+        if (racer->voices[clip]) {
+            token = static_cast<unsigned int>((racer - racers.data()) * voiceClipCount + clip + 1);
+        } else {
+            soundId = racer->fallbackBase * 16 + clip;
+        }
     }
+    return (token << 8) | (static_cast<unsigned int>(soundId) & 0xFF);
+}
+
+extern "C" void ExtraRacers_ApplyVoiceCommand(int channel, unsigned int command) {
+    if (channel < 0 || channel >= CHANNELS_MAX) return;
+    Instrument* instrument = nullptr;
+    const unsigned int token = command >> 8;
+    if (token) {
+        const size_t slot = token - 1;
+        const size_t racerIndex = slot / voiceClipCount;
+        if (racerIndex < racers.size()) {
+            instrument = racers[racerIndex].voices[slot % voiceClipCount];
+        }
+    }
+    // Called by the audio command consumer, in the same order as sound ids.
     voiceChannels[channel].store(instrument, std::memory_order_release);
-    return soundId;
 }
 
 extern "C" Instrument* ExtraRacers_VoiceInstrument(const SequenceChannel* channel) {
