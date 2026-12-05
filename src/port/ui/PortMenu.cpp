@@ -485,18 +485,18 @@ void PortMenu::AddMultiplayer() {
     AddWidget(path, "Custom bot count", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_MULTIPLAYER_CUSTOM_BOTS)
         .PreFunc(outsideRace)
-        .Options(CheckboxOptions().DefaultValue(false).Tooltip(
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip(
             "Set the number of CPU opponents for the next local Grand Prix or VS race."));
     AddWidget(path, "CPU opponents: %d", WIDGET_CVAR_SLIDER_INT)
         .CVar(CVAR_MULTIPLAYER_BOT_COUNT)
         .PreFunc([](WidgetInfo& info) {
             outsideRace(info);
-            if (!CVarGetInteger(CVAR_MULTIPLAYER_CUSTOM_BOTS, 0)) {
+            if (!CVarGetInteger(CVAR_MULTIPLAYER_CUSTOM_BOTS, 1)) {
                 info.options->disabled = true;
                 info.options->disabledTooltip = "Enable Custom bot count first.";
             }
         })
-        .Options(IntSliderOptions().Min(0).Max(NUM_RACERS - 1).Step(1).DefaultValue(7).Tooltip(
+        .Options(IntSliderOptions().Min(0).Max(NUM_RACERS - 1).Step(1).DefaultValue(20).Tooltip(
             "Enable 16 players to allow up to 64 total racers with a custom bot count. "
             "Grand Prix keeps at least three racers for the podium."));
     AddWidget(path, "Turn AFK players into bots after X seconds", WIDGET_CVAR_CHECKBOX)
@@ -827,7 +827,7 @@ void PortMenu::AddEnhancements() {
             .Tooltip("CPU karts tumble and get knocked into the air even when no camera is looking at them."));
     AddWidget(path, "Pinball green shells", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ITEM_GREEN_SHELL_PINBALL)
-        .Options(CheckboxOptions().DefaultValue(false).Tooltip("Green shells speed up when they bounce off walls."));
+        .Options(CheckboxOptions().DefaultValue(true).Tooltip("Green shells speed up when they bounce off walls."));
     AddWidget(path, "Lightning: miniature karts", WIDGET_CVAR_CHECKBOX)
         .CVar(CVAR_ITEM_LIGHTNING_MINI)
         .Options(CheckboxOptions().DefaultValue(false).Tooltip("Lightning makes affected karts shrink to about a third of their size."));
