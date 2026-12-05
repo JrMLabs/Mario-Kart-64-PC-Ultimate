@@ -24,4 +24,12 @@
 #define BONUS_CFG_BOMB_RADIUS CVAR_BONUS_BOMB_RADIUS, BONUS_BOMB_RADIUS_MIN, BONUS_BOMB_RADIUS_MAX, BONUS_BOMB_RADIUS_DEFAULT
 #define BONUS_CFG_BOMB_VISUAL "gItemPower.BombVisual", 50, 250, 150
 
+#define BONUS_CFG_KAME_IMPACT "gItemPower.KameImpact", 25, 300, 100
+#define BONUS_CFG_STAR_SPEED "gItemPower.StarSpeedPercent", 50, 250, 100
+#define BONUS_CFG_LIGHTNING_TIME "gItemPower.LightningTimePercent", 25, 500, 100
+#define BONUS_CFG_LIGHTNING_PROPULSION "gItemPower.LightningPropulsionPercent", 10, 100, 60
+#define BONUS_CFG_FAKE_SIZE "gItemPower.FakeBoxSizePercent", 50, 300, 100
+#define BONUS_CFG_FAKE_LIFE "gItemPower.FakeBoxLifeSeconds", 0, 300, 0
+#define BONUS_CFG_FAKE_IMPACT "gItemPower.FakeBoxImpactPercent", 25, 300, 100
+
 #endif
