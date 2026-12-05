@@ -995,6 +995,10 @@ f32 CM_GetWaterLevel(Vec3f pos, struct Collision* collision) {
 
 // clang-format off
 bool IsMarioRaceway()     { return dynamic_cast<MarioRaceway*>(GetWorld()->GetTrack()) != nullptr; }
+bool CM_IsAmpedTrack() {
+    const auto* track = GetWorld()->GetTrack();
+    return track && track->ResourceName.rfind("amped:course_", 0) == 0;
+}
 bool IsLuigiRaceway()     { return dynamic_cast<LuigiRaceway*>(GetWorld()->GetTrack()) != nullptr; }
 bool IsChocoMountain()    { return dynamic_cast<ChocoMountain*>(GetWorld()->GetTrack()) != nullptr; }
 bool IsBowsersCastle()    { return dynamic_cast<BowsersCastle*>(GetWorld()->GetTrack()) != nullptr; }
