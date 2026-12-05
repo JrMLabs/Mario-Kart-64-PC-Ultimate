@@ -13,6 +13,7 @@
 #define BONUS_CFG_KAME_CHARGE "gItemPower.KameCharge", 25, 200, 50
 #define BONUS_CFG_KAME_RANGE "gItemPower.KameRange", 300, 3000, 1000
 #define BONUS_CFG_KAME_WIDTH "gItemPower.KameWidth", 50, 250, 150
+#define BONUS_CFG_TRAIN_ACTIVE "gItemPower.TrainMaxActive", 1, 10, 2
 #define BONUS_CFG_TRAIN_SPEED "gItemPower.TrainSpeed", 4, 28, 12
 #define BONUS_CFG_TRAIN_SWAY "gItemPower.TrainSway", 0, 30, 11
 #define BONUS_CFG_TRAIN_BOMBS "gItemPower.TrainBombs", 0, 1, 1
