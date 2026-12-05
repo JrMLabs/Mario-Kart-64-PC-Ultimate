@@ -261,12 +261,40 @@ static bool bonus_bomb_visible(const BonusBomb* b, Camera* camera) {
     return dx*dx+dz*dz<1600000.0f;
 }
 
+extern const char* BonusBomb_BodyTexture(s32 frame);
+
+// Reuse the original bomb kart's three animated spark layers, scaled
+// to the larger throwable bomb. Animation depends only on simulation age.
+static void bonus_bomb_render_fuse(const BonusBomb* b, const Vec3f bodyPos,
+                                   u16 yaw, uintptr_t tag) {
+    static const u8 colors[3][3]={{255,255,255},{255,255,0},{255,65,0}};
+    static const u16 roll[3]={0,0x6000,0xA000};
+    const s32 tick=b->age/2;
+    Vec3f tip={bodyPos[0],bodyPos[1]+4.0f*(BONUS_BOMB_SIZE/0.2f),bodyPos[2]};
+    gDPSetTextureLUT(gDisplayListHead++,G_TT_NONE);
+    gSPTexture(gDisplayListHead++,0xFFFF,0xFFFF,0,G_TX_RENDERTILE,G_ON);
+    func_8004B414(0,0,0,255);
+    for(s32 j=0;j<3;++j) {
+        if(gMatrixHudCount>=MTX_HUD_POOL_SIZE_MAX) break;
+        const s32 phase=tick+j;
+        const u8* color=colors[phase%3];
+        const f32 scale=(0.20f+0.035f*sins((u16)(b->age*2300+j*11000)))*(j==0?1.0f:0.80f);
+        Vec3su rot={0,yaw,(u16)(roll[j]+(j==0?0:((b->age%16)-8)*256))};
+        FrameInterpolation_RecordOpenChild("bonus_bomb_fuse",tag*4+j);
+        func_8004B138(color[0],color[1],color[2],255);
+        func_80044BF8((u8*)common_texture_particle_spark[phase%4],32,32);
+        func_800431B0(tip,rot,scale,(Vtx*)D_0D005AE0);
+        FrameInterpolation_RecordCloseChild();
+    }
+    gSPTexture(gDisplayListHead++,1,1,0,G_TX_RENDERTILE,G_OFF);
+}
+
 void BonusBomb_Render(Camera* camera,s32 cameraId) {
     if (!ItemRules_Active()) return;
     for (s32 i=0;i<BONUS_BOMB_POOL;++i) {
         BonusBomb* b=&sBonusBombs[i];
         if ((b->phase!=1 && b->phase!=BONUS_BOMB_HELD) || !bonus_bomb_visible(b,camera)) continue;
-        if (gMatrixHudCount>=MTX_HUD_POOL_SIZE_MAX-2) return;
+        if (gMatrixHudCount>=MTX_HUD_POOL_SIZE_MAX-4) return;
         Vec3f pos={b->pos[0],b->pos[1]+1.0f,b->pos[2]};
         Vec3su rot={0,(u16)func_800418AC(pos[0],pos[2],camera->pos),0x8000};
         FrameInterpolation_RecordOpenChild("bonus_bomb",(uintptr_t)((i<<8)|cameraId));
@@ -276,11 +304,12 @@ void BonusBomb_Render(Camera* camera,s32 cameraId) {
         gSPTexture(gDisplayListHead++,0xFFFF,0xFFFF,0,G_TX_RENDERTILE,G_ON);
         func_8004B310(255);
         gDPLoadTLUT_pal256(gDisplayListHead++,common_tlut_bomb);
-        rsp_load_texture((u8*)common_texture_bomb[(b->age/4)%4],32,32);
+        rsp_load_texture((u8*)BonusBomb_BodyTexture((b->age/4)%4),32,32);
         func_800431B0(pos,rot,BONUS_BOMB_SIZE,(Vtx*)D_0D005AE0);
         gDPPipeSync(gDisplayListHead++);
         gSPDisplayList(gDisplayListHead++,(Gfx*)D_0D007B00);
         gDPSetTextureLUT(gDisplayListHead++,G_TT_NONE);
+        bonus_bomb_render_fuse(b,pos,rot[1],(uintptr_t)((i<<8)|cameraId));
         FrameInterpolation_RecordCloseChild();
     }
 }
